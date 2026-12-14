@@ -14,18 +14,22 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-      if (url.pathname === "/sw.js") {
+    if (url.pathname === "/sw.js") {
       return new Response("self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request)));", {
         headers: { "Content-Type": "application/javascript;charset=UTF-8" }
       });
     }
 
+    if (url.pathname === "/icon-192.png") {
+      return new Response(createSolidPng(192, 192, 37, 99, 235), {
+        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }
+      });
     }
 
-    if (url.pathname === "/icon.png") {
-      const pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAAA1BMVEUlY+s789r0AAAAH0lEQVR42u3BMQEAAADCoPVPbQ0PoAAAAAAAAAAAvga+AAAB352vBAAAAABJRU5ErkJggg==";
-      const bin = Uint8Array.from(atob(pngBase64), c => c.charCodeAt(0));
-      return new Response(bin, { headers: { "Content-Type": "image/png" } });
+    if (url.pathname === "/icon-512.png" || url.pathname === "/icon.png") {
+      return new Response(createSolidPng(512, 512, 37, 99, 235), {
+        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }
+      });
     }
 
     if (url.pathname === "/manifest.json") {
@@ -37,8 +41,8 @@ export default {
         background_color: "#f8fafc",
         theme_color: "#2563eb",
         icons: [
-          { src: "/icon.png", sizes: "192x192", type: "image/png" },
-          { src: "/icon.png", sizes: "512x512", type: "image/png" }
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png" }
         ]
       };
       return new Response(JSON.stringify(manifest), {
@@ -49,14 +53,12 @@ export default {
     if (url.pathname === "/api/check" && request.method === "POST") {
       try {
         const { targetUrl } = await request.json();
-        const result = await analyzeUrl(targetUrl);
-        return new Response(JSON.stringify(result), {
+        return new Response(JSON.stringify(await analyzeUrl(targetUrl)), {
           headers: { "Content-Type": "application/json;charset=UTF-8" }
         });
-      } catch (err) {
+      } catch {
         return new Response(JSON.stringify({ status: "error", message: "올바른 URL 형식이 아닙니다." }), {
-          status: 400,
-          headers: { "Content-Type": "application/json;charset=UTF-8" }
+          status: 400, headers: { "Content-Type": "application/json;charset=UTF-8" }
         });
       }
     }
@@ -69,19 +71,11 @@ async function analyzeUrl(rawUrl) {
   let formattedUrl = rawUrl.trim();
   if (!/^https?:\/\//i.test(formattedUrl)) formattedUrl = "https://" + formattedUrl;
 
-  let finalUrl = formattedUrl;
-  let isRedirected = false;
+  let finalUrl = formattedUrl, isRedirected = false;
   try {
-    const res = await fetch(formattedUrl, {
-      method: "GET",
-      redirect: "follow",
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; SafeLinkChecker/1.0)" }
-    });
-    if (res.url && res.url !== formattedUrl) {
-      finalUrl = res.url;
-      isRedirected = true;
-    }
-  } catch (e) {}
+    const res = await fetch(formattedUrl, { method: "GET", redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (compatible; SafeLinkChecker/1.0)" } });
+    if (res.url && res.url !== formattedUrl) { finalUrl = res.url; isRedirected = true; }
+  } catch {}
 
   const finalUrlObj = new URL(finalUrl);
   const hostname = finalUrlObj.hostname.toLowerCase();
@@ -90,11 +84,8 @@ async function analyzeUrl(rawUrl) {
   const checkedAt = new Date().toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false });
 
   let matchedPlatform = null;
-  for (const platform of OFFICIAL_PLATFORMS) {
-    if (platform.domains.some(d => hostname === d || hostname.endsWith("." + d))) {
-      matchedPlatform = platform.name;
-      break;
-    }
+  for (const p of OFFICIAL_PLATFORMS) {
+    if (p.domains.some(d => hostname === d || hostname.endsWith("." + d))) { matchedPlatform = p.name; break; }
   }
 
   let createdDate = null, daysOld = null, isNewlyCreated = false;
@@ -109,7 +100,7 @@ async function analyzeUrl(rawUrl) {
         if (daysOld <= 30) isNewlyCreated = true;
       }
     }
-  } catch (e) {}
+  } catch {}
 
   if (matchedPlatform) {
     return {
@@ -137,7 +128,47 @@ async function analyzeUrl(rawUrl) {
 function extractRootDomain(hostname) {
   const parts = hostname.split(".");
   if (parts.length <= 2) return hostname;
-  const secondLevel = parts[parts.length - 2];
-  if (["co", "or", "ne", "go", "ac", "re"].includes(secondLevel) && parts.length >= 3) return parts.slice(-3).join(".");
+  const second = parts[parts.length - 2];
+  if (["co", "or", "ne", "go", "ac", "re"].includes(second) && parts.length >= 3) return parts.slice(-3).join(".");
   return parts.slice(-2).join(".");
+}
+
+function createSolidPng(w, h, r, g, b) {
+  const row = 1 + w * 3, raw = new Uint8Array(row * h);
+  for (let y = 0; y < h; y++) {
+    raw[y * row] = 0;
+    for (let x = 0; x < w; x++) {
+      const i = y * row + 1 + x * 3;
+      raw[i] = r; raw[i + 1] = g; raw[i + 2] = b;
+    }
+  }
+  const def = new Uint8Array(2 + raw.length + 4 + 5 * Math.ceil(raw.length / 65535));
+  let p = 0; def[p++] = 0x78; def[p++] = 0x01;
+  for (let off = 0; off < raw.length; off += 65535) {
+    const len = Math.min(65535, raw.length - off);
+    def[p++] = off + len >= raw.length ? 1 : 0;
+    def[p++] = len & 0xff; def[p++] = (len >> 8) & 0xff;
+    const nlen = (~len) & 0xffff;
+    def[p++] = nlen & 0xff; def[p++] = (nlen >> 8) & 0xff;
+    def.set(raw.subarray(off, off + len), p); p += len;
+  }
+  let s1 = 1, s2 = 0;
+  for (let i = 0; i < raw.length; i++) { s1 = (s1 + raw[i]) % 65521; s2 = (s2 + s1) % 65521; }
+  const adl = ((s2 << 16) | s1) >>> 0;
+  def[p++] = (adl >> 24) & 0xff; def[p++] = (adl >> 16) & 0xff; def[p++] = (adl >> 8) & 0xff; def[p++] = adl & 0xff;
+  const zd = def.subarray(0, p), tbl = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1); tbl[n] = c; }
+  const chk = (t, d) => {
+    const o = new Uint8Array(12 + d.length), dv = new DataView(o.buffer);
+    dv.setUint32(0, d.length); for (let i = 0; i < 4; i++) o[4 + i] = t.charCodeAt(i); o.set(d, 8);
+    let c = 0xffffffff; for (let i = 4; i < 8 + d.length; i++) c = tbl[(c ^ o[i]) & 0xff] ^ (c >>> 8);
+    dv.setUint32(8 + d.length, (c ^ 0xffffffff) >>> 0); return o;
+  };
+  const ih = new Uint8Array(13), idv = new DataView(ih.buffer);
+  idv.setUint32(0, w); idv.setUint32(4, h); ih[8] = 8; ih[9] = 2;
+  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const c1 = chk("IHDR", ih), c2 = chk("IDAT", zd), c3 = chk("IEND", new Uint8Array(0));
+  const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
+  png.set(sig, 0); png.set(c1, sig.length); png.set(c2, sig.length + c1.length); png.set(c3, sig.length + c1.length + c2.length);
+  return png;
 }
