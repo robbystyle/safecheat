@@ -20,10 +20,10 @@ export default {
       });
     }
 
-    if (url.pathname === "/icon.svg") {
-      const ns = "http://w3.org" + "/2000/svg";
-      const svg = `<svg xmlns="${ns}" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#2563eb"/><path d="M256 96L128 152v104c0 88.4 54.6 170.8 128 196 73.4-25.2 128-107.6 128-196V152L256 96z" fill="#ffffff"/><path d="M232 316l-56-56 22.6-22.6L232 270.8l81.4-81.4L336 212l-104 104z" fill="#2563eb"/></svg>`;
-      return new Response(svg, { headers: { "Content-Type": "image/svg+xml" } });
+    if (url.pathname === "/icon.png") {
+      const pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAMAAAADAAQMAAABoEv5EAAAAA1BMVEUlY+s789r0AAAAH0lEQVR42u3BMQEAAADCoPVPbQ0PoAAAAAAAAAAAvga+AAAB352vBAAAAABJRU5ErkJggg==";
+      const bin = Uint8Array.from(atob(pngBase64), c => c.charCodeAt(0));
+      return new Response(bin, { headers: { "Content-Type": "image/png" } });
     }
 
     if (url.pathname === "/manifest.json") {
@@ -34,7 +34,10 @@ export default {
         display: "standalone",
         background_color: "#f8fafc",
         theme_color: "#2563eb",
-        icons: [{ src: "/icon.svg", sizes: "192x192 512x512", type: "image/svg+xml", purpose: "any" }]
+        icons: [
+          { src: "/icon.png", sizes: "192x192", type: "image/png" },
+          { src: "/icon.png", sizes: "512x512", type: "image/png" }
+        ]
       };
       return new Response(JSON.stringify(manifest), {
         headers: { "Content-Type": "application/manifest+json;charset=UTF-8" }
