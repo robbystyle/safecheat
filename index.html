@@ -7,143 +7,126 @@
   <meta name="description" content="상대방이 보낸 네이버페이, 번개페이, 당근페이 안전결제 링크가 진짜인지 가짜 피싱 사이트인지 3초 만에 무료로 판독해 보세요." />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.6; }
-    .container { max-width: 640px; margin: 0 auto; padding: 36px 16px; }
-    header { text-align: center; margin-bottom: 28px; }
-    .badge-top { display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 700; background: #dbeafe; color: #1d4ed8; border-radius: 999px; margin-bottom: 10px; }
-    h1 { font-size: 26px; font-weight: 800; color: #0f172a; margin-bottom: 6px; letter-spacing: -0.5px; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.55; }
+    .wrap { max-width: 620px; margin: 0 auto; padding: 32px 16px; }
+    header { text-align: center; margin-bottom: 24px; }
+    .pill { display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 700; background: #dbeafe; color: #1d4ed8; border-radius: 999px; margin-bottom: 8px; }
+    h1 { font-size: 25px; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
     header p { font-size: 14px; color: #475569; }
-    .card { background: #fff; padding: 22px; border-radius: 16px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); border: 1px solid #e2e8f0; margin-bottom: 20px; }
-    #checkForm { display: flex; gap: 10px; flex-wrap: wrap; }
-    #urlInput { flex: 1; min-width: 220px; padding: 14px 16px; border-radius: 12px; border: 1px solid #cbd5e1; font-size: 15px; }
-    #urlInput:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
-    #submitBtn { padding: 14px 22px; background: #2563eb; color: #fff; font-weight: 700; border: none; border-radius: 12px; cursor: pointer; font-size: 15px; }
-    #submitBtn:hover { background: #1d4ed8; }
-    #submitBtn:disabled { background: #94a3b8; cursor: not-allowed; }
-    .examples { margin-top: 12px; font-size: 12px; color: #64748b; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .examples button { background: none; border: none; color: #475569; text-decoration: underline; cursor: pointer; font-size: 12px; padding: 0; }
-    .examples button.danger-link:hover { color: #dc2626; }
-    .examples button.safe-link:hover { color: #059669; }
+    .card { background: #fff; padding: 20px; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(15,23,42,0.04); margin-bottom: 18px; }
+    #f { display: flex; gap: 8px; flex-wrap: wrap; }
+    #u { flex: 1; min-width: 200px; padding: 13px 15px; border-radius: 11px; border: 1px solid #cbd5e1; font-size: 15px; }
+    #u:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+    #btn { padding: 13px 20px; background: #2563eb; color: #fff; font-weight: 700; border: none; border-radius: 11px; cursor: pointer; font-size: 15px; }
+    #btn:hover { background: #1d4ed8; }
+    #btn:disabled { background: #94a3b8; }
+    .ex { margin-top: 10px; font-size: 12px; color: #64748b; display: flex; gap: 8px; flex-wrap: wrap; }
+    .ex button { background: none; border: none; color: #475569; text-decoration: underline; cursor: pointer; font-size: 12px; }
     .hidden { display: none; }
-    .result-box { padding: 22px; border-radius: 16px; border: 1px solid; margin-bottom: 20px; }
-    .result-danger { background: #fef2f2; border-color: #fca5a5; color: #7f1d1d; }
-    .result-warning { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
-    .result-safe { background: #ecfdf5; border-color: #6ee7b7; color: #064e3b; }
-    .result-error { background: #f1f5f9; border-color: #cbd5e1; color: #1e293b; }
-    .status-badge { display: inline-block; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; margin-bottom: 10px; }
-    .badge-danger { background: #dc2626; }
-    .badge-warning { background: #f59e0b; }
-    .badge-safe { background: #059669; }
-    .result-title { font-size: 17px; font-weight: 800; margin-bottom: 10px; }
-    .domain-box { font-family: monospace; font-size: 13px; background: rgba(255,255,255,0.75); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; word-break: break-all; }
-    .reason-list { list-style: none; font-size: 14px; }
-    .reason-list li { margin-bottom: 6px; display: flex; gap: 8px; }
-    h2 { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 12px; }
-    .check-list { list-style: none; margin-bottom: 18px; }
-    .check-list li { margin-bottom: 10px; font-size: 14px; color: #334155; display: flex; gap: 8px; }
-    .x-mark { color: #ef4444; font-weight: 800; }
-    .divider { border-top: 1px solid #f1f5f9; padding-top: 16px; }
-    .sub-label { font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 10px; }
-    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .ext-btn { display: flex; align-items: center; justify-content: center; padding: 11px; background: #f1f5f9; color: #1e293b; text-decoration: none; font-size: 13px; font-weight: 700; border-radius: 10px; }
-    .ext-btn:hover { background: #e2e8f0; }
-    .guide-desc { font-size: 13px; color: #475569; margin-bottom: 14px; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 10px 8px; border-bottom: 1px solid #f1f5f9; text-align: left; }
-    th { color: #0f172a; border-bottom: 1px solid #cbd5e1; font-weight: 700; }
-    .mono-safe { color: #047857; font-family: monospace; font-weight: 600; }
-    .mono-danger { color: #dc2626; font-family: monospace; }
-    footer { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 24px; }
-    @media (max-width: 480px) { .btn-grid { grid-template-columns: 1fr; } #submitBtn { width: 100%; } }
+    .res { padding: 20px; border-radius: 16px; border: 1px solid; margin-bottom: 18px; }
+    .danger { background: #fef2f2; border-color: #fca5a5; color: #7f1d1d; }
+    .warning { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
+    .safe { background: #ecfdf5; border-color: #6ee7b7; color: #064e3b; }
+    .error { background: #f1f5f9; border-color: #cbd5e1; color: #1e293b; }
+    .r-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 6px; flex-wrap: wrap; }
+    .badge { padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; }
+    .b-danger { background: #dc2626; } .b-warning { background: #f59e0b; } .b-safe { background: #059669; }
+    .ts { font-size: 11px; opacity: 0.75; }
+    .r-title { font-size: 17px; font-weight: 800; margin-bottom: 10px; }
+    .d-box { font-family: monospace; font-size: 13px; background: rgba(255,255,255,0.85); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; word-break: break-all; }
+    .d-root { font-weight: 800; text-decoration: underline; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .item { background: rgba(255,255,255,0.7); padding: 9px 11px; border-radius: 9px; font-size: 12px; }
+    .item span { display: block; color: #64748b; font-size: 11px; }
+    .r-list { list-style: none; font-size: 13.5px; margin-bottom: 12px; }
+    .r-list li { margin-bottom: 5px; display: flex; gap: 6px; }
+    .cp-btn { width: 100%; padding: 10px; background: rgba(255,255,255,0.9); border: 1px solid rgba(0,0,0,0.12); border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
+    h2 { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
+    .chk { list-style: none; margin-bottom: 14px; font-size: 14px; }
+    .chk li { margin-bottom: 8px; display: flex; gap: 7px; }
+    .ext { display: flex; align-items: center; justify-content: center; padding: 10px; background: #f1f5f9; color: #1e293b; text-decoration: none; font-size: 13px; font-weight: 700; border-radius: 9px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { padding: 9px 6px; border-bottom: 1px solid #f1f5f9; text-align: left; }
+    th { border-bottom: 1px solid #cbd5e1; }
+    footer { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 20px; }
+    @media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } #btn { width: 100%; } }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="wrap">
     <header>
-      <span class="badge-top">무료 피싱 URL 실시간 판독기</span>
+      <span class="pill">무료 피싱 URL 실시간 판독기</span>
       <h1>안전결제 가짜 링크 판독기</h1>
       <p>입금 전 상대방이 보낸 결제 URL이 공식 사이트인지 3초 만에 확인하세요.</p>
     </header>
     <section class="card">
-      <form id="checkForm">
-        <input type="text" id="urlInput" placeholder="예: https://naver.com..." required />
-        <button type="submit" id="submitBtn">링크 검사하기</button>
+      <form id="f">
+        <input type="text" id="u" placeholder="예: https://naver.com..." required />
+        <button type="submit" id="btn">링크 검사하기</button>
       </form>
-      <div class="examples">
+      <div class="ex">
         <span>빠른 테스트:</span>
-        <button type="button" class="danger-link" onclick="fillExample('https://naver-pay-safe-order.com')">가짜 피싱 링크 예시</button>
+        <button type="button" onclick="runEx('https://naver-pay-safe-order.com')">가짜 피싱 링크 예시</button>
         <span>·</span>
-        <button type="button" class="safe-link" onclick="fillExample('https://naver.com')">정상 네이버페이 예시</button>
+        <button type="button" onclick="runEx('https://naver.com')">정상 네이버페이 예시</button>
       </div>
     </section>
-    <section id="resultSection" class="hidden"></section>
+    <section id="res" class="hidden"></section>
     <section class="card">
       <h2>송금 전 10초 필수 체크리스트</h2>
-      <ul class="check-list">
-        <li><span class="x-mark">✕</span><span>중고거래 앱 채팅창을 벗어나 <strong>카카오톡·텔레그램</strong>으로 보낸 링크인가요?</span></li>
-        <li><span class="x-mark">✕</span><span>수수료를 핑계로 <strong>직접 계좌이체</strong>를 유도하거나 재입금을 요구하나요?</span></li>
-        <li><span class="x-mark">✕</span><span>급전이나 해외 이주 등을 이유로 시세보다 <strong>20~30% 이상 저렴</strong>한가요?</span></li>
+      <ul class="chk">
+        <li><strong style="color:#ef4444">✕</strong><span>채팅창을 벗어나 <strong>카카오톡·텔레그램</strong>으로 보낸 링크인가요?</span></li>
+        <li><strong style="color:#ef4444">✕</strong><span>수수료를 핑계로 <strong>직접 계좌이체</strong>나 재입금을 요구하나요?</span></li>
+        <li><strong style="color:#ef4444">✕</strong><span>급전 등을 이유로 시세보다 <strong>20~30% 이상 저렴</strong>한가요?</span></li>
       </ul>
-      <div class="divider">
-        <p class="sub-label">계좌번호·전화번호 사기 이력도 함께 확인하세요</p>
-        <div class="btn-grid">
-          <a href="https://police.go.kr" target="_blank" rel="noopener noreferrer" class="ext-btn">경찰청 사기계좌 조회 ↗</a>
-          <a href="https://thecheat.co.kr" target="_blank" rel="noopener noreferrer" class="ext-btn">더치트 피해사례 조회 ↗</a>
-        </div>
+      <div class="grid2" style="margin-bottom:0">
+        <a href="https://police.go.kr" target="_blank" rel="noopener" class="ext">경찰청 사기계좌 조회 ↗</a>
+        <a href="https://thecheat.co.kr" target="_blank" rel="noopener" class="ext">더치트 피해사례 조회 ↗</a>
       </div>
     </section>
     <section class="card">
-      <h2>주요 플랫폼 공식 안전결제 도메인 안내</h2>
-      <p class="guide-desc">사기꾼들은 실제 안전결제 화면과 똑같이 꾸민 가짜 페이지를 만든 뒤, 주소(URL) 중간에 하이픈(-)이나 단어를 끼워 넣어 속입니다. 반드시 끝자리 도메인을 확인하세요.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>플랫폼</th><th>공식 정상 도메인</th><th>대표적인 가짜 사칭 예시</th></tr></thead>
-          <tbody>
-            <tr><td><strong>네이버페이</strong></td><td class="mono-safe">*.pay.naver.com</td><td class="mono-danger">naver-pay-safe.com</td></tr>
-            <tr><td><strong>번개페이</strong></td><td class="mono-safe">*.bunjang.co.kr</td><td class="mono-danger">bunjang-pay.kr</td></tr>
-            <tr><td><strong>당근페이</strong></td><td class="mono-safe">*.daangn.com</td><td class="mono-danger">daangn-safe.net</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <h2>주요 플랫폼 공식 안전결제 도메인</h2>
+      <table>
+        <thead><tr><th>플랫폼</th><th>공식 정상 도메인</th><th>가짜 사칭 예시</th></tr></thead>
+        <tbody>
+          <tr><td><strong>네이버페이</strong></td><td style="color:#047857;font-family:monospace">*.pay.naver.com</td><td style="color:#dc2626;font-family:monospace">naver-pay-safe.com</td></tr>
+          <tr><td><strong>번개페이</strong></td><td style="color:#047857;font-family:monospace">*.bunjang.co.kr</td><td style="color:#dc2626;font-family:monospace">bunjang-pay.kr</td></tr>
+          <tr><td><strong>당근페이</strong></td><td style="color:#047857;font-family:monospace">*.daangn.com</td><td style="color:#dc2626;font-family:monospace">daangn-safe.net</td></tr>
+        </tbody>
+      </table>
     </section>
     <footer>본 도구는 URL 도메인 구조 및 등록 정보를 기반으로 사기 위험도를 판독하는 참고용 서비스입니다.</footer>
   </div>
   <script>
-    const form = document.getElementById("checkForm");
-    const urlInput = document.getElementById("urlInput");
-    const submitBtn = document.getElementById("submitBtn");
-    const resultSection = document.getElementById("resultSection");
-    function fillExample(u) { urlInput.value = u; form.dispatchEvent(new Event("submit")); }
-    form.addEventListener("submit", async (e) => {
+    const f = document.getElementById("f"), u = document.getElementById("u"), btn = document.getElementById("btn"), res = document.getElementById("res");
+    let shareTxt = "";
+    function runEx(v) { u.value = v; f.dispatchEvent(new Event("submit")); }
+    f.onsubmit = async (e) => {
       e.preventDefault();
-      const targetUrl = urlInput.value.trim();
-      if (!targetUrl) return;
-      submitBtn.disabled = true; submitBtn.textContent = "분석 중...";
-      resultSection.classList.add("hidden");
+      if (!u.value.trim()) return;
+      btn.disabled = true; btn.textContent = "분석 중..."; res.classList.add("hidden");
       try {
-        const res = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetUrl }) });
-        renderResult(await res.json());
-      } catch (err) {
-        renderResult({ status: "error", message: "네트워크 오류가 발생했습니다. 다시 시도해 주세요." });
-      } finally {
-        submitBtn.disabled = false; submitBtn.textContent = "링크 검사하기";
-      }
-    });
-    function renderResult(data) {
-      resultSection.classList.remove("hidden");
-      if (data.status === "error") {
-        resultSection.innerHTML = `<div class="result-box result-error"><p class="result-title" style="margin-bottom:0;">${data.message}</p></div>`;
-        return;
-      }
-      const styles = {
-        danger: { box: "result-danger", badge: "badge-danger", label: "위험 · 피싱 의심", title: "가짜 안전결제 링크일 가능성이 높습니다! 절대 입금하지 마세요." },
-        warning: { box: "result-warning", badge: "badge-warning", label: "주의 · 미확인 주소", title: "주요 공식 안전결제 플랫폼이 아닙니다. 거래 전 반드시 재확인하세요." },
-        safe: { box: "result-safe", badge: "badge-safe", label: "안전 · 공식 도메인", title: `${data.platformName}의 공식 안전결제 도메인이 맞습니다.` }
-      };
-      const st = styles[data.status];
-      const reasonsHtml = data.reasons.map(r => `<li><span>•</span><span>${r}</span></li>`).join("");
-      resultSection.innerHTML = `<div class="result-box ${st.box}"><span class="status-badge ${st.badge}">${st.label}</span><h3 class="result-title">${st.title}</h3><div class="domain-box">최종 연결 도메인: ${data.hostname}</div><ul class="reason-list">${reasonsHtml}</ul></div>`;
+        const r = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetUrl: u.value.trim() }) });
+        show(await r.json());
+      } catch { show({ status: "error", message: "네트워크 오류가 발생했습니다." }); }
+      finally { btn.disabled = false; btn.textContent = "링크 검사하기"; }
+    };
+    function cp(b) { navigator.clipboard.writeText(shareTxt).then(() => { b.textContent = "복사 완료! 채팅창에 붙여넣기 하세요"; setTimeout(() => b.textContent = "판독 결과 복사해서 보내기 📋", 2000); }); }
+    function show(d) {
+      res.classList.remove("hidden");
+      if (d.status === "error") { res.innerHTML = `<div class="res error"><p class="r-title" style="margin:0">${d.message}</p></div>`; return; }
+      const m = {
+        danger: ["danger", "b-danger", "위험 · 피싱 의심", "가짜 안전결제 링크일 가능성이 높습니다! 절대 입금하지 마세요."],
+        warning: ["warning", "b-warning", "주의 · 미확인 주소", "주요 공식 안전결제 플랫폼이 아닙니다. 거래 전 재확인하세요."],
+        safe: ["safe", "b-safe", "안전 · 공식 도메인", `${d.platformName}의 공식 안전결제 도메인이 맞습니다.`]
+      }[d.status];
+      const host = d.hostname.endsWith(d.rootDomain) ? d.hostname.slice(0, -d.rootDomain.length) + `<span class="d-root">${d.rootDomain}</span>` : d.hostname;
+      const off = d.status === "safe" ? "✅ 공식 플랫폼 인증됨" : "❌ 공식 목록 미등록";
+      const age = d.createdDate ? `${d.createdDate} (${d.daysOld}일 경과)` : "정보 비공개/미지원";
+      const red = d.isRedirected ? "⚠️ 단축/우회 링크 감지" : "✅ 직접 연결 주소";
+      const ssl = d.isHttps ? "✅ HTTPS 보안 적용" : "❌ 보안 미적용(HTTP)";
+      shareTxt = `[안전결제 링크 판독: ${m[2]}]\n• 도메인: ${d.hostname}\n• 판정: ${m[3]}\n• 직접 확인: ${location.origin}`;
+      res.innerHTML = `<div class="res ${m[0]}"><div class="r-top"><span class="badge ${m[1]}">${m[2]}</span><span class="ts">실시간 조회 · ${d.checkedAt}</span></div><h3 class="r-title">${m[3]}</h3><div class="d-box">실제 연결 주소: ${host}</div><div class="grid2"><div class="item"><span>공식 플랫폼 등록</span><strong>${off}</strong></div><div class="item"><span>도메인 개설 경과일</span><strong>${age}</strong></div><div class="item"><span>우회·단축 URL 여부</span><strong>${red}</strong></div><div class="item"><span>보안 인증서(HTTPS)</span><strong>${ssl}</strong></div></div><ul class="r-list">${d.reasons.map(x => `<li><span>•</span><span>${x}</span></li>`).join("")}</ul><button type="button" class="cp-btn" onclick="cp(this)">판독 결과 복사해서 보내기 📋</button></div>`;
     }
   </script>
 </body>
