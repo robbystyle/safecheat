@@ -56,32 +56,23 @@ async function analyzeUrl(rawUrl) {
 
   const finalUrlObj = new URL(finalUrl);
   const hostname = finalUrlObj.hostname.toLowerCase();
+  const rootDomain = extractRootDomain(hostname);
   const isHttps = finalUrlObj.protocol === "https:";
+  const checkedAt = new Date().toLocaleString("ko-KR", { timeZone: "Asia/Seoul", hour12: false });
 
+  let matchedPlatform = null;
   for (const platform of OFFICIAL_PLATFORMS) {
     const matched = platform.domains.some(d => hostname === d || hostname.endsWith("." + d));
     if (matched) {
-      return {
-        status: "safe",
-        platformName: platform.name,
-        finalUrl,
-        hostname,
-        isHttps,
-        isRedirected,
-        reasons: [
-          `확인된 공식 도메인(${hostname})과 정확히 일치합니다.`,
-          isHttps ? "보안 인증서(HTTPS)가 정상 적용되어 있습니다." : "주의: HTTPS 보안 연결이 아닙니다."
-        ]
-      };
+      matchedPlatform = platform.name;
+      break;
     }
   }
 
-  const hasBrandKeyword = SUSPICIOUS_KEYWORDS.some(kw => hostname.includes(kw));
-
   let createdDate = null;
+  let daysOld = null;
   let isNewlyCreated = false;
   try {
-    const rootDomain = extractRootDomain(hostname);
     const rdapEndpoint = "https://rdap.org" + "/domain/" + rootDomain;
     const rdapRes = await fetch(rdapEndpoint);
     if (rdapRes.ok) {
@@ -89,7 +80,7 @@ async function analyzeUrl(rawUrl) {
       const regEvent = rdapData.events?.find(ev => ev.eventAction === "registration");
       if (regEvent && regEvent.eventDate) {
         createdDate = regEvent.eventDate.split("T")[0];
-        const daysOld = (Date.now() - new Date(regEvent.eventDate).getTime()) / (1000 * 60 * 60 * 24);
+        daysOld = Math.floor((Date.now() - new Date(regEvent.eventDate).getTime()) / (1000 * 60 * 60 * 24));
         if (daysOld <= 30) {
           isNewlyCreated = true;
         }
@@ -97,14 +88,35 @@ async function analyzeUrl(rawUrl) {
     }
   } catch (e) {}
 
+  if (matchedPlatform) {
+    return {
+      status: "safe",
+      platformName: matchedPlatform,
+      finalUrl,
+      hostname,
+      rootDomain,
+      isHttps,
+      isRedirected,
+      createdDate,
+      daysOld,
+      checkedAt,
+      reasons: [
+        `확인된 공식 도메인(${hostname})과 정확히 일치합니다.`,
+        isHttps ? "보안 인증서(HTTPS)가 정상 적용되어 있습니다." : "주의: HTTPS 보안 연결이 아닙니다."
+      ]
+    };
+  }
+
+  const hasBrandKeyword = SUSPICIOUS_KEYWORDS.some(kw => hostname.includes(kw));
   const reasons = [];
+
   if (hasBrandKeyword) {
     reasons.push(`공식 사이트가 아님에도 주소(${hostname})에 안전결제/플랫폼 관련 사칭 키워드가 포함되어 있습니다.`);
   }
   if (isNewlyCreated) {
-    reasons.push(`도메인 생성일(${createdDate})이 최근 30일 이내로, 사기 목적으로 급조된 사이트일 가능성이 매우 높습니다.`);
+    reasons.push(`도메인 개설일(${createdDate})이 ${daysOld}일밖에 되지 않아, 사기 목적으로 급조된 사이트일 가능성이 매우 높습니다.`);
   } else if (createdDate) {
-    reasons.push(`도메인 최초 등록일: ${createdDate}`);
+    reasons.push(`도메인 최초 등록일: ${createdDate} (${daysOld}일 경과)`);
   }
   if (isRedirected) {
     reasons.push(`단축 URL 또는 우회 경로를 통해 실제 주소(${hostname})로 이동합니다.`);
@@ -114,11 +126,11 @@ async function analyzeUrl(rawUrl) {
   }
 
   if (hasBrandKeyword || isNewlyCreated) {
-    return { status: "danger", finalUrl, hostname, createdDate, reasons };
+    return { status: "danger", finalUrl, hostname, rootDomain, isHttps, isRedirected, createdDate, daysOld, checkedAt, reasons };
   }
 
   reasons.unshift("주요 공식 안전결제 플랫폼(네이버페이·번개페이·당근페이 등)의 공식 도메인이 아닙니다.");
-  return { status: "warning", finalUrl, hostname, createdDate, reasons };
+  return { status: "warning", finalUrl, hostname, rootDomain, isHttps, isRedirected, createdDate, daysOld, checkedAt, reasons };
 }
 
 function extractRootDomain(hostname) {
