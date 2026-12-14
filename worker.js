@@ -21,13 +21,13 @@ export default {
     }
 
     if (url.pathname === "/icon-192.png") {
-      return new Response(createSolidPng(192, 192, 37, 99, 235), {
+      return new Response(createShieldPng(192), {
         headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }
       });
     }
 
     if (url.pathname === "/icon-512.png" || url.pathname === "/icon.png") {
-      return new Response(createSolidPng(512, 512, 37, 99, 235), {
+      return new Response(createShieldPng(512), {
         headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }
       });
     }
@@ -133,13 +133,34 @@ function extractRootDomain(hostname) {
   return parts.slice(-2).join(".");
 }
 
-function createSolidPng(w, h, r, g, b) {
-  const row = 1 + w * 3, raw = new Uint8Array(row * h);
-  for (let y = 0; y < h; y++) {
+function distSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function createShieldPng(size) {
+  const row = 1 + size * 3, raw = new Uint8Array(row * size);
+  for (let y = 0; y < size; y++) {
     raw[y * row] = 0;
-    for (let x = 0; x < w; x++) {
+    const ny = (y + 0.5) / size;
+    for (let x = 0; x < size; x++) {
+      const nx = (x + 0.5) / size;
+      const ax = Math.abs(nx - 0.5);
+      let inShield = false;
+      if (ny >= 0.18 && ny <= 0.52) {
+        const topW = 0.25 * (1 - Math.max(0, (0.27 - ny) / 0.09) * 0.18);
+        inShield = ax <= topW;
+      } else if (ny > 0.52 && ny <= 0.84) {
+        const p = (ny - 0.52) / 0.32;
+        inShield = ax <= 0.25 * (1 - p * p);
+      }
+      const inCheck = distSeg(nx, ny, 0.39, 0.50, 0.47, 0.58) <= 0.032 || distSeg(nx, ny, 0.47, 0.58, 0.62, 0.42) <= 0.032;
+      const isWhite = inShield && !inCheck;
       const i = y * row + 1 + x * 3;
-      raw[i] = r; raw[i + 1] = g; raw[i + 2] = b;
+      raw[i] = isWhite ? 255 : 37;
+      raw[i + 1] = isWhite ? 255 : 99;
+      raw[i + 2] = isWhite ? 255 : 235;
     }
   }
   const def = new Uint8Array(2 + raw.length + 4 + 5 * Math.ceil(raw.length / 65535));
@@ -165,7 +186,7 @@ function createSolidPng(w, h, r, g, b) {
     dv.setUint32(8 + d.length, (c ^ 0xffffffff) >>> 0); return o;
   };
   const ih = new Uint8Array(13), idv = new DataView(ih.buffer);
-  idv.setUint32(0, w); idv.setUint32(4, h); ih[8] = 8; ih[9] = 2;
+  idv.setUint32(0, size); idv.setUint32(4, size); ih[8] = 8; ih[9] = 2;
   const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
   const c1 = chk("IHDR", ih), c2 = chk("IDAT", zd), c3 = chk("IEND", new Uint8Array(0));
   const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
