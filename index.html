@@ -2,14 +2,14 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="google-site-verification" content="RzKTttwdXVsiClcmIj_KaY3Ib047lKx-FozRIg_1Ci0" />
- <meta name="naver-site-verification" content="efa397ee2963eedee14f6c2b6b44ceaf10e04811" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>안전결제 가짜 링크 판독기 — 입금 전 피싱 URL 무료 확인</title>
   <meta name="description" content="상대방이 보낸 네이버페이, 번개페이, 당근페이 안전결제 링크가 진짜인지 가짜 피싱 사이트인지 3초 만에 무료로 판독해 보세요." />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.55; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.55; padding-bottom: 84px; }
     .wrap { max-width: 620px; margin: 0 auto; padding: 32px 16px; }
     header { text-align: center; margin-bottom: 24px; }
     .pill { display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 700; background: #dbeafe; color: #1d4ed8; border-radius: 999px; margin-bottom: 8px; }
@@ -24,7 +24,7 @@
     #btn:disabled { background: #94a3b8; }
     .ex { margin-top: 10px; font-size: 12px; color: #64748b; display: flex; gap: 8px; flex-wrap: wrap; }
     .ex button { background: none; border: none; color: #475569; text-decoration: underline; cursor: pointer; font-size: 12px; }
-    .hidden { display: none; }
+    .hidden { display: none !important; }
     .res { padding: 20px; border-radius: 16px; border: 1px solid; margin-bottom: 18px; }
     .danger { background: #fef2f2; border-color: #fca5a5; color: #7f1d1d; }
     .warning { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
@@ -51,6 +51,12 @@
     th, td { padding: 9px 6px; border-bottom: 1px solid #f1f5f9; text-align: left; }
     th { border-bottom: 1px solid #cbd5e1; }
     footer { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 20px; }
+    .pwa-bar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: calc(100% - 28px); max-width: 588px; background: #0f172a; color: #fff; padding: 12px 14px; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 8px 20px rgba(15,23,42,0.25); z-index: 99; }
+    .pwa-txt { font-size: 12.5px; line-height: 1.35; }
+    .pwa-txt strong { display: block; font-size: 13.5px; color: #93c5fd; }
+    .pwa-acts { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .pwa-go { background: #2563eb; color: #fff; border: none; padding: 8px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .pwa-x { background: none; border: none; color: #94a3b8; font-size: 16px; cursor: pointer; padding: 4px 6px; }
     @media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } #btn { width: 100%; } }
   </style>
 </head>
@@ -99,9 +105,37 @@
     </section>
     <footer>본 도구는 URL 도메인 구조 및 등록 정보를 기반으로 사기 위험도를 판독하는 참고용 서비스입니다.</footer>
   </div>
+
+  <div id="pwaBar" class="pwa-bar">
+    <div class="pwa-txt">
+      <strong>🛡️ 홈 화면에 앱처럼 추가하기</strong>
+      입금 전 1초 만에 바로 열어 사기 링크를 확인하세요!
+    </div>
+    <div class="pwa-acts">
+      <button type="button" id="pwaInstall" class="pwa-go">바로 추가</button>
+      <button type="button" onclick="closePwa()" class="pwa-x" aria-label="닫기">✕</button>
+    </div>
+  </div>
+
   <script>
     const f = document.getElementById("f"), u = document.getElementById("u"), btn = document.getElementById("btn"), res = document.getElementById("res");
-    let shareTxt = "";
+    let shareTxt = "", deferredPrompt = null;
+
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
+    if (window.matchMedia("(display-mode: standalone)").matches || sessionStorage.getItem("pwaClosed")) {
+      document.getElementById("pwaBar").classList.add("hidden");
+    }
+    function closePwa() { document.getElementById("pwaBar").classList.add("hidden"); sessionStorage.setItem("pwaClosed", "1"); }
+    document.getElementById("pwaInstall").onclick = async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null; closePwa();
+      } else {
+        alert("브라우저 메뉴에서 [홈 화면에 추가] 또는 [앱 설치]를 누르시면 바탕화면에 아이콘이 생성됩니다!");
+      }
+    };
+
     function runEx(v) { u.value = v; f.dispatchEvent(new Event("submit")); }
     f.onsubmit = async (e) => {
       e.preventDefault();
