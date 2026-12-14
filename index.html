@@ -120,6 +120,7 @@
   <script>
     const f = document.getElementById("f"), u = document.getElementById("u"), btn = document.getElementById("btn"), res = document.getElementById("res");
     let shareTxt = "", deferredPrompt = null;
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 
     window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
     if (window.matchMedia("(display-mode: standalone)").matches || sessionStorage.getItem("pwaClosed")) {
