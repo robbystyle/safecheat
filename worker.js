@@ -1,5 +1,5 @@
 const OFFICIAL_PLATFORMS = [
-  { name: "네이버페이 (Naver Pay)", domains: ["https://naver.com", "https://naver.com", "https://naver.com"] },
+  { name: "네이버 / 네이버페이 (Naver)", domains: ["naver.com", "https://naver.com", "https://naver.com", "https://naver.com", "https://naver.com"] },
   { name: "번개장터 (번개페이)", domains: ["bunjang.co.kr", "m.bunjang.co.kr", "pay.bunjang.co.kr"] },
   { name: "당근 (당근페이)", domains: ["daangn.com", "https://daangn.com", "https://daangn.com"] },
   { name: "중고나라 (안전결제)", domains: ["joongna.com", "https://joongna.com", "https://joongna.com"] },
@@ -13,7 +13,6 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // API 요청 처리
     if (url.pathname === "/api/check" && request.method === "POST") {
       try {
         const { targetUrl } = await request.json();
@@ -29,7 +28,6 @@ export default {
       }
     }
 
-    // 그 외 요청은 public/index.html 등 정적 파일 반환
     return env.ASSETS.fetch(request);
   }
 };
@@ -40,11 +38,9 @@ async function analyzeUrl(rawUrl) {
     formattedUrl = "https://" + formattedUrl;
   }
 
-  const initialUrlObj = new URL(formattedUrl);
   let finalUrl = formattedUrl;
   let isRedirected = false;
 
-  // 1. 단축 URL 및 리다이렉트 최종 목적지 추적
   try {
     const res = await fetch(formattedUrl, {
       method: "GET",
@@ -55,15 +51,12 @@ async function analyzeUrl(rawUrl) {
       finalUrl = res.url;
       isRedirected = true;
     }
-  } catch (e) {
-    // 접속 불가 또는 차단된 사이트여도 도메인 문자열 분석은 계속 진행
-  }
+  } catch (e) {}
 
   const finalUrlObj = new URL(finalUrl);
   const hostname = finalUrlObj.hostname.toLowerCase();
   const isHttps = finalUrlObj.protocol === "https:";
 
-  // 2. 공식 플랫폼 화이트리스트 대조
   for (const platform of OFFICIAL_PLATFORMS) {
     const matched = platform.domains.some(d => hostname === d || hostname.endsWith("." + d));
     if (matched) {
@@ -82,10 +75,8 @@ async function analyzeUrl(rawUrl) {
     }
   }
 
-  // 3. 피싱 의심 키워드 검사 (공식 도메인이 아닌데 유명 브랜드 이름을 포함한 경우)
   const hasBrandKeyword = SUSPICIOUS_KEYWORDS.some(kw => hostname.includes(kw));
 
-  // 4. RDAP(무료 WHOIS)로 도메인 생성일 조회
   let createdDate = null;
   let isNewlyCreated = false;
   try {
@@ -102,11 +93,8 @@ async function analyzeUrl(rawUrl) {
         }
       }
     }
-  } catch (e) {
-    // RDAP 미지원 TLD(.kr 등 일부)는 패스
-  }
+  } catch (e) {}
 
-  // 위험도 최종 판정
   const reasons = [];
   if (hasBrandKeyword) {
     reasons.push(`공식 사이트가 아님에도 주소(${hostname})에 안전결제/플랫폼 관련 사칭 키워드가 포함되어 있습니다.`);
@@ -124,23 +112,11 @@ async function analyzeUrl(rawUrl) {
   }
 
   if (hasBrandKeyword || isNewlyCreated) {
-    return {
-      status: "danger",
-      finalUrl,
-      hostname,
-      createdDate,
-      reasons
-    };
+    return { status: "danger", finalUrl, hostname, createdDate, reasons };
   }
 
   reasons.unshift("주요 공식 안전결제 플랫폼(네이버페이·번개페이·당근페이 등)의 공식 도메인이 아닙니다.");
-  return {
-    status: "warning",
-    finalUrl,
-    hostname,
-    createdDate,
-    reasons
-  };
+  return { status: "warning", finalUrl, hostname, createdDate, reasons };
 }
 
 function extractRootDomain(hostname) {
