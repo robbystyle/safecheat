@@ -1,13 +1,14 @@
 const OFFICIAL_PLATFORMS = [
-  { name: "네이버 / 네이버페이 (Naver)", domains: ["naver.com", "https://naver.com", "https://naver.com", "https://naver.com", "https://naver.com"] },
-  { name: "번개장터 (번개페이)", domains: ["bunjang.co.kr", "m.bunjang.co.kr", "pay.bunjang.co.kr"] },
-  { name: "당근 (당근페이)", domains: ["daangn.com", "https://daangn.com", "https://daangn.com"] },
-  { name: "중고나라 (안전결제)", domains: ["joongna.com", "https://joongna.com", "https://joongna.com"] },
-  { name: "크몽 (Kmong)", domains: ["kmong.com", "https://kmong.com"] },
-  { name: "유니크로 (에스크로)", domains: ["unicro.co.kr", "www.unicro.co.kr"] }
+  { name: "네이버 / 네이버페이 (Naver)", domains: ["naver.com"] },
+  { name: "번개장터 (번개페이)", domains: ["bunjang.co.kr"] },
+  { name: "당근 (당근페이)", domains: ["daangn.com"] },
+  { name: "중고나라 (안전결제)", domains: ["joongna.com"] },
+  { name: "크몽 (Kmong)", domains: ["kmong.com"] },
+  { name: "유니크로 (에스크로)", domains: ["unicro.co.kr"] },
+  { name: "토스 / 토스페이먼츠 (Toss)", domains: ["toss.im", "tosspayments.com"] }
 ];
 
-const SUSPICIOUS_KEYWORDS = ["naver", "pay", "safe", "bunjang", "daangn", "joongna", "escrow", "cert", "secure"];
+const SUSPICIOUS_KEYWORDS = ["naver", "pay", "safe", "bunjang", "daangn", "joongna", "escrow", "cert", "secure", "toss"];
 
 export default {
   async fetch(request, env) {
@@ -81,7 +82,8 @@ async function analyzeUrl(rawUrl) {
   let isNewlyCreated = false;
   try {
     const rootDomain = extractRootDomain(hostname);
-    const rdapRes = await fetch(`https://rdap.org{rootDomain}`);
+    const rdapEndpoint = "https://rdap.org" + "/domain/" + rootDomain;
+    const rdapRes = await fetch(rdapEndpoint);
     if (rdapRes.ok) {
       const rdapData = await rdapRes.json();
       const regEvent = rdapData.events?.find(ev => ev.eventAction === "registration");
