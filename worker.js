@@ -15,10 +15,11 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/sw.js") {
-      return new Response("self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request)));", {
-        headers: { "Content-Type": "application/javascript;charset=UTF-8" }
-      });
-    }
+  return new Response("self.addEventListener('fetch', (e) => { if (e.request.url.startsWith(self.location.origin)) e.respondWith(fetch(e.request)); });", {
+    headers: { "Content-Type": "application/javascript;charset=UTF-8" }
+  });
+}
+
 
     if (url.pathname === "/icon-192.png") {
       return new Response(createShieldPng(192), {
