@@ -14,10 +14,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    if (url.pathname === "/sw.js") {
-      return new Response("self.addEventListener('fetch', () => {});", {
+      if (url.pathname === "/sw.js") {
+      return new Response("self.addEventListener('fetch', (e) => e.respondWith(fetch(e.request)));", {
         headers: { "Content-Type": "application/javascript;charset=UTF-8" }
       });
+    }
+
     }
 
     if (url.pathname === "/icon.png") {
