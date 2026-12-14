@@ -22,13 +22,13 @@ export default {
 
     if (url.pathname === "/icon-192.png") {
       return new Response(createShieldPng(192), {
-        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }
+        headers: { "Content-Type": "image/png", "Cache-Control": "no-cache" }
       });
     }
 
     if (url.pathname === "/icon-512.png" || url.pathname === "/icon.png") {
       return new Response(createShieldPng(512), {
-        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }
+        headers: { "Content-Type": "image/png", "Cache-Control": "no-cache" }
       });
     }
 
@@ -41,12 +41,12 @@ export default {
         background_color: "#f8fafc",
         theme_color: "#2563eb",
         icons: [
-          { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
-          { src: "/icon-512.png", sizes: "512x512", type: "image/png" }
+          { src: "/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
+          { src: "/icon-512.png?v=2", sizes: "512x512", type: "image/png" }
         ]
       };
       return new Response(JSON.stringify(manifest), {
-        headers: { "Content-Type": "application/manifest+json;charset=UTF-8" }
+        headers: { "Content-Type": "application/manifest+json;charset=UTF-8", "Cache-Control": "no-cache" }
       });
     }
 
