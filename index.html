@@ -169,12 +169,12 @@
       const host = d.hostname.endsWith(d.rootDomain) ? d.hostname.slice(0, -d.rootDomain.length) + `<span class="d-root">${d.rootDomain}</span>` : d.hostname;
       const off = d.status === "safe" ? "✅ 공식 플랫폼 인증됨" : "❌ 공식 목록 미등록";
       const age = d.createdDate ? `${d.createdDate} (${d.daysOld}일 경과)` : "정보 비공개/미지원";
-      const red = d.isRedirected ? "⚠️ 단축/우회 링크 감지" : "✅ 직접 연결 주소";
-      const ssl = d.isHttps ? "✅ HTTPS 보안 적용" : "❌ 보안 미적용(HTTP)";
+      const red = !d.isReachable ? "❌ 접속 불가 (없는 주소)" : (d.isRedirected ? "⚠️ 단축/우회 링크 감지" : "✅ 직접 연결 주소");
+      const ssl = !d.isReachable ? "❌ 확인 불가 (접속 실패)" : (d.isHttps ? "✅ HTTPS 보안 적용" : "❌ 보안 미적용(HTTP)");
       shareTxt = `[안전결제 링크 판독: ${m[2]}]\n• 도메인: ${d.hostname}\n• 판정: ${m[3]}\n• 직접 확인: ${location.origin}`;
       res.innerHTML = `<div class="res ${m[0]}"><div class="r-top"><span class="badge ${m[1]}">${m[2]}</span><span class="ts">실시간 조회 · ${d.checkedAt}</span></div><h3 class="r-title">${m[3]}</h3><div class="d-box">실제 연결 주소: ${host}</div><div class="grid2"><div class="item"><span>공식 플랫폼 등록</span><strong>${off}</strong></div><div class="item"><span>도메인 개설 경과일</span><strong>${age}</strong></div><div class="item"><span>우회·단축 URL 여부</span><strong>${red}</strong></div><div class="item"><span>보안 인증서(HTTPS)</span><strong>${ssl}</strong></div></div><ul class="r-list">${d.reasons.map(x => `<li><span>•</span><span>${x}</span></li>`).join("")}</ul><button type="button" class="cp-btn" onclick="cp(this)">판독 결과 복사해서 보내기 📋</button></div>`;
     }
   </script>
-  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "09bde7a58e164356bf20314421c231ca"}'></script><!-- End Cloudflare Web Analytics -->
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://cloudflareinsights.com' data-cf-beacon='{"token": "09bde7a58e164356bf20314421c231ca"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
