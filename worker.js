@@ -88,12 +88,8 @@ async function analyzeUrl(rawUrl) {
       const initHost = initialUrlObj.hostname.toLowerCase().replace(/^www\./, "");
       const finalHost = resUrlObj.hostname.toLowerCase().replace(/^www\./, "");
 
-      // 끝 슬래시(/)를 제거한 경로 비교
-      const initPath = initialUrlObj.pathname.replace(/\/+$/, "");
-      const finalPath = resUrlObj.pathname.replace(/\/+$/, "");
-
-      // 실제 도메인이 바뀌거나 다른 페이지 경로로 우회한 경우에만 단축/우회 링크로 판정
-      if (initHost !== finalHost || initPath !== finalPath) {
+      // 실제 도메인(호스트명) 자체가 바뀐 경우에만 단축/우회 링크로 판정
+      if (initHost !== finalHost) {
         isRedirected = true;
       }
     }
@@ -110,14 +106,15 @@ async function analyzeUrl(rawUrl) {
     if (p.domains.some(d => hostname === d || hostname.endsWith("." + d))) { matchedPlatform = p.name; break; }
   }
 
-  // 공식 안전결제 플랫폼일 경우 어떤 리다이렉트를 거쳤든 단축/우회 경고를 띄우지 않음
+  // 공식 안전결제 플랫폼일 경우 어떤 리다이렉트를 거쳤든 단축/우회 경고를 띄우지 않으며 공통 주의 문구 추가
   if (matchedPlatform) {
     return {
       status: "safe", platformName: matchedPlatform, finalUrl, hostname, rootDomain,
       isHttps, isRedirected: false, createdDate: null, daysOld: null, checkedAt,
       reasons: [
         `확인된 공식 도메인(${hostname})과 정확히 일치합니다.`,
-        isHttps ? "보안 인증서(HTTPS)가 정상 적용되어 있습니다." : "주의: HTTPS 보안 연결이 아닙니다."
+        isHttps ? "보안 인증서(HTTPS)가 정상 적용되어 있습니다." : "주의: HTTPS 보안 연결이 아닙니다.",
+        "공식 도메인이 맞더라도 블로그·게시글·폼 화면에서 별도의 계좌이체를 요구하거나 앱 채팅창 밖에서 받은 링크라면 사기일 수 있으니 주의하세요."
       ]
     };
   }
