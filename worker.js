@@ -132,7 +132,6 @@ async function analyzeUrl(rawUrl) {
     if (p.domains.some(d => hostname === d || hostname.endsWith("." + d))) { matchedPlatform = p.name; break; }
   }
 
-  let createdDate = null, daysOld = null, isNewlyCreated = false;
    const FREE_HOSTING_DOMAINS = ["workers.dev", "pages.dev", "netlify.app", "vercel.app", "github.io", "blogspot.com", "tistory.com"];
   const isFreeHosting = FREE_HOSTING_DOMAINS.includes(rootDomain);
 
