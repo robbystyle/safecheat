@@ -143,18 +143,32 @@ async function analyzeUrl(rawUrl) {
     };
   }
   let createdDate = null, daysOld = null, isNewlyCreated = false;
-  try {
-    const rdapRes = await fetch("https://rdap.org" + rootDomain);
-    if (rdapRes.ok) {
-      const rdapData = await rdapRes.json();
-      const regEvent = rdapData.events?.find(ev => ev.eventAction === "registration");
-      if (regEvent?.eventDate) {
-        createdDate = regEvent.eventDate.split("T")[0];
-        daysOld = Math.floor((Date.now() - new Date(regEvent.eventDate).getTime()) / 86400000);
-        if (daysOld <= 30) isNewlyCreated = true;
-      }
+  if (isReachable) {
+    const rdapHeaders = {
+      "User-Agent": "SafeLinkChecker/1.0",
+      "Accept": "application/rdap+json, application/json"
+    };
+    const rdapUrls = [];
+    if (rootDomain.endsWith(".com")) rdapUrls.push("https://verisign.com" + rootDomain);
+    else if (rootDomain.endsWith(".net")) rdapUrls.push("https://verisign.com" + rootDomain);
+    rdapUrls.push("https://rdap.org" + rootDomain);
+
+    for (const rUrl of rdapUrls) {
+      try {
+        const rdapRes = await fetch(rUrl, { headers: rdapHeaders, redirect: "follow" });
+        if (rdapRes.ok) {
+          const rdapData = await rdapRes.json();
+          const regEvent = rdapData.events?.find(ev => ev.eventAction === "registration");
+          if (regEvent?.eventDate) {
+            createdDate = regEvent.eventDate.split("T")[0];
+            daysOld = Math.floor((Date.now() - new Date(regEvent.eventDate).getTime()) / 86400000);
+            if (daysOld <= 30) isNewlyCreated = true;
+            break;
+          }
+        }
+      } catch {}
     }
-  } catch {}
+  }
 
   const hasBrandKeyword = SUSPICIOUS_KEYWORDS.some(kw => hostname.includes(kw));
   const reasons = [];
@@ -240,5 +254,4 @@ function createShieldPng(size) {
   const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
   png.set(sig, 0); png.set(c1, sig.length); png.set(c2, sig.length + c1.length); png.set(c3, sig.length + c1.length + c2.length);
   return png;
-        }
-                                                                         
+}
