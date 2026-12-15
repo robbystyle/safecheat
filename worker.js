@@ -71,10 +71,32 @@ async function analyzeUrl(rawUrl) {
   let formattedUrl = rawUrl.trim();
   if (!/^https?:\/\//i.test(formattedUrl)) formattedUrl = "https://" + formattedUrl;
 
+  const initialUrlObj = new URL(formattedUrl);
   let finalUrl = formattedUrl, isRedirected = false;
+
   try {
-    const res = await fetch(formattedUrl, { method: "GET", redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (compatible; SafeLinkChecker/1.0)" } });
-    if (res.url && res.url !== formattedUrl) { finalUrl = res.url; isRedirected = true; }
+    const res = await fetch(formattedUrl, {
+      method: "GET",
+      redirect: "follow",
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; SafeLinkChecker/1.0)" }
+    });
+    if (res.url) {
+      finalUrl = res.url;
+      const resUrlObj = new URL(res.url);
+
+      // www. 를 제거한 순수 호스트명 비교
+      const initHost = initialUrlObj.hostname.toLowerCase().replace(/^www\./, "");
+      const finalHost = resUrlObj.hostname.toLowerCase().replace(/^www\./, "");
+
+      // 끝 슬래시(/)를 제거한 경로 비교
+      const initPath = initialUrlObj.pathname.replace(/\/+$/, "");
+      const finalPath = resUrlObj.pathname.replace(/\/+$/, "");
+
+      // 실제 도메인이 바뀌거나 다른 페이지 경로로 우회한 경우에만 단축/우회 링크로 판정
+      if (initHost !== finalHost || initPath !== finalPath) {
+        isRedirected = true;
+      }
+    }
   } catch {}
 
   const finalUrlObj = new URL(finalUrl);
@@ -88,6 +110,17 @@ async function analyzeUrl(rawUrl) {
     if (p.domains.some(d => hostname === d || hostname.endsWith("." + d))) { matchedPlatform = p.name; break; }
   }
 
+  // 공식 안전결제 플랫폼일 경우 어떤 리다이렉트를 거쳤든 단축/우회 경고를 띄우지 않음
+  if (matchedPlatform) {
+    return {
+      status: "safe", platformName: matchedPlatform, finalUrl, hostname, rootDomain,
+      isHttps, isRedirected: false, createdDate: null, daysOld: null, checkedAt,
+      reasons: [
+        `확인된 공식 도메인(${hostname})과 정확히 일치합니다.`,
+        isHttps ? "보안 인증서(HTTPS)가 정상 적용되어 있습니다." : "주의: HTTPS 보안 연결이 아닙니다."
+      ]
+    };
+  }
   let createdDate = null, daysOld = null, isNewlyCreated = false;
   try {
     const rdapRes = await fetch("https://rdap.org" + "/domain/" + rootDomain);
@@ -102,14 +135,6 @@ async function analyzeUrl(rawUrl) {
     }
   } catch {}
 
-  if (matchedPlatform) {
-    return {
-      status: "safe", platformName: matchedPlatform, finalUrl, hostname, rootDomain,
-      isHttps, isRedirected: false, createdDate, daysOld, checkedAt,
-      reasons: [`확인된 공식 도메인(${hostname})과 정확히 일치합니다.`, isHttps ? "보안 인증서(HTTPS)가 정상 적용되어 있습니다." : "주의: HTTPS 보안 연결이 아닙니다."]
-    };
-  }
-
   const hasBrandKeyword = SUSPICIOUS_KEYWORDS.some(kw => hostname.includes(kw));
   const reasons = [];
   if (hasBrandKeyword) reasons.push(`공식 사이트가 아님에도 주소(${hostname})에 안전결제/플랫폼 관련 사칭 키워드가 포함되어 있습니다.`);
@@ -117,10 +142,11 @@ async function analyzeUrl(rawUrl) {
   else if (createdDate) reasons.push(`도메인 최초 등록일: ${createdDate} (${daysOld}일 경과)`);
   if (isRedirected) reasons.push(`단축 URL 또는 우회 경로를 통해 실제 주소(${hostname})로 이동합니다.`);
   if (!isHttps) reasons.push("보안 인증서(HTTPS)가 없는 취약한 주소입니다.");
+
   if (hasBrandKeyword || isNewlyCreated) {
     return { status: "danger", finalUrl, hostname, rootDomain, isHttps, isRedirected, createdDate, daysOld, checkedAt, reasons };
   }
-  reasons.unshift("주요 공식 안전결제 플랫폼(네이버페이·번개페이·당근페이 등)의 공식 도메인이 아닙니다.");
+  reasons.unshift("공식 안전결제 사이트가 아닙니다. 거래 상대방에게 '안전결제 링크'로 받으셨다면 '위험' 단계와 동일한 100% 사기 사이트이니 절대 입금하지 마세요.");
   return { status: "warning", finalUrl, hostname, rootDomain, isHttps, isRedirected, createdDate, daysOld, checkedAt, reasons };
 }
 
