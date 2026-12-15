@@ -133,7 +133,11 @@ async function analyzeUrl(rawUrl) {
   }
 
   let createdDate = null, daysOld = null, isNewlyCreated = false;
-  if (isReachable) {
+   const FREE_HOSTING_DOMAINS = ["workers.dev", "pages.dev", "netlify.app", "vercel.app", "github.io", "blogspot.com", "tistory.com"];
+  const isFreeHosting = FREE_HOSTING_DOMAINS.includes(rootDomain);
+
+  let createdDate = null, daysOld = null, isNewlyCreated = false;
+  if (isReachable && !isFreeHosting) {
     const rdapHeaders = {
       "User-Agent": "SafeLinkChecker/1.0",
       "Accept": "application/rdap+json, application/json"
