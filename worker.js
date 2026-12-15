@@ -67,36 +67,57 @@ export default {
   }
 };
 
+async function checkDomainExistsDns(hostname) {
+  try {
+    const dnsRes = await fetch(`https://cloudflare-dns.com{encodeURIComponent(hostname)}&type=A`, {
+      headers: { "Accept": "application/dns-json" }
+    });
+    if (dnsRes.ok) {
+      const data = await dnsRes.json();
+      return data.Status === 0 && Array.isArray(data.Answer) && data.Answer.length > 0;
+    }
+  } catch {}
+  return false;
+}
+
 async function analyzeUrl(rawUrl) {
   let formattedUrl = rawUrl.trim();
   if (!/^https?:\/\//i.test(formattedUrl)) formattedUrl = "https://" + formattedUrl;
 
   const initialUrlObj = new URL(formattedUrl);
-  let finalUrl = formattedUrl, isRedirected = false, isReachable = false;
+  let finalUrl = formattedUrl, isRedirected = false, isReachable = false, isBlockedByFirewall = false;
 
   try {
     const res = await fetch(formattedUrl, {
       method: "GET",
       redirect: "follow",
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; SafeLinkChecker/1.0)" }
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+      }
     });
-    // 404(없는 페이지)나 500 에러가 아닌 실제 정상 응답(status < 400)일 때만 접속 성공 처리
-    if (res.url && res.status < 400) {
+    // 404(없는 페이지)나 410(삭제됨)이 아닌 경우 실제 페이지 존재로 인정
+    if (res.url && res.status !== 404 && res.status !== 410 && res.status < 500) {
       isReachable = true;
       finalUrl = res.url;
       const resUrlObj = new URL(res.url);
 
-      // www. 를 제거한 순수 호스트명 비교
       const initHost = initialUrlObj.hostname.toLowerCase().replace(/^www\./, "");
       const finalHost = resUrlObj.hostname.toLowerCase().replace(/^www\./, "");
 
-      // 실제 도메인(호스트명) 자체가 바뀐 경우에만 단축/우회 링크로 판정
       if (initHost !== finalHost) {
         isRedirected = true;
       }
     }
   } catch {
-    isReachable = false;
+    // 1차 접속 실패 시 Cloudflare DNS로 도메인 실존 여부 2차 검증 (방화벽/해외IP 차단 대응)
+    const initHostLower = initialUrlObj.hostname.toLowerCase();
+    if (initHostLower.endsWith(".workers.dev") || await checkDomainExistsDns(initHostLower)) {
+      isReachable = true;
+      isBlockedByFirewall = true;
+    } else {
+      isReachable = false;
+    }
   }
 
   const finalUrlObj = new URL(finalUrl);
@@ -138,7 +159,8 @@ async function analyzeUrl(rawUrl) {
 
   const hasBrandKeyword = SUSPICIOUS_KEYWORDS.some(kw => hostname.includes(kw));
   const reasons = [];
-  if (!isReachable) reasons.push(`실제로 존재하지 않거나 현재 접속이 차단된 잘못된 주소(${hostname})입니다.`);
+  if (!isReachable) reasons.push(`실제로 존재하지 않거나 404 오류가 발생하는 잘못된 주소(${hostname})입니다.`);
+  else if (isBlockedByFirewall) reasons.push(`도메인은 실제로 존재하지만, 해당 사이트의 보안 방화벽(또는 해외 IP 차단)으로 인해 상세 리다이렉트 확인이 제한되었습니다.`);
   if (hasBrandKeyword) reasons.push(`공식 사이트가 아님에도 주소(${hostname})에 안전결제/플랫폼 관련 사칭 키워드가 포함되어 있습니다.`);
   if (isNewlyCreated) reasons.push(`도메인 개설일(${createdDate})이 ${daysOld}일밖에 되지 않아, 사기 목적으로 급조된 사이트일 가능성이 매우 높습니다.`);
   else if (createdDate) reasons.push(`도메인 최초 등록일: ${createdDate} (${daysOld}일 경과)`);
