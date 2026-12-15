@@ -168,7 +168,7 @@
       }[d.status];
       const host = d.hostname.endsWith(d.rootDomain) ? d.hostname.slice(0, -d.rootDomain.length) + `<span class="d-root">${d.rootDomain}</span>` : d.hostname;
       const off = d.status === "safe" ? "✅ 공식 플랫폼 인증됨" : "❌ 공식 목록 미등록";
-      const age = d.createdDate ? `${d.createdDate} (${d.daysOld}일 경과)` : "정보 비공개/미지원";
+      const age = d.createdDate ? `${d.createdDate} (${d.daysOld}일 경과)` : (d.rootDomain.endsWith(".kr") ? "국내 도메인 (개설일 미제공)" : "정보 비공개/미지원");
       const red = !d.isReachable ? "❌ 접속 불가 (없는 주소)" : (d.isRedirected ? "⚠️ 단축/우회 링크 감지" : "✅ 직접 연결 주소");
       const ssl = !d.isReachable ? "❌ 확인 불가 (접속 실패)" : (d.isHttps ? "✅ HTTPS 보안 적용" : "❌ 보안 미적용(HTTP)");
       shareTxt = `[안전결제 링크 판독: ${m[2]}]\n• 도메인: ${d.hostname}\n• 판정: ${m[3]}\n• 직접 확인: ${location.origin}`;
