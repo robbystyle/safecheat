@@ -4,9 +4,10 @@ const OFFICIAL_PLATFORMS = [
   { name: "당근 (당근페이)", domains: ["daangn.com"] },
   { name: "중고나라 (안전결제)", domains: ["joongna.com"] },
   { name: "크몽 (Kmong)", domains: ["kmong.com"] },
-  { name: "유니크로 (에스크로)", domains: ["unicro.co.kr"] },
+  { name: "카카오페이 (KakaoPay)", domains: ["kakaopay.com"] },
   { name: "토스 / 토스페이먼츠 (Toss)", domains: ["toss.im", "tosspayments.com"] }
 ];
+
 
 const SUSPICIOUS_KEYWORDS = ["naver", "pay", "safe", "bunjang", "daangn", "joongna", "escrow", "cert", "secure", "toss"];
 
