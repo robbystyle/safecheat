@@ -15,8 +15,8 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/sw.js") {
-      return new Response("self.addEventListener('fetch', (e) => { if (e.request.url.startsWith(self.location.origin)) e.respondWith(fetch(e.request)); });", {
-        headers: { "Content-Type": "application/javascript;charset=UTF-8" }
+      return new Response("self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', () => self.clients.claim());", {
+        headers: { "Content-Type": "application/javascript;charset=UTF-8", "Cache-Control": "no-cache" }
       });
     }
 
@@ -80,8 +80,9 @@ async function analyzeUrl(rawUrl) {
       redirect: "follow",
       headers: { "User-Agent": "Mozilla/5.0 (compatible; SafeLinkChecker/1.0)" }
     });
-    if (res.url) {
-      isReachable = true; // 실제 서버 접속 성공
+    // 404(없는 페이지)나 500 에러가 아닌 실제 정상 응답(status < 400)일 때만 접속 성공 처리
+    if (res.url && res.status < 400) {
+      isReachable = true;
       finalUrl = res.url;
       const resUrlObj = new URL(res.url);
 
@@ -95,7 +96,7 @@ async function analyzeUrl(rawUrl) {
       }
     }
   } catch {
-    isReachable = false; // 존재하지 않거나 접속 불가한 주소
+    isReachable = false;
   }
 
   const finalUrlObj = new URL(finalUrl);
@@ -109,7 +110,7 @@ async function analyzeUrl(rawUrl) {
     if (p.domains.some(d => hostname === d || hostname.endsWith("." + d))) { matchedPlatform = p.name; break; }
   }
 
-  // 공식 도메인이면서 동시에 '실제 접속 가능한(존재하는) 사이트'일 때만 안전(safe) 판정
+  // 공식 도메인이면서 동시에 '실제 정상 작동(접속 가능)하는 사이트'일 때만 안전(safe) 판정
   if (matchedPlatform && isReachable) {
     return {
       status: "safe", platformName: matchedPlatform, finalUrl, hostname, rootDomain,
