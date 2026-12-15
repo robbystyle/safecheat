@@ -104,13 +104,13 @@
       </table>
     </section>
     <section class="card" style="background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%);border-color:#bfdbfe;">
-  <span style="display:inline-block;font-size:11px;font-weight:700;color:#1d4ed8;background:#dbeafe;padding:2px 8px;border-radius:6px;margin-bottom:6px;">자매 서비스 · 알뜰 짠테크</span>
-  <h2 style="font-size:15px;margin-bottom:6px;">사기 링크 피하셨나요? 이제 매일 100% 지급 앱테크로 용돈 모으세요!</h2>
-  <p style="font-size:13px;color:#475569;margin-bottom:12px;">번거로운 검색 없이 오늘 바로 참여 가능한 퀴즈·즉시지급 혜택만 실시간으로 모았습니다.</p>
-  <a href="https://apptech-curation.sunnythink7.workers.dev/" target="_blank" rel="noopener" class="ext" style="background:#2563eb;color:#fff;">
-    ⏰ 줍줍타임 실시간 앱테크 보러가기 ↗
-  </a>
-</section>
+      <span style="display:inline-block;font-size:11px;font-weight:700;color:#1d4ed8;background:#dbeafe;padding:2px 8px;border-radius:6px;margin-bottom:6px;">자매 서비스 · 알뜰 짠테크</span>
+      <h2 style="font-size:15px;margin-bottom:6px;">사기 링크 피하셨나요? 이제 매일 100% 지급 앱테크로 용돈 모으세요!</h2>
+      <p style="font-size:13px;color:#475569;margin-bottom:12px;">번거로운 검색 없이 오늘 바로 참여 가능한 퀴즈·즉시지급 혜택만 실시간으로 모았습니다.</p>
+      <a href="https://workers.dev" target="_blank" rel="noopener" class="ext" style="background:#2563eb;color:#fff;">
+        ⏰ 줍줍타임 실시간 앱테크 보러가기 ↗
+      </a>
+    </section>
 
     <footer>본 도구는 URL 도메인 구조 및 등록 정보를 기반으로 사기 위험도를 판독하는 참고용 서비스입니다.</footer>
   </div>
@@ -163,7 +163,7 @@
       if (d.status === "error") { res.innerHTML = `<div class="res error"><p class="r-title" style="margin:0">${d.message}</p></div>`; return; }
       const m = {
         danger: ["danger", "b-danger", "위험 · 피싱 의심", "가짜 안전결제 링크일 가능성이 높습니다! 절대 입금하지 마세요."],
-        warning: ["warning", "b-warning", "주의 · 미확인 주소", "주요 공식 안전결제 플랫폼이 아닙니다. 거래 전 재확인하세요."],
+        warning: ["warning", "b-warning", "주의 · 미확인 주소", "공식 안전결제 사이트가 아닙니다. '안전결제 링크'로 받으셨다면 100% 사기이니 절대 입금하지 마세요!"],
         safe: ["safe", "b-safe", "안전 · 공식 도메인", `${d.platformName}의 공식 안전결제 도메인이 맞습니다.`]
       }[d.status];
       const host = d.hostname.endsWith(d.rootDomain) ? d.hostname.slice(0, -d.rootDomain.length) + `<span class="d-root">${d.rootDomain}</span>` : d.hostname;
