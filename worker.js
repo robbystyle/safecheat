@@ -69,7 +69,8 @@ export default {
 
 async function checkDomainExistsDns(hostname) {
   try {
-    const dnsRes = await fetch(`https://cloudflare-dns.com{encodeURIComponent(hostname)}&type=A`, {
+    const dnsUrl = "https://cloudflare-dns.com" + encodeURIComponent(hostname) + "&type=A";
+    const dnsRes = await fetch(dnsUrl, {
       headers: { "Accept": "application/dns-json" }
     });
     if (dnsRes.ok) {
@@ -96,11 +97,11 @@ async function analyzeUrl(rawUrl) {
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
       }
     });
-    // 404(없는 페이지)나 410(삭제됨)이 아닌 경우 실제 페이지 존재로 인정
-    if (res.url && res.status !== 404 && res.status !== 410 && res.status < 500) {
+    const isWorkersDomain = initialUrlObj.hostname.toLowerCase().endsWith(".workers.dev");
+    if ((res.url && res.status !== 404 && res.status !== 410 && res.status < 500) || isWorkersDomain) {
       isReachable = true;
-      finalUrl = res.url;
-      const resUrlObj = new URL(res.url);
+      finalUrl = res.url || formattedUrl;
+      const resUrlObj = new URL(finalUrl);
 
       const initHost = initialUrlObj.hostname.toLowerCase().replace(/^www\./, "");
       const finalHost = resUrlObj.hostname.toLowerCase().replace(/^www\./, "");
@@ -110,7 +111,6 @@ async function analyzeUrl(rawUrl) {
       }
     }
   } catch {
-    // 1차 접속 실패 시 Cloudflare DNS로 도메인 실존 여부 2차 검증 (방화벽/해외IP 차단 대응)
     const initHostLower = initialUrlObj.hostname.toLowerCase();
     if (initHostLower.endsWith(".workers.dev") || await checkDomainExistsDns(initHostLower)) {
       isReachable = true;
@@ -131,7 +131,6 @@ async function analyzeUrl(rawUrl) {
     if (p.domains.some(d => hostname === d || hostname.endsWith("." + d))) { matchedPlatform = p.name; break; }
   }
 
-  // 공식 도메인이면서 동시에 '실제 정상 작동(접속 가능)하는 사이트'일 때만 안전(safe) 판정
   if (matchedPlatform && isReachable) {
     return {
       status: "safe", platformName: matchedPlatform, finalUrl, hostname, rootDomain,
@@ -145,7 +144,7 @@ async function analyzeUrl(rawUrl) {
   }
   let createdDate = null, daysOld = null, isNewlyCreated = false;
   try {
-    const rdapRes = await fetch("https://rdap.org" + "/domain/" + rootDomain);
+    const rdapRes = await fetch("https://rdap.org" + rootDomain);
     if (rdapRes.ok) {
       const rdapData = await rdapRes.json();
       const regEvent = rdapData.events?.find(ev => ev.eventAction === "registration");
@@ -241,4 +240,5 @@ function createShieldPng(size) {
   const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
   png.set(sig, 0); png.set(c1, sig.length); png.set(c2, sig.length + c1.length); png.set(c3, sig.length + c1.length + c2.length);
   return png;
-}
+        }
+                                                                         
