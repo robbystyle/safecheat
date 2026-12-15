@@ -69,7 +69,7 @@ export default {
 
 async function checkDomainExistsDns(hostname) {
   try {
-    const dnsUrl = "https://cloudflare-dns.com" + encodeURIComponent(hostname) + "&type=A";
+    const dnsUrl = "https://cloudflare-dns.com" + "/dns-query?name=" + encodeURIComponent(hostname) + "&type=A";
     const dnsRes = await fetch(dnsUrl, {
       headers: { "Accept": "application/dns-json" }
     });
@@ -149,9 +149,9 @@ async function analyzeUrl(rawUrl) {
       "Accept": "application/rdap+json, application/json"
     };
     const rdapUrls = [];
-    if (rootDomain.endsWith(".com")) rdapUrls.push("https://verisign.com" + rootDomain);
-    else if (rootDomain.endsWith(".net")) rdapUrls.push("https://verisign.com" + rootDomain);
-    rdapUrls.push("https://rdap.org" + rootDomain);
+    if (rootDomain.endsWith(".com")) rdapUrls.push("https://verisign.com" + "/com/v1/domain/" + rootDomain);
+    else if (rootDomain.endsWith(".net")) rdapUrls.push("https://verisign.com" + "/net/v1/domain/" + rootDomain);
+    rdapUrls.push("https://rdap.org" + "/domain/" + rootDomain);
 
     for (const rUrl of rdapUrls) {
       try {
@@ -254,4 +254,4 @@ function createShieldPng(size) {
   const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
   png.set(sig, 0); png.set(c1, sig.length); png.set(c2, sig.length + c1.length); png.set(c3, sig.length + c1.length + c2.length);
   return png;
-}
+          }
