@@ -131,17 +131,6 @@ async function analyzeUrl(rawUrl) {
     if (p.domains.some(d => hostname === d || hostname.endsWith("." + d))) { matchedPlatform = p.name; break; }
   }
 
-  if (matchedPlatform && isReachable) {
-    return {
-      status: "safe", platformName: matchedPlatform, finalUrl, hostname, rootDomain,
-      isHttps, isRedirected: false, isReachable, createdDate: null, daysOld: null, checkedAt,
-      reasons: [
-        `확인된 공식 도메인(${hostname})과 정확히 일치합니다.`,
-        isHttps ? "보안 인증서(HTTPS)가 정상 적용되어 있습니다." : "주의: HTTPS 보안 연결이 아닙니다.",
-        "공식 도메인이 맞더라도 블로그·게시글·폼 화면에서 별도의 계좌이체를 요구하거나 앱 채팅창 밖에서 받은 링크라면 사기일 수 있으니 주의하세요."
-      ]
-    };
-  }
   let createdDate = null, daysOld = null, isNewlyCreated = false;
   if (isReachable) {
     const rdapHeaders = {
@@ -170,6 +159,17 @@ async function analyzeUrl(rawUrl) {
     }
   }
 
+  if (matchedPlatform && isReachable) {
+    return {
+      status: "safe", platformName: matchedPlatform, finalUrl, hostname, rootDomain,
+      isHttps, isRedirected: false, isReachable, createdDate, daysOld, checkedAt,
+      reasons: [
+        `확인된 공식 도메인(${hostname})과 정확히 일치합니다.`,
+        isHttps ? "보안 인증서(HTTPS)가 정상 적용되어 있습니다." : "주의: HTTPS 보안 연결이 아닙니다.",
+        "공식 도메인이 맞더라도 블로그·게시글·폼 화면에서 별도의 계좌이체를 요구하거나 앱 채팅창 밖에서 받은 링크라면 사기일 수 있으니 주의하세요."
+      ]
+    };
+  }
   const hasBrandKeyword = SUSPICIOUS_KEYWORDS.some(kw => hostname.includes(kw));
   const reasons = [];
   if (!isReachable) reasons.push(`실제로 존재하지 않거나 404 오류가 발생하는 잘못된 주소(${hostname})입니다.`);
@@ -254,4 +254,4 @@ function createShieldPng(size) {
   const png = new Uint8Array(sig.length + c1.length + c2.length + c3.length);
   png.set(sig, 0); png.set(c1, sig.length); png.set(c2, sig.length + c1.length); png.set(c3, sig.length + c1.length + c2.length);
   return png;
-          }
+}
