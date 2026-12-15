@@ -15,11 +15,10 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/sw.js") {
-  return new Response("self.addEventListener('fetch', (e) => { if (e.request.url.startsWith(self.location.origin)) e.respondWith(fetch(e.request)); });", {
-    headers: { "Content-Type": "application/javascript;charset=UTF-8" }
-  });
-}
-
+      return new Response("self.addEventListener('fetch', (e) => { if (e.request.url.startsWith(self.location.origin)) e.respondWith(fetch(e.request)); });", {
+        headers: { "Content-Type": "application/javascript;charset=UTF-8" }
+      });
+    }
 
     if (url.pathname === "/icon-192.png") {
       return new Response(createShieldPng(192), {
@@ -106,7 +105,7 @@ async function analyzeUrl(rawUrl) {
   if (matchedPlatform) {
     return {
       status: "safe", platformName: matchedPlatform, finalUrl, hostname, rootDomain,
-      isHttps, isRedirected, createdDate, daysOld, checkedAt,
+      isHttps, isRedirected: false, createdDate, daysOld, checkedAt,
       reasons: [`확인된 공식 도메인(${hostname})과 정확히 일치합니다.`, isHttps ? "보안 인증서(HTTPS)가 정상 적용되어 있습니다." : "주의: HTTPS 보안 연결이 아닙니다."]
     };
   }
@@ -118,7 +117,6 @@ async function analyzeUrl(rawUrl) {
   else if (createdDate) reasons.push(`도메인 최초 등록일: ${createdDate} (${daysOld}일 경과)`);
   if (isRedirected) reasons.push(`단축 URL 또는 우회 경로를 통해 실제 주소(${hostname})로 이동합니다.`);
   if (!isHttps) reasons.push("보안 인증서(HTTPS)가 없는 취약한 주소입니다.");
-
   if (hasBrandKeyword || isNewlyCreated) {
     return { status: "danger", finalUrl, hostname, rootDomain, isHttps, isRedirected, createdDate, daysOld, checkedAt, reasons };
   }
