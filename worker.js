@@ -8,12 +8,17 @@ const OFFICIAL_PLATFORMS = [
   { name: "토스 / 토스페이먼츠 (Toss)", domains: ["toss.im", "tosspayments.com"] }
 ];
 
-
 const SUSPICIOUS_KEYWORDS = ["naver", "pay", "safe", "bunjang", "daangn", "joongna", "escrow", "cert", "secure", "toss"];
+const CANONICAL_ORIGIN = "https://tapifykit.com";
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // 1. 기존 *.workers.dev 무료 도메인 -> https://tapifykit.com 301 리다이렉트
+    if (url.hostname.toLowerCase().endsWith(".workers.dev")) {
+      return Response.redirect(`${CANONICAL_ORIGIN}${url.pathname}${url.search}`, 301);
+    }
 
     if (url.pathname === "/sw.js") {
       return new Response("self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', () => self.clients.claim());", {
@@ -33,7 +38,7 @@ export default {
       });
     }
 
-        if (url.pathname === "/manifest.json") {
+    if (url.pathname === "/manifest.json") {
       const manifest = {
         name: "안전결제 가짜 링크 판독기",
         short_name: "사기링크판독",
@@ -51,9 +56,19 @@ export default {
       });
     }
 
+    // 2. /robots.txt 표준 응답
     if (url.pathname === "/robots.txt") {
-      return new Response("User-agent: *\nAllow: /\nSitemap: https://tapifykit.com", {
-        headers: { "Content-Type": "text/plain; charset=utf-8" }
+      const robotsTxt = [
+        "User-agent: *",
+        "Allow: /",
+        "",
+        `Sitemap: ${CANONICAL_ORIGIN}/sitemap.xml`
+      ].join("\n");
+      return new Response(robotsTxt, {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "public, max-age=86400"
+        }
       });
     }
 
@@ -61,7 +76,7 @@ export default {
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://tapifykit.com</loc>
+    <loc>${CANONICAL_ORIGIN}</loc>
     <lastmod>2026-12-19</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
@@ -71,8 +86,6 @@ export default {
         headers: { "Content-Type": "application/xml; charset=utf-8" }
       });
     }
-
-
 
     if (url.pathname === "/api/check" && request.method === "POST") {
       try {
@@ -155,7 +168,7 @@ async function analyzeUrl(rawUrl) {
     if (p.domains.some(d => hostname === d || hostname.endsWith("." + d))) { matchedPlatform = p.name; break; }
   }
 
-   const FREE_HOSTING_DOMAINS = ["workers.dev", "pages.dev", "netlify.app", "vercel.app", "github.io", "blogspot.com", "tistory.com"];
+  const FREE_HOSTING_DOMAINS = ["workers.dev", "pages.dev", "netlify.app", "vercel.app", "github.io", "blogspot.com", "tistory.com"];
   const isFreeHosting = FREE_HOSTING_DOMAINS.includes(rootDomain);
 
   let createdDate = null, daysOld = null, isNewlyCreated = false;
@@ -213,7 +226,6 @@ async function analyzeUrl(rawUrl) {
   reasons.unshift("공식 안전결제 사이트가 아닙니다. 거래 상대방에게 '안전결제 링크'로 받으셨다면 '위험' 단계와 동일한 100% 사기 사이트이니 절대 입금하지 마세요.");
   return { status: "warning", finalUrl, hostname, rootDomain, isHttps, isRedirected, isReachable, createdDate, daysOld, checkedAt, reasons };
 }
-
 function extractRootDomain(hostname) {
   const parts = hostname.split(".");
   if (parts.length <= 2) return hostname;
