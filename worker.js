@@ -26,6 +26,12 @@ export default {
       });
     }
 
+    if (url.pathname === "/favicon.ico") {
+      return new Response(createShieldPng(192), {
+        headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" }
+      });
+    }
+
     if (url.pathname === "/icon-192.png") {
       return new Response(createShieldPng(192), {
         headers: { "Content-Type": "image/png", "Cache-Control": "no-cache" }
@@ -100,7 +106,15 @@ export default {
       }
     }
 
-    return env.ASSETS.fetch(request);
+    // env.ASSETS가 없는 환경에서 TypeError 방지
+    if (env && env.ASSETS && typeof env.ASSETS.fetch === "function") {
+      return env.ASSETS.fetch(request);
+    }
+
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8" }
+    });
   }
 };
 
