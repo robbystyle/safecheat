@@ -50,6 +50,30 @@ export default {
         headers: { "Content-Type": "application/manifest+json;charset=UTF-8", "Cache-Control": "no-cache" }
       });
     }
+    // worker.js의 fetch 핸들러 상단(기존 /api/check 분기 위쪽)에 추가하세요.
+const url = new URL(request.url);
+
+if (url.pathname === "/robots.txt") {
+  return new Response("User-agent: *\nAllow: /\nSitemap: https://tapifykit.com", {
+    headers: { "content-type": "text/plain; charset=utf-8" }
+  });
+}
+
+if (url.pathname === "/sitemap.xml") {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://sitemaps.org">
+  <url>
+    <loc>https://tapifykit.com</loc>
+    <lastmod>2026-12-19</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>`;
+  return new Response(xml, {
+    headers: { "content-type": "application/xml; charset=utf-8" }
+  });
+}
+
 
     if (url.pathname === "/api/check" && request.method === "POST") {
       try {
