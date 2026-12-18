@@ -9,13 +9,20 @@
   <link rel="icon" type="image/png" href="/icon.png" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.55; padding-bottom: 84px; }
-    .wrap { max-width: 620px; margin: 0 auto; padding: 32px 16px; }
+    html { scroll-behavior: smooth; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.65; padding-bottom: 88px; }
+    .nav { background: #fff; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 50; }
+    .nav-in { max-width: 640px; margin: 0 auto; padding: 11px 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; overflow-x: auto; }
+    .brand { font-weight: 800; font-size: 15px; color: #0f172a; text-decoration: none; white-space: nowrap; }
+    .nav-links { display: flex; gap: 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+    .nav-links a { color: #475569; text-decoration: none; }
+    .nav-links a:hover { color: #2563eb; }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 28px 16px; }
     header { text-align: center; margin-bottom: 24px; }
     .pill { display: inline-block; padding: 4px 12px; font-size: 12px; font-weight: 700; background: #dbeafe; color: #1d4ed8; border-radius: 999px; margin-bottom: 8px; }
-    h1 { font-size: 25px; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
+    h1 { font-size: 25px; font-weight: 800; color: #0f172a; margin-bottom: 6px; line-height: 1.3; }
     header p { font-size: 14px; color: #475569; }
-    .card { background: #fff; padding: 20px; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(15,23,42,0.04); margin-bottom: 18px; }
+    .card { background: #fff; padding: 22px 20px; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(15,23,42,0.04); margin-bottom: 20px; }
     #f { display: flex; gap: 8px; flex-wrap: wrap; }
     #u { flex: 1; min-width: 200px; padding: 13px 15px; border-radius: 11px; border: 1px solid #cbd5e1; font-size: 15px; }
     #u:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
@@ -25,7 +32,7 @@
     .ex { margin-top: 10px; font-size: 12px; color: #64748b; display: flex; gap: 8px; flex-wrap: wrap; }
     .ex button { background: none; border: none; color: #475569; text-decoration: underline; cursor: pointer; font-size: 12px; }
     .hidden { display: none !important; }
-    .res { padding: 20px; border-radius: 16px; border: 1px solid; margin-bottom: 18px; }
+    .res { padding: 20px; border-radius: 16px; border: 1px solid; margin-bottom: 20px; }
     .danger { background: #fef2f2; border-color: #fca5a5; color: #7f1d1d; }
     .warning { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
     .safe { background: #ecfdf5; border-color: #6ee7b7; color: #064e3b; }
@@ -43,15 +50,28 @@
     .r-list { list-style: none; font-size: 13.5px; margin-bottom: 12px; }
     .r-list li { margin-bottom: 5px; display: flex; gap: 6px; }
     .cp-btn { width: 100%; padding: 10px; background: rgba(255,255,255,0.9); border: 1px solid rgba(0,0,0,0.12); border-radius: 9px; font-size: 13px; font-weight: 700; cursor: pointer; }
-    h2 { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 10px; }
+    h2 { font-size: 17px; font-weight: 800; color: #0f172a; margin-bottom: 12px; }
+    h3 { font-size: 15px; font-weight: 700; color: #1e293b; margin: 16px 0 6px; }
+    .art-p { font-size: 14px; color: #334155; margin-bottom: 10px; }
     .chk { list-style: none; margin-bottom: 14px; font-size: 14px; }
     .chk li { margin-bottom: 8px; display: flex; gap: 7px; }
     .ext { display: flex; align-items: center; justify-content: center; padding: 10px; background: #f1f5f9; color: #1e293b; text-decoration: none; font-size: 13px; font-weight: 700; border-radius: 9px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
     th, td { padding: 9px 6px; border-bottom: 1px solid #f1f5f9; text-align: left; }
     th { border-bottom: 1px solid #cbd5e1; }
-    footer { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 20px; }
-    .pwa-bar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: calc(100% - 28px); max-width: 588px; background: #0f172a; color: #fff; padding: 12px 14px; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 8px 20px rgba(15,23,42,0.25); z-index: 99; }
+    .faq-item { border-bottom: 1px solid #f1f5f9; padding: 12px 0; }
+    .faq-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .faq-q { font-weight: 700; font-size: 14.5px; color: #0f172a; margin-bottom: 4px; }
+    .faq-a { font-size: 13.5px; color: #475569; }
+    footer { text-align: center; font-size: 12px; color: #64748b; margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0; }
+    .f-links { display: flex; justify-content: center; gap: 14px; margin-bottom: 10px; flex-wrap: wrap; }
+    .f-links button { background: none; border: none; color: #475569; font-size: 12px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,0.6); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 120; }
+    .modal { background: #fff; max-width: 540px; width: 100%; max-height: 80vh; overflow-y: auto; border-radius: 16px; padding: 22px; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
+    .modal-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+    .modal-body { font-size: 13px; color: #334155; line-height: 1.65; }
+    .modal-body p { margin-bottom: 10px; }
+    .pwa-bar { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: calc(100% - 28px); max-width: 608px; background: #0f172a; color: #fff; padding: 12px 14px; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 8px 20px rgba(15,23,42,0.25); z-index: 99; }
     .pwa-txt { font-size: 12.5px; line-height: 1.35; }
     .pwa-txt strong { display: block; font-size: 13.5px; color: #93c5fd; }
     .pwa-acts { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
@@ -61,12 +81,24 @@
   </style>
 </head>
 <body>
-  <div class="wrap">
+  <nav class="nav">
+    <div class="nav-in">
+      <a href="#top" class="brand">🛡️ 안전결제 판독기</a>
+      <div class="nav-links">
+        <a href="#guide">피싱 수법 백과</a>
+        <a href="#recovery">피해 대처법</a>
+        <a href="#faq">자주 묻는 질문</a>
+      </div>
+    </div>
+  </nav>
+
+  <div class="wrap" id="top">
     <header>
       <span class="pill">무료 피싱 URL 실시간 판독기</span>
       <h1>안전결제 가짜 링크 판독기</h1>
       <p>입금 전 상대방이 보낸 결제 URL이 공식 사이트인지 3초 만에 확인하세요.</p>
     </header>
+
     <section class="card">
       <form id="f">
         <input type="text" id="u" placeholder="예: https://naver.com..." required />
@@ -79,7 +111,9 @@
         <button type="button" onclick="runEx('https://naver.com')">정상 네이버페이 예시</button>
       </div>
     </section>
+
     <section id="res" class="hidden"></section>
+
     <section class="card">
       <h2>송금 전 10초 필수 체크리스트</h2>
       <ul class="chk">
@@ -87,11 +121,8 @@
         <li><strong style="color:#ef4444">✕</strong><span>수수료를 핑계로 <strong>직접 계좌이체</strong>나 재입금을 요구하나요?</span></li>
         <li><strong style="color:#ef4444">✕</strong><span>급전 등을 이유로 시세보다 <strong>20~30% 이상 저렴</strong>한가요?</span></li>
       </ul>
-      <div class="grid2" style="margin-bottom:0">
-        <a href="https://police.go.kr" target="_blank" rel="noopener" class="ext">경찰청 사기계좌 조회 ↗</a>
-        <a href="https://thecheat.co.kr" target="_blank" rel="noopener" class="ext">더치트 피해사례 조회 ↗</a>
-      </div>
     </section>
+
     <section class="card">
       <h2>주요 플랫폼 공식 안전결제 도메인</h2>
       <table>
@@ -103,16 +134,71 @@
         </tbody>
       </table>
     </section>
-    <section class="card" style="background:linear-gradient(135deg,#eff6ff 0%,#f0fdf4 100%);border-color:#bfdbfe;">
-      <span style="display:inline-block;font-size:11px;font-weight:700;color:#1d4ed8;background:#dbeafe;padding:2px 8px;border-radius:6px;margin-bottom:6px;">자매 서비스 · 알뜰 짠테크</span>
-      <h2 style="font-size:15px;margin-bottom:6px;">사기 링크 피하셨나요? 이제 매일 100% 지급 앱테크로 용돈 모으세요!</h2>
-      <p style="font-size:13px;color:#475569;margin-bottom:12px;">번거로운 검색 없이 오늘 바로 참여 가능한 퀴즈·즉시지급 혜택만 실시간으로 모았습니다.</p>
-      <a href="https://apptech-curation.sunnythink7.workers.dev/" target="_blank" rel="noopener" class="ext" style="background:#2563eb;color:#fff;">
-        ⏰ 줍줍타임 실시간 앱테크 보러가기 ↗
-      </a>
+    <article class="card" id="guide">
+      <h2>최신 중고거래 안전결제 피싱 사기 수법 총정리</h2>
+      <p class="art-p">최근 온라인 중고거래 플랫폼과 오픈채팅방에서는 공식 안전결제 화면을 그대로 복제한 가짜 피싱 사이트를 이용한 사기 피해가 급증하고 있습니다. 사기범들은 구매자나 판매자에게 공식 앱 내부 채팅 대신 카카오톡이나 텔레그램으로 대화를 유도한 뒤, 정교하게 꾸며진 가짜 결제 페이지 링크를 전달합니다.</p>
+      
+      <h3>1. 도메인 스푸핑(유사 주소 사칭) 기법</h3>
+      <p class="art-p">가장 흔한 수법은 실제 플랫폼의 영문 철자 사이에 하이픈(-)을 넣거나 뒤에 safe, pay, order 같은 단어를 붙여 공식 사이트처럼 착각하게 만드는 방식입니다. 예를 들어 네이버페이의 공식 루트 도메인은 반드시 <strong>naver.com</strong>으로 끝나야 하지만, 피싱 사이트는 <strong>naver-pay-safe.com</strong>처럼 전혀 다른 최상위 도메인을 사용합니다. 인터넷 주소는 뒤에서부터 첫 번째 슬래시(/) 앞까지가 실제 소유주를 나타내므로 끝자리를 반드시 확인해야 합니다.</p>
+
+      <h3>2. 수수료 누락을 핑계로 한 재입금 유도</h3>
+      <p class="art-p">가짜 안전결제 페이지에 접속하면 무통장입금 전용 가상계좌만 안내되는 경우가 대부분입니다. 피해자가 1차로 물품 대금을 입금하면 사기범은 "안전결제 수수료 1,000원이 포함되지 않아 전산 승인이 보류되었다"며 수수료를 합산한 전체 금액을 다시 입금하라고 요구합니다. 정상적인 안전결제 시스템은 어떠한 경우에도 구매자에게 개인 명의 계좌로 수수료 포함 재입금을 요구하지 않습니다.</p>
+
+      <h3>3. 단축 URL 및 리다이렉트 우회 링크</h3>
+      <p class="art-p">의심스러운 도메인 주소를 숨기기 위해 bit.ly, me2.do 같은 단축 URL 서비스나 해외 무료 호스팅 주소를 거쳐 피싱 페이지로 자동 이동(리다이렉트)시키는 수법도 자주 쓰입니다. 본 판독기는 입력된 주소의 최종 목적지 도메인과 개설 경과일을 추적하여 최근 며칠 내에 급조된 사기 도메인인지 판별합니다.</p>
+    </article>
+
+    <article class="card" id="recovery">
+      <h2>이미 사기 링크에 입금했을 때 골든타임 대처법</h2>
+      <p class="art-p">만약 가짜 안전결제 사이트에 속아 대금을 송금했다면 당황하지 말고 즉시 아래 순서대로 조치를 취해 추가 피해를 막아야 합니다.</p>
+      
+      <h3>1단계: 증거 자료 즉시 확보</h3>
+      <p class="art-p">사기범이 대화방을 나가거나 가짜 사이트를 폐쇄하기 전에 상대방과 나눈 대화 내역 전체, 상대방이 보낸 피싱 URL 주소, 입금 내역서(이체확인증), 사기 계좌번호 및 예금주 성명을 화면 캡처로 저장하세요.</p>
+
+      <h3>2단계: 경찰청 사이버수사국 신고 및 사건사고사실확인원 발급</h3>
+      <p class="art-p">확보한 자료를 지참하여 가까운 경찰서 민원실에 방문하거나 경찰청 사이버범죄 신고시스템(ECRM)을 통해 피해 사실을 접수합니다. 단순 물품 사기는 보이스피싱과 달리 전화 한 통으로 즉시 계좌 정지가 되지 않으므로, 경찰서에 방문해 '사건사고사실확인원'을 발급받아 해당 은행에 제출해야 계좌 지급정지 및 피해 구제 절차를 밟을 수 있습니다.</p>
+
+      <div class="grid2" style="margin-top:14px;margin-bottom:0">
+        <a href="https://police.go.kr" target="_blank" rel="noopener" class="ext">경찰청 사이버범죄 신고 ↗</a>
+        <a href="https://thecheat.co.kr" target="_blank" rel="noopener" class="ext">더치트 피해사례 조회 ↗</a>
+      </div>
+    </article>
+
+    <section class="card" id="faq">
+      <h2>자주 묻는 질문 (FAQ)</h2>
+      <div class="faq-item">
+        <div class="faq-q">Q. 판독 결과에 '안전 · 공식 도메인'이 나오면 100% 안전한가요?</div>
+        <div class="faq-a">입력하신 URL 자체는 공식 플랫폼의 도메인이 맞다는 뜻입니다. 다만 결제창 내부에서 타인의 계좌로 직접 송금을 유도하는 변종 수법이 있을 수 있으므로, 결제 최종 단계에서 받는 사람 이름이 공식 플랫폼 명의로 표시되는지 한 번 더 확인하세요.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">Q. 판독기에 입력한 URL이나 정보가 서버에 저장되나요?</div>
+        <div class="faq-a">아니요. 사용자가 입력한 URL은 도메인 구조와 개설일 조회를 위해 일시적으로 분석될 뿐 별도의 데이터베이스에 개인정보나 조회 이력을 영구 저장하지 않습니다.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">Q. 공식 앱 안에서도 가짜 안전결제 링크를 보낼 수 있나요?</div>
+        <div class="faq-a">정상적인 중고거래 앱 내부 채팅창에서는 외부 결제 링크 발송이 차단되어 있습니다. 사기범들이 "앱 오류가 난다", "택배 예약 때문에 카톡으로 보내겠다"며 외부 메신저로 유인하는 이유가 바로 이 때문입니다.</div>
+      </div>
     </section>
 
-    <footer>본 도구는 URL 도메인 구조 및 등록 정보를 기반으로 사기 위험도를 판독하는 참고용 서비스입니다.</footer>
+    <footer>
+      <div class="f-links">
+        <button type="button" onclick="openModal('privacy')">개인정보처리방침</button>
+        <button type="button" onclick="openModal('terms')">이용약관 및 면책조항</button>
+        <button type="button" onclick="openModal('about')">사이트 소개 및 문의</button>
+      </div>
+      <p>본 도구는 URL 도메인 구조 및 공개 등록 정보를 기반으로 피싱 위험도를 판독하는 무료 보안 참고 서비스입니다.</p>
+      <p style="margin-top:4px;">© 2026 안전결제 가짜 링크 판독기. All rights reserved.</p>
+    </footer>
+  </div>
+
+  <div id="modalBg" class="modal-bg hidden" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <div class="modal-top">
+        <strong id="mTitle" style="font-size:16px;color:#0f172a;">안내</strong>
+        <button type="button" onclick="closeModal()" style="background:none;border:none;font-size:18px;cursor:pointer;color:#64748b;">✕</button>
+      </div>
+      <div id="mBody" class="modal-body"></div>
+    </div>
   </div>
 
   <div id="pwaBar" class="pwa-bar">
@@ -145,6 +231,27 @@
         alert("브라우저 메뉴에서 [홈 화면에 추가] 또는 [앱 설치]를 누르시면 바탕화면에 아이콘이 생성됩니다!");
       }
     };
+
+    const modals = {
+      privacy: {
+        title: "개인정보처리방침",
+        body: "<p><strong>1. 수집하는 개인정보 항목:</strong> 본 서비스는 별도의 회원가입 없이 무료로 제공되며, 이름·전화번호·계좌번호 등 어떠한 개인식별정보도 수집하지 않습니다.</p><p><strong>2. 입력 URL 처리 방식:</strong> 사용자가 판독기에 입력한 URL은 실시간 도메인 구조 분석 및 개설일 조회를 위해서만 일시적으로 처리되며, 분석 완료 후 서버에 저장되지 않고 즉시 파기됩니다.</p><p><strong>3. 쿠키 및 광고 서비스 안내:</strong> 본 사이트는 방문자 통계 분석(Cloudflare Web Analytics) 및 맞춤형 광고 제공(Google AdSense)을 위해 쿠키(Cookie)를 사용할 수 있습니다. 사용자는 브라우저 설정을 통해 쿠키 저장을 거부할 수 있습니다.</p>"
+      },
+      terms: {
+        title: "이용약관 및 면책조항",
+        body: "<p><strong>1. 서비스 목적:</strong> 본 사이트는 온라인 중고거래 및 비대면 거래 시 피싱 URL로 인한 금융 피해를 예방하기 위해 도메인 기술 정보를 무료로 분석해 주는 정보 제공 도구입니다.</p><p><strong>2. 면책조항:</strong> 본 판독기의 분석 결과는 도메인 구조, SSL 인증서, 공개 등록일 데이터를 바탕으로 산출된 참고용 지표입니다. 신종 피싱 수법이나 일시적인 네트워크 환경에 따라 실제 위험도와 차이가 있을 수 있으므로, 최종 송금 및 거래 결정에 대한 법적 책임은 이용자 본인에게 있습니다.</p>"
+      },
+      about: {
+        title: "사이트 소개 및 문의",
+        body: "<p><strong>안전결제 가짜 링크 판독기</strong>는 누구나 입금 전 3초 만에 의심스러운 결제 링크의 진위 여부를 무료로 점검할 수 있도록 제작된 생활 보안 유틸리티 서비스입니다.</p><p>서비스 이용 중 오류 제보, 새로운 피싱 도메인 패턴 신고, 기타 제휴 문의는 아래 운영팀 이메일로 연락해 주시기 바랍니다.</p><p><strong>운영팀 문의:</strong> sunnythink7@gmail.com</p>"
+      }
+    };
+    function openModal(type) {
+      document.getElementById("mTitle").textContent = modals[type].title;
+      document.getElementById("mBody").innerHTML = modals[type].body;
+      document.getElementById("modalBg").classList.remove("hidden");
+    }
+    function closeModal() { document.getElementById("modalBg").classList.add("hidden"); }
 
     function runEx(v) { u.value = v; f.dispatchEvent(new Event("submit")); }
     f.onsubmit = async (e) => {
