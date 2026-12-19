@@ -93,6 +93,16 @@ export default {
       });
     }
 
+    // 3. 구글 애드센스 /ads.txt 응답 추가
+    if (url.pathname === "/ads.txt") {
+      return new Response("google.com, pub-7077121241145427, DIRECT, f08c47fec0942fa0", {
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "public, max-age=86400"
+        }
+      });
+    }
+
     if (url.pathname === "/api/check" && request.method === "POST") {
       try {
         const { targetUrl } = await request.json();
@@ -117,6 +127,9 @@ export default {
     });
   }
 };
+
+
+    
 
 async function checkDomainExistsDns(hostname) {
   try {
