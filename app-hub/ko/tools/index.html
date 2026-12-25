@@ -1,259 +1,1089 @@
-
-
+```html
 <!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>줍줍타임 & 생활 유틸리티 | TapifyKit</title>
-  <meta name="description" content="실시간 업데이트되는 100% 즉시지급 앱테크·퀴즈·이벤트 모음과 설치 없이 바로 쓰는 초간편 생활 유틸리티" />
+  <title>TapifyKit 허브 — 무료 웹앱 · 앱테크 · 초단기 PDF</title>
+  <meta name="description" content="일상에 바로 쓰는 무료 유틸리티 웹앱, 실시간 앱테크·혜택 모음(줍줍타임), 10p 이하 초단기 실용 가이드를 한곳에서 빠르게 만나보세요." />
   <style>
+    /* ==========================================================================
+       1. 디자인 토큰 (허브 B: 경쾌하고 실용적인 밝은 라이트 모드 런처 톤)
+       ========================================================================== */
     :root {
-      --bg-color: #f4f6f9;
-      --card-bg: #ffffff;
+      --bg-page: #f5f7fb;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef2f8;
       --text-main: #111827;
-      --text-sub: #6b7280;
-      --accent-primary: #0f766e;
-      --accent-soft: #ccfbf1;
-      --accent-badge-app: #eff6ff;
-      --accent-badge-app-text: #1d4ed8;
-      --accent-badge-tool: #ecfdf5;
-      --accent-badge-tool-text: #047857;
+      --text-sub: #4b5563;
+      --text-muted: #6b7280;
       --border-color: #e5e7eb;
+      
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --accent-green: #059669;
+      --accent-green-soft: #ecfdf5;
+      --accent-amber: #d97706;
+      --accent-amber-soft: #fffbeb;
+      
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-full: 9999px;
+      
+      --shadow-sm: 0 2px 8px rgba(17, 24, 39, 0.04);
+      --shadow-md: 0 8px 24px rgba(17, 24, 39, 0.07);
+      --max-w: 640px;
     }
 
-    * {
+    /* ==========================================================================
+       2. 기본 리셋 및 타이포그래피
+       ========================================================================== */
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
       -webkit-tap-highlight-color: transparent;
     }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-      background-color: var(--bg-color);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      background-color: var(--bg-page);
       color: var(--text-main);
-      line-height: 1.5;
+      line-height: 1.55;
+      min-height: 100vh;
       display: flex;
-      justify-content: center;
-      padding: 28px 16px 48px;
+      flex-direction: column;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
     }
 
     .container {
       width: 100%;
-      max-width: 480px;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 16px;
     }
 
-    /* 프로필 영역 */
-    .profile {
-      text-align: center;
-      margin-bottom: 28px;
+    /* ==========================================================================
+       3. 상단 네비게이션 & 히어로 헤더
+       ========================================================================== */
+    .top-bar {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-color);
+      position: sticky;
+      top: 0;
+      z-index: 40;
     }
 
-    .avatar {
-      width: 72px;
-      height: 72px;
-      margin: 0 auto 14px;
-      border-radius: 22px;
-      background: linear-gradient(135deg, #0f766e, #14b8a6);
-      color: #ffffff;
-      font-size: 32px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 8px 20px rgba(15, 118, 110, 0.18);
-    }
-
-    .profile h1 {
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin-bottom: 6px;
-    }
-
-    .profile p {
-      font-size: 14px;
-      color: var(--text-sub);
-      word-break: keep-all;
-    }
-
-    /* 섹션 타이틀 */
-    .section-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text-sub);
-      margin: 22px 4px 10px;
+    .top-bar-inner {
       display: flex;
       align-items: center;
       justify-content: space-between;
-    }
-
-    /* 링크 카드 리스트 */
-    .link-list {
-      display: flex;
-      flex-direction: column;
+      height: 58px;
       gap: 12px;
     }
 
-    .link-card {
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #fff;
+      font-size: 0.9rem;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    }
+
+    .track-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      background: var(--bg-subtle);
+      padding: 6px 12px;
+      border-radius: var(--radius-full);
+      transition: background 0.2s, color 0.2s;
+      white-space: nowrap;
+    }
+
+    .track-switch:hover {
+      background: #e2e8f0;
+      color: var(--text-main);
+    }
+
+    .hero {
+      padding: 28px 0 18px;
+      text-align: center;
+    }
+
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: var(--radius-full);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.45rem, 5vw, 1.85rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.28;
+      margin-bottom: 8px;
+      color: var(--text-main);
+    }
+
+    .hero p {
+      font-size: 0.93rem;
+      color: var(--text-sub);
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    /* ==========================================================================
+       4. 실시간 검색창 & 가로 스크롤 카테고리 탭
+       ========================================================================== */
+    .controls {
+      margin-bottom: 20px;
+    }
+
+    .search-box {
+      position: relative;
+      margin-bottom: 14px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 15px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 48px;
+      padding: 0 42px 0 44px;
+      border: 1.5px solid var(--border-color);
+      border-radius: var(--radius-md);
+      background: var(--bg-surface);
+      font-size: 0.95rem;
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .search-input::placeholder {
+      color: #9ca3af;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--bg-subtle);
+      color: var(--text-sub);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .search-clear.visible {
+      display: flex;
+    }
+
+    .tabs-scroll {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 2px 8px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .tabs-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab-btn {
+      flex-shrink: 0;
+      padding: 8px 15px;
+      border-radius: var(--radius-full);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      color: var(--text-sub);
+      font-size: 0.86rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .tab-btn:hover {
+      border-color: #cbd5e1;
+      color: var(--text-main);
+    }
+
+    .tab-btn.active {
+      background: var(--text-main);
+      border-color: var(--text-main);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(17, 24, 39, 0.15);
+    }
+
+    .tab-count {
+      font-size: 0.72rem;
+      opacity: 0.75;
+      font-weight: 700;
+    }
+
+    /* 결과 상태 표시줄 */
+    .status-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background-color: var(--card-bg);
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      padding: 16px;
-      text-decoration: none;
-      color: inherit;
-      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      padding: 0 2px;
     }
 
-    .link-card:active {
-      transform: scale(0.98);
+    .status-row strong {
+      color: var(--text-main);
     }
 
-    .link-card:hover {
-      border-color: var(--accent-primary);
-      box-shadow: 0 6px 16px rgba(15, 118, 110, 0.1);
-    }
-
-    .card-left {
+    /* ==========================================================================
+       5. 카드 리스트 UI (표지/썸네일 + 멀티 버튼 확장형)
+       ========================================================================== */
+    .card-list {
       display: flex;
-      align-items: center;
+      flex-direction: column;
       gap: 14px;
-      min-width: 0;
+      margin-bottom: 28px;
     }
 
-    .card-icon {
-      width: 44px;
-      height: 44px;
-      border-radius: 12px;
-      background-color: #f3f4f6;
+    .item-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .item-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: #d1d5db;
+    }
+
+    .card-top {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    /* 썸네일 / 표지 (이미지 없을 시 깔끔한 타이포 썸네일 자동 대체) */
+    .thumb-wrap {
+      flex-shrink: 0;
+      width: 68px;
+      height: 68px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 22px;
-      flex-shrink: 0;
+      font-weight: 800;
+      font-size: 1.55rem;
+      user-select: none;
     }
 
-    .card-content {
+    .thumb-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .thumb-fallback-app {
+      background: linear-gradient(135deg, #ecfdf5, #d1fae5);
+      color: #059669;
+      border: 1px solid #a7f3d0;
+    }
+
+    .thumb-fallback-util {
+      background: linear-gradient(135deg, #eff6ff, #dbeafe);
+      color: #2563eb;
+      border: 1px solid #bfdbfe;
+    }
+
+    .thumb-fallback-pdf {
+      background: linear-gradient(135deg, #fffbeb, #fef3c7);
+      color: #d97706;
+      border: 1px solid #fde68a;
+    }
+
+    .card-meta-col {
+      flex: 1;
       min-width: 0;
     }
 
-    .badge {
-      display: inline-block;
-      font-size: 11px;
-      font-weight: 700;
+    .badges-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .num-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+      font-weight: 800;
       padding: 2px 8px;
       border-radius: 6px;
-      margin-bottom: 4px;
+      background: var(--text-main);
+      color: #ffffff;
     }
 
-    .badge-app {
-      background-color: var(--accent-badge-app);
-      color: var(--accent-badge-app-text);
+    .cat-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 6px;
+      background: var(--bg-subtle);
+      color: var(--text-sub);
     }
 
-    .badge-tool {
-      background-color: var(--accent-badge-tool);
-      color: var(--accent-badge-tool-text);
+    .cat-badge.cat-apptech {
+      background: var(--accent-green-soft);
+      color: var(--accent-green);
+    }
+
+    .cat-badge.cat-util {
+      background: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .cat-badge.cat-pdf {
+      background: var(--accent-amber-soft);
+      color: var(--accent-amber);
+    }
+
+    .new-badge {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #fee2e2;
+      color: #dc2626;
+      letter-spacing: 0.02em;
     }
 
     .card-title {
-      font-size: 15px;
-      font-weight: 700;
+      font-size: 1.06rem;
+      font-weight: 800;
+      line-height: 1.35;
       color: var(--text-main);
-      margin-bottom: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      margin-bottom: 4px;
+      word-break: keep-all;
     }
 
     .card-desc {
-      font-size: 12.5px;
+      font-size: 0.88rem;
       color: var(--text-sub);
-      white-space: nowrap;
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
       overflow: hidden;
-      text-overflow: ellipsis;
     }
 
-    .arrow {
-      color: #9ca3af;
-      font-size: 18px;
+    .tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-chip {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      background: var(--bg-page);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+
+    /* 멀티 판매처/이동 버튼 UI (주력 풀사이즈 + 추가 2열 그리드) */
+    .actions-area {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.93rem;
+      font-weight: 700;
+      transition: background 0.2s, transform 0.15s;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.2);
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.99);
+    }
+
+    .btn-primary.theme-green {
+      background: var(--accent-green);
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.2);
+    }
+
+    .btn-primary.theme-green:hover {
+      background: #047857;
+    }
+
+    .extra-links-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.83rem;
       font-weight: 600;
-      margin-left: 10px;
-      flex-shrink: 0;
-    }
-
-    /* 하단 푸터 */
-    .footer {
-      margin-top: 36px;
+      border: 1px solid var(--border-color);
+      transition: background 0.2s;
       text-align: center;
-      font-size: 12px;
+    }
+
+    .btn-secondary:hover {
+      background: #e2e8f0;
+    }
+
+    /* 빈 검색 결과 상태 */
+    .empty-state {
+      text-align: center;
+      padding: 44px 20px;
+      background: var(--bg-surface);
+      border: 1px dashed #cbd5e1;
+      border-radius: var(--radius-lg);
       color: var(--text-sub);
     }
 
-    .footer a {
+    .empty-state .emoji {
+      font-size: 2rem;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .empty-state p {
+      font-size: 0.92rem;
+      margin-bottom: 14px;
+    }
+
+    .btn-reset {
+      display: inline-flex;
+      padding: 9px 16px;
+      border-radius: var(--radius-full);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       6. 애드센스 안전 슬롯 (하단 배치)
+       ========================================================================== */
+    .ad-safe-container {
+      margin: 8px 0 28px;
+    }
+
+    /* ==========================================================================
+       7. 하단 브랜드 소개 · 이용 안내 · 문의처 (AdSense 정책 준수)
+       ========================================================================== */
+    .site-footer {
+      margin-top: auto;
+      background: var(--bg-surface);
+      border-top: 1px solid var(--border-color);
+      padding: 28px 0 36px;
+      font-size: 0.84rem;
       color: var(--text-sub);
+    }
+
+    .footer-grid {
+      display: grid;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+
+    @media (min-width: 520px) {
+      .footer-grid {
+        grid-template-columns: 1.4fr 1fr;
+      }
+    }
+
+    .footer-title {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+
+    .footer-desc {
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .footer-links a {
+      color: var(--text-sub);
+      transition: color 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .footer-links a:hover {
+      color: var(--primary);
       text-decoration: underline;
+    }
+
+    .footer-bottom {
+      border-top: 1px solid var(--border-color);
+      padding-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
     }
   </style>
 </head>
 <body>
+
+  <!-- 상단 고정 바 -->
+  <header class="top-bar">
+    <div class="container top-bar-inner">
+      <a href="./" class="brand-logo" aria-label="TapifyKit 허브 B 홈으로">
+        <span class="brand-badge">⚡</span>
+        <span>TapifyKit Hub</span>
+      </a>
+      <a href="/ko/books/" class="track-switch" title="전자책·지식 단행본 허브로 이동">
+        <span>📚 지식 단행본</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </header>
+
   <main class="container">
-    <!-- 상단 프로필 -->
-    <header class="profile">
-      <div class="avatar">⏰</div>
-      <h1>줍줍타임 &amp; 스마트 도구함</h1>
-      <p>실시간 업데이트되는 100% 즉시지급 앱테크와<br />설치 없이 1초 만에 쓰는 생활 유틸리티</p>
-    </header>
-
-    <!-- 섹션 1: 줍줍타임 & 국내 앱테크 -->
-    <div class="section-title">
-      <span>💰 오늘의 줍줍타임 · 앱테크</span>
-    </div>
-    <section class="link-list">
-      <a href="https://jubjub.tapifykit.com/" class="link-card" target="_blank" rel="noopener noreferrer">
-        <div class="card-left">
-          <div class="card-icon">⏰</div>
-          <div class="card-content">
-            <span class="badge badge-app">실시간 업데이트</span>
-            <div class="card-title">줍줍타임 - 실시간 앱테크·혜택 모음</div>
-            <div class="card-desc">100% 즉시지급·퀴즈정답·마감임박 특가핫딜</div>
-          </div>
-        </div>
-        <span class="arrow">›</span>
-      </a>
+    <!-- 히어로 소개 -->
+    <section class="hero">
+      <div class="hero-pill">✨ 설치 없이 바로 쓰는 실용 런처</div>
+      <h1>무료 웹앱 &amp; 앱테크 모음</h1>
+      <p>일상에서 바로 아끼고 버는 실시간 혜택(줍줍타임)과<br />가볍게 쓰는 무료 유틸리티 도구를 번호별로 정리했습니다.</p>
     </section>
 
-    <!-- 섹션 2: 국내 생활 유틸리티 웹앱 -->
-    <div class="section-title">
-      <span>🛠️ 설치 없는 생활 유틸리티 웹앱</span>
-    </div>
-    <section class="link-list">
-      <a href="https://tapifykit.com" class="link-card" target="_blank" rel="noopener noreferrer">
-        <div class="card-left">
-          <div class="card-icon">🛡️</div>
-          <div class="card-content">
-            <span class="badge badge-tool">무료 웹앱</span>
-            <div class="card-title">안전결제·중고거래 사기 판독기</div>
-            <div class="card-desc">입금 전 계좌·피싱 링크 위험도 3초 무료 확인</div>
-          </div>
-        </div>
-        <span class="arrow">›</span>
-      </a>
+    <!-- 검색 및 카테고리 탭 -->
+    <section class="controls" aria-label="검색 및 필터">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="search"
+          id="searchInput"
+          class="search-input"
+          placeholder="번호(#01), 제목, 키워드로 빠르게 검색..."
+          autocomplete="off"
+          aria-label="항목 검색"
+        />
+        <button type="button" id="searchClearBtn" class="search-clear" aria-label="검색어 지우기">×</button>
+      </div>
+
+      <nav class="tabs-scroll" id="categoryTabs" aria-label="카테고리 필터">
+        <!-- JS에서 데이터 기반으로 탭 자동 생성 -->
+      </nav>
     </section>
 
-    <!-- 하단 공통 문의처 -->
-    <footer class="footer">
-      <p>제휴 및 도구 제안 문의: <a href="mailto:tapifykit@gmail.com">tapifykit@gmail.com</a></p>
-      <p style="margin-top: 6px;">© 2026 TapifyKit. All rights reserved.</p>
-    </footer>
+    <!-- 필터 결과 카운트 -->
+    <div class="status-row">
+      <span id="resultStatus">전체 <strong>0</strong>개 항목</span>
+      <span>최신 번호순 정렬</span>
+    </div>
+
+    <!-- 아이템 리스트 -->
+    <section id="cardList" class="card-list" aria-live="polite">
+      <!-- JS에서 JSON 데이터를 기반으로 자동 렌더링 -->
+    </section>
+
+    <!-- 애드센스 안전 위치 (첫 화면 상단을 가리지 않는 하단 배치) -->
+    <div class="ad-safe-container">
+      <!-- AdSense Slot -->
+    </div>
   </main>
+
+  <!-- 브랜드 소개 · 이용 안내 · 문의처 -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-title">TapifyKit (태피파이킷)</div>
+          <p class="footer-desc">
+            복잡한 일상을 더 가볍고 안전하게 만들어 주는 무료 웹 유틸리티와 실시간 혜택 정보, 실전 전자책을 제작·운영하는 디지털 스튜디오입니다. 본 허브의 모든 도구는 별도 회원가입 없이 브라우저에서 즉시 이용할 수 있습니다.
+          </p>
+        </div>
+        <div>
+          <div class="footer-title">안내 및 문의</div>
+          <div class="footer-links">
+            <a href="mailto:tapifykit@gmail.com">✉️ 제휴·오류 문의: tapifykit@gmail.com</a>
+            <a href="https://jubjub.tapifykit.com/" target="_blank" rel="noopener noreferrer">🎁 줍줍타임 바로가기</a>
+            <a href="https://tapifykit.com" target="_blank" rel="noopener noreferrer">🛡️ 가짜 링크 판독기 바로가기</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 TapifyKit. All rights reserved.</span>
+        <span>링크 허브 · Hub B (KO)</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * ==========================================================================
+     * [초간편 유지보수 데이터 영역]
+     * HTML 본문을 수정하지 않고 아래 배열에 항목을 추가·수정하면 화면이 자동 갱신됩니다.
+     * - num: 고유 번호 (예: "#01", "#02" - 숫자 기준 최신 번호가 자동 상단 노출)
+     * - category: 카테고리명 (새 이름 입력 시 상단 탭 자동 생성, ?cat=카테고리명 딥링크 지원)
+     * - title: 항목 제목
+     * - description: 2~3줄 핵심 요약 설명 (AdSense 정책 준수)
+     * - tags: 검색 및 표시용 키워드 배열
+     * - coverUrl: 썸네일 이미지 경로 (비워두면 emoji/타이포 썸네일 자동 대체)
+     * - emoji: coverUrl이 없을 때 표시할 아이콘
+     * - isNew: NEW 배지 표시 여부
+     * - primaryAction: 주력 풀사이즈 강조 버튼 { label, url, theme }
+     * - extraActions: 추가 판매처/링크 2열 그리드 버튼 배열 [ { label, url }, ... ]
+     * ==========================================================================
+     */
+    const ITEMS_DATA = [
+      {
+        num: "#02",
+        category: "앱테크",
+        title: "줍줍타임 — 실시간 앱테크 · 이벤트 · 혜택 모음",
+        description: "매일 쏟아지는 앱테크 퀴즈 정답, 선착순 포인트, 간편 이벤트 혜택을 한곳에 모아 실시간으로 업데이트합니다. 놓치기 쉬운 자투리 혜택을 빠르고 편하게 챙겨가세요.",
+        tags: ["실시간", "앱테크", "포인트", "이벤트"],
+        coverUrl: "",
+        emoji: "🎁",
+        isNew: true,
+        primaryAction: {
+          label: "줍줍타임 바로가기",
+          url: "https://jubjub.tapifykit.com/",
+          theme: "green"
+        },
+        extraActions: []
+      },
+      {
+        num: "#01",
+        category: "유틸리티",
+        title: "안전결제 가짜 링크 판독기 — 입금 전 피싱 URL 확인",
+        description: "중고거래·직거래 시 상대방이 보낸 안전결제 링크가 진짜인지 가짜(피싱)인지 입금 전에 즉시 판독합니다. 의심되는 URL을 붙여넣어 사기 피해를 미리 예방하세요.",
+        tags: ["보안", "중고거래", "사기예방", "URL판독"],
+        coverUrl: "",
+        emoji: "🛡️",
+        isNew: false,
+        primaryAction: {
+          label: "가짜 링크 판독하기",
+          url: "https://tapifykit.com",
+          theme: "blue"
+        },
+        extraActions: []
+      }
+    ];
+
+    // 상태 관리
+    const state = {
+      activeCategory: "전체",
+      searchQuery: ""
+    };
+
+    // DOM 요소 참조
+    const searchInput = document.getElementById("searchInput");
+    const searchClearBtn = document.getElementById("searchClearBtn");
+    const categoryTabsEl = document.getElementById("categoryTabs");
+    const cardListEl = document.getElementById("cardList");
+    const resultStatusEl = document.getElementById("resultStatus");
+
+    /**
+     * 고유 번호("#02")에서 숫자 추출하여 최신순(내림차순) 정렬
+     */
+    function parseItemNumber(numStr) {
+      const matched = String(numStr || "").match(/\d+/);
+      return matched ? parseInt(matched[0], 10) : 0;
+    }
+
+    const sortedItems = [...ITEMS_DATA].sort(
+      (a, b) => parseItemNumber(b.num) - parseItemNumber(a.num)
+    );
+
+    /**
+     * 카테고리 목록 자동 추출 (데이터에 새 카테고리 추가 시 탭 자동 생성)
+     */
+    function getCategories() {
+      const cats = new Set();
+      sortedItems.forEach((item) => {
+        if (item.category) cats.add(item.category.trim());
+      });
+      return ["전체", ...Array.from(cats)];
+    }
+
+    /**
+     * 카테고리별 스타일 클래스 매핑
+     */
+    function getCategoryStyleClass(category) {
+      if (category === "앱테크") return { badge: "cat-apptech", thumb: "thumb-fallback-app" };
+      if (category === "유틸리티") return { badge: "cat-util", thumb: "thumb-fallback-util" };
+      return { badge: "cat-pdf", thumb: "thumb-fallback-pdf" };
+    }
+
+    /**
+     * XSS 방지를 위한 간단한 HTML 이스케이프
+     */
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    /**
+     * URL 쿼리 파라미터(?cat=)에서 초기 카테고리 읽기
+     */
+    function initCategoryFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const catParam = params.get("cat");
+        if (catParam) {
+          const categories = getCategories();
+          const matched = categories.find(
+            (c) => c.toLowerCase() === catParam.trim().toLowerCase()
+          );
+          if (matched) {
+            state.activeCategory = matched;
+          }
+        }
+      } catch (e) {
+        // URL 파싱 실패 시 기본값("전체") 유지
+      }
+    }
+
+    /**
+     * 카테고리 탭 변경 시 URL 파라미터 동기화 (딥링크 공유 편의성)
+     */
+    function syncUrlWithCategory(category) {
+      try {
+        const url = new URL(window.location.href);
+        if (category === "전체") {
+          url.searchParams.delete("cat");
+        } else {
+          url.searchParams.set("cat", category);
+        }
+        window.history.replaceState({}, "", url.toString());
+      } catch (e) {
+        // 로컬 file:// 환경 등에서 replaceState 제한 시 무시
+      }
+    }
+
+    /**
+     * 카테고리 탭 렌더링
+     */
+    function renderTabs() {
+      const categories = getCategories();
+      categoryTabsEl.innerHTML = categories
+        .map((cat) => {
+          const count =
+            cat === "전체"
+              ? sortedItems.length
+              : sortedItems.filter((item) => item.category === cat).length;
+          const isActive = state.activeCategory === cat;
+          return `
+            <button
+              type="button"
+              class="tab-btn ${isActive ? "active" : ""}"
+              data-category="${escapeHtml(cat)}"
+              aria-pressed="${isActive}"
+            >
+              <span>${escapeHtml(cat)}</span>
+              <span class="tab-count">${count}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      categoryTabsEl.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const selected = btn.getAttribute("data-category");
+          state.activeCategory = selected;
+          syncUrlWithCategory(selected);
+          renderTabs();
+          renderCards();
+        });
+      });
+    }
+
+    /**
+     * 검색 및 카테고리 필터 적용
+     */
+    function getFilteredItems() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return sortedItems.filter((item) => {
+        const matchesCat =
+          state.activeCategory === "전체" || item.category === state.activeCategory;
+
+        if (!matchesCat) return false;
+        if (!q) return true;
+
+        const searchableText = [
+          item.num,
+          item.category,
+          item.title,
+          item.description,
+          ...(item.tags || [])
+        ]
+          .join(" ")
+          .toLowerCase();
+
+        return searchableText.includes(q);
+      });
+    }
+
+    /**
+     * 카드 리스트 렌더링
+     */
+    function renderCards() {
+      const filtered = getFilteredItems();
+
+      // 상단 상태 표시줄 업데이트
+      const catLabel = state.activeCategory === "전체" ? "전체" : `[${escapeHtml(state.activeCategory)}]`;
+      resultStatusEl.innerHTML = `${catLabel} <strong>${filtered.length}</strong>개 항목`;
+
+      if (filtered.length === 0) {
+        cardListEl.innerHTML = `
+          <div class="empty-state">
+            <span class="emoji">🔍</span>
+            <p>조건에 맞는 항목이 없습니다.<br />다른 검색어나 카테고리를 선택해 보세요.</p>
+            <button type="button" class="btn-reset" id="resetFilterBtn">전체 보기 초기화</button>
+          </div>
+        `;
+        const resetBtn = document.getElementById("resetFilterBtn");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", () => {
+            state.activeCategory = "전체";
+            state.searchQuery = "";
+            searchInput.value = "";
+            searchClearBtn.classList.remove("visible");
+            syncUrlWithCategory("전체");
+            renderTabs();
+            renderCards();
+          });
+        }
+        return;
+      }
+
+      cardListEl.innerHTML = filtered
+        .map((item) => {
+          const styleCls = getCategoryStyleClass(item.category);
+
+          // 썸네일: 이미지가 있으면 img 태그, 없거나 로드 실패 시 타이포/이모지 썸네일 자동 대체
+          const fallbackContent = escapeHtml(item.emoji || item.num);
+          const thumbHtml = item.coverUrl
+            ? `<img src="${escapeHtml(item.coverUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="this.parentElement.innerHTML='${fallbackContent}'; this.parentElement.classList.add('${styleCls.thumb}');" />`
+            : fallbackContent;
+
+          // 태그
+          const tagsHtml = (item.tags || [])
+            .map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`)
+            .join("");
+
+          // 주력 버튼
+          const primaryBtnClass =
+            item.primaryAction && item.primaryAction.theme === "green"
+              ? "btn-primary theme-green"
+              : "btn-primary";
+          const primaryHtml = item.primaryAction
+            ? `
+              <a
+                href="${escapeHtml(item.primaryAction.url)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="${primaryBtnClass}"
+              >
+                <span>${escapeHtml(item.primaryAction.label)}</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            `
+            : "";
+
+          // 추가 판매처/링크 2열 그리드
+          const extraHtml =
+            item.extraActions && item.extraActions.length > 0
+              ? `
+                <div class="extra-links-grid">
+                  ${item.extraActions
+                    .map(
+                      (act) => `
+                        <a
+                          href="${escapeHtml(act.url)}"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="btn-secondary"
+                        >
+                          ${escapeHtml(act.label)}
+                        </a>
+                      `
+                    )
+                    .join("")}
+                </div>
+              `
+              : "";
+
+          return `
+            <article class="item-card">
+              <div class="card-top">
+                <div class="thumb-wrap ${item.coverUrl ? "" : styleCls.thumb}">
+                  ${thumbHtml}
+                </div>
+                <div class="card-meta-col">
+                  <div class="badges-row">
+                    <span class="num-badge">${escapeHtml(item.num)}</span>
+                    <span class="cat-badge ${styleCls.badge}">${escapeHtml(item.category)}</span>
+                    ${item.isNew ? '<span class="new-badge">NEW</span>' : ""}
+                  </div>
+                  <h2 class="card-title">${escapeHtml(item.title)}</h2>
+                  <p class="card-desc">${escapeHtml(item.description)}</p>
+                </div>
+              </div>
+              ${tagsHtml ? `<div class="tags-row">${tagsHtml}</div>` : ""}
+              <div class="actions-area">
+                ${primaryHtml}
+                ${extraHtml}
+              </div>
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    /**
+     * 검색 이벤트 바인딩
+     */
+    searchInput.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      if (state.searchQuery.length > 0) {
+        searchClearBtn.classList.add("visible");
+      } else {
+        searchClearBtn.classList.remove("visible");
+      }
+      renderCards();
+    });
+
+    searchClearBtn.addEventListener("click", () => {
+      state.searchQuery = "";
+      searchInput.value = "";
+      searchClearBtn.classList.remove("visible");
+      searchInput.focus();
+      renderCards();
+    });
+
+    // 초기화 실행
+    initCategoryFromUrl();
+    renderTabs();
+    renderCards();
+  </script>
 </body>
 </html>
-
-
-
+```
