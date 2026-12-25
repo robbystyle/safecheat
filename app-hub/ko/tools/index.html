@@ -1,1 +1,259 @@
-<h1>Test</h1>
+# 줍줍타임 & 생활 유틸리티 링크 허브 (ko/tools)
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>줍줍타임 & 생활 유틸리티 | TapifyKit</title>
+  <meta name="description" content="실시간 업데이트되는 100% 즉시지급 앱테크·퀴즈·이벤트 모음과 설치 없이 바로 쓰는 초간편 생활 유틸리티" />
+  <style>
+    :root {
+      --bg-color: #f4f6f9;
+      --card-bg: #ffffff;
+      --text-main: #111827;
+      --text-sub: #6b7280;
+      --accent-primary: #0f766e;
+      --accent-soft: #ccfbf1;
+      --accent-badge-app: #eff6ff;
+      --accent-badge-app-text: #1d4ed8;
+      --accent-badge-tool: #ecfdf5;
+      --accent-badge-tool-text: #047857;
+      --border-color: #e5e7eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      line-height: 1.5;
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px 48px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 480px;
+    }
+
+    /* 프로필 영역 */
+    .profile {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .avatar {
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 14px;
+      border-radius: 22px;
+      background: linear-gradient(135deg, #0f766e, #14b8a6);
+      color: #ffffff;
+      font-size: 32px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 20px rgba(15, 118, 110, 0.18);
+    }
+
+    .profile h1 {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .profile p {
+      font-size: 14px;
+      color: var(--text-sub);
+      word-break: keep-all;
+    }
+
+    /* 섹션 타이틀 */
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin: 22px 4px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* 링크 카드 리스트 */
+    .link-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .link-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 16px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    }
+
+    .link-card:active {
+      transform: scale(0.98);
+    }
+
+    .link-card:hover {
+      border-color: var(--accent-primary);
+      box-shadow: 0 6px 16px rgba(15, 118, 110, 0.1);
+    }
+
+    .card-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .card-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background-color: #f3f4f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    .card-content {
+      min-width: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 4px;
+    }
+
+    .badge-app {
+      background-color: var(--accent-badge-app);
+      color: var(--accent-badge-app-text);
+    }
+
+    .badge-tool {
+      background-color: var(--accent-badge-tool);
+      color: var(--accent-badge-tool-text);
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-desc {
+      font-size: 12.5px;
+      color: var(--text-sub);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .arrow {
+      color: #9ca3af;
+      font-size: 18px;
+      font-weight: 600;
+      margin-left: 10px;
+      flex-shrink: 0;
+    }
+
+    /* 하단 푸터 */
+    .footer {
+      margin-top: 36px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .footer a {
+      color: var(--text-sub);
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <!-- 상단 프로필 -->
+    <header class="profile">
+      <div class="avatar">⏰</div>
+      <h1>줍줍타임 &amp; 스마트 도구함</h1>
+      <p>실시간 업데이트되는 100% 즉시지급 앱테크와<br />설치 없이 1초 만에 쓰는 생활 유틸리티</p>
+    </header>
+
+    <!-- 섹션 1: 줍줍타임 & 국내 앱테크 -->
+    <div class="section-title">
+      <span>💰 오늘의 줍줍타임 · 앱테크</span>
+    </div>
+    <section class="link-list">
+      <a href="https://jubjub.tapifykit.com/" class="link-card" target="_blank" rel="noopener noreferrer">
+        <div class="card-left">
+          <div class="card-icon">⏰</div>
+          <div class="card-content">
+            <span class="badge badge-app">실시간 업데이트</span>
+            <div class="card-title">줍줍타임 - 실시간 앱테크·혜택 모음</div>
+            <div class="card-desc">100% 즉시지급·퀴즈정답·마감임박 특가핫딜</div>
+          </div>
+        </div>
+        <span class="arrow">›</span>
+      </a>
+    </section>
+
+    <!-- 섹션 2: 국내 생활 유틸리티 웹앱 -->
+    <div class="section-title">
+      <span>🛠️ 설치 없는 생활 유틸리티 웹앱</span>
+    </div>
+    <section class="link-list">
+      <a href="https://tapifykit.com" class="link-card" target="_blank" rel="noopener noreferrer">
+        <div class="card-left">
+          <div class="card-icon">🛡️</div>
+          <div class="card-content">
+            <span class="badge badge-tool">무료 웹앱</span>
+            <div class="card-title">안전결제·중고거래 사기 판독기</div>
+            <div class="card-desc">입금 전 계좌·피싱 링크 위험도 3초 무료 확인</div>
+          </div>
+        </div>
+        <span class="arrow">›</span>
+      </a>
+    </section>
+
+    <!-- 하단 공통 문의처 -->
+    <footer class="footer">
+      <p>제휴 및 도구 제안 문의: <a href="mailto:tapifykit@gmail.com">tapifykit@gmail.com</a></p>
+      <p style="margin-top: 6px;">© 2026 TapifyKit. All rights reserved.</p>
+    </footer>
+  </main>
+</body>
+</html>
+
+
+
