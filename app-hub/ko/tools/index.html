@@ -96,9 +96,8 @@
     .top-bar-inner {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       height: 58px;
-      gap: 12px;
     }
 
     .brand-logo {
@@ -122,25 +121,6 @@
       color: #fff;
       font-size: 0.9rem;
       box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
-    }
-
-    .track-switch {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--text-sub);
-      background: var(--bg-subtle);
-      padding: 6px 12px;
-      border-radius: var(--radius-full);
-      transition: background 0.2s, color 0.2s;
-      white-space: nowrap;
-    }
-
-    .track-switch:hover {
-      background: #e2e8f0;
-      color: var(--text-main);
     }
 
     .hero {
@@ -339,7 +319,6 @@
       align-items: flex-start;
     }
 
-    /* 썸네일 / 표지 (이미지 없을 시 깔끔한 타이포 썸네일 자동 대체) */
     .thumb-wrap {
       flex-shrink: 0;
       width: 68px;
@@ -650,10 +629,6 @@
         <span class="brand-badge">⚡</span>
         <span>TapifyKit Hub</span>
       </a>
-      <a href="/ko/books/" class="track-switch" title="전자책·지식 단행본 허브로 이동">
-        <span>📚 지식 단행본</span>
-        <span aria-hidden="true">→</span>
-      </a>
     </div>
   </header>
 
@@ -726,7 +701,7 @@
       </div>
       <div class="footer-bottom">
         <span>© 2026 TapifyKit. All rights reserved.</span>
-        <span>링크 허브 · Hub B (KO)</span>
+        <span>TapifyKit Launcher</span>
       </div>
     </div>
   </footer>
@@ -783,22 +758,17 @@
       }
     ];
 
-    // 상태 관리
     const state = {
       activeCategory: "전체",
       searchQuery: ""
     };
 
-    // DOM 요소 참조
     const searchInput = document.getElementById("searchInput");
     const searchClearBtn = document.getElementById("searchClearBtn");
     const categoryTabsEl = document.getElementById("categoryTabs");
     const cardListEl = document.getElementById("cardList");
     const resultStatusEl = document.getElementById("resultStatus");
 
-    /**
-     * 고유 번호("#02")에서 숫자 추출하여 최신순(내림차순) 정렬
-     */
     function parseItemNumber(numStr) {
       const matched = String(numStr || "").match(/\d+/);
       return matched ? parseInt(matched[0], 10) : 0;
@@ -808,9 +778,6 @@
       (a, b) => parseItemNumber(b.num) - parseItemNumber(a.num)
     );
 
-    /**
-     * 카테고리 목록 자동 추출 (데이터에 새 카테고리 추가 시 탭 자동 생성)
-     */
     function getCategories() {
       const cats = new Set();
       sortedItems.forEach((item) => {
@@ -819,18 +786,12 @@
       return ["전체", ...Array.from(cats)];
     }
 
-    /**
-     * 카테고리별 스타일 클래스 매핑
-     */
     function getCategoryStyleClass(category) {
       if (category === "앱테크") return { badge: "cat-apptech", thumb: "thumb-fallback-app" };
       if (category === "유틸리티") return { badge: "cat-util", thumb: "thumb-fallback-util" };
       return { badge: "cat-pdf", thumb: "thumb-fallback-pdf" };
     }
 
-    /**
-     * XSS 방지를 위한 간단한 HTML 이스케이프
-     */
     function escapeHtml(str) {
       return String(str || "")
         .replace(/&/g, "&amp;")
@@ -840,9 +801,6 @@
         .replace(/'/g, "&#39;");
     }
 
-    /**
-     * URL 쿼리 파라미터(?cat=)에서 초기 카테고리 읽기
-     */
     function initCategoryFromUrl() {
       try {
         const params = new URLSearchParams(window.location.search);
@@ -856,14 +814,9 @@
             state.activeCategory = matched;
           }
         }
-      } catch (e) {
-        // URL 파싱 실패 시 기본값("전체") 유지
-      }
+      } catch (e) {}
     }
 
-    /**
-     * 카테고리 탭 변경 시 URL 파라미터 동기화 (딥링크 공유 편의성)
-     */
     function syncUrlWithCategory(category) {
       try {
         const url = new URL(window.location.href);
@@ -873,14 +826,9 @@
           url.searchParams.set("cat", category);
         }
         window.history.replaceState({}, "", url.toString());
-      } catch (e) {
-        // 로컬 file:// 환경 등에서 replaceState 제한 시 무시
-      }
+      } catch (e) {}
     }
 
-    /**
-     * 카테고리 탭 렌더링
-     */
     function renderTabs() {
       const categories = getCategories();
       categoryTabsEl.innerHTML = categories
@@ -915,15 +863,11 @@
       });
     }
 
-    /**
-     * 검색 및 카테고리 필터 적용
-     */
     function getFilteredItems() {
       const q = state.searchQuery.trim().toLowerCase();
       return sortedItems.filter((item) => {
         const matchesCat =
           state.activeCategory === "전체" || item.category === state.activeCategory;
-
         if (!matchesCat) return false;
         if (!q) return true;
 
@@ -941,13 +885,9 @@
       });
     }
 
-    /**
-     * 카드 리스트 렌더링
-     */
     function renderCards() {
       const filtered = getFilteredItems();
 
-      // 상단 상태 표시줄 업데이트
       const catLabel = state.activeCategory === "전체" ? "전체" : `[${escapeHtml(state.activeCategory)}]`;
       resultStatusEl.innerHTML = `${catLabel} <strong>${filtered.length}</strong>개 항목`;
 
@@ -977,19 +917,15 @@
       cardListEl.innerHTML = filtered
         .map((item) => {
           const styleCls = getCategoryStyleClass(item.category);
-
-          // 썸네일: 이미지가 있으면 img 태그, 없거나 로드 실패 시 타이포/이모지 썸네일 자동 대체
           const fallbackContent = escapeHtml(item.emoji || item.num);
           const thumbHtml = item.coverUrl
             ? `<img src="${escapeHtml(item.coverUrl)}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="this.parentElement.innerHTML='${fallbackContent}'; this.parentElement.classList.add('${styleCls.thumb}');" />`
             : fallbackContent;
 
-          // 태그
           const tagsHtml = (item.tags || [])
             .map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`)
             .join("");
 
-          // 주력 버튼
           const primaryBtnClass =
             item.primaryAction && item.primaryAction.theme === "green"
               ? "btn-primary theme-green"
@@ -1008,7 +944,6 @@
             `
             : "";
 
-          // 추가 판매처/링크 2열 그리드
           const extraHtml =
             item.extraActions && item.extraActions.length > 0
               ? `
@@ -1058,9 +993,6 @@
         .join("");
     }
 
-    /**
-     * 검색 이벤트 바인딩
-     */
     searchInput.addEventListener("input", (e) => {
       state.searchQuery = e.target.value;
       if (state.searchQuery.length > 0) {
@@ -1079,7 +1011,6 @@
       renderCards();
     });
 
-    // 초기화 실행
     initCategoryFromUrl();
     renderTabs();
     renderCards();
