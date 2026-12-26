@@ -1,1 +1,765 @@
-<h1>Test</h1>
+
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InsightStudio Books — 본질을 꿰뚫는 단행본 &amp; 실용 가이드북</title>
+  <meta name="description" content="생리학·건강부터 법률·채무 실무까지, InsightStudio의 단행본 시리즈와 실용 가이드북을 크몽·래피드·유페이퍼에서 만나보세요." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://link.tapifykit.com/ko/books/" />
+
+  <style>
+    :root {
+      --bg-page: #0b1120;
+      --bg-surface: #111b2e;
+      --bg-input: #0f172a;
+
+      --text-main: #f8fafc;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --teal: #14b8a6;
+      --teal-soft: rgba(20, 184, 166, 0.14);
+
+      --kmong-bg: #2e2646;
+      --kmong-border: rgba(167, 139, 250, 0.5);
+      --latpeed-bg: #173545;
+      --latpeed-border: rgba(56, 189, 248, 0.45);
+      --upaper-bg: #3b2a1a;
+      --upaper-border: rgba(251, 146, 60, 0.45);
+
+      --radius-sm: 10px;
+      --radius-lg: 20px;
+      --radius-full: 9999px;
+
+      --shadow-card: 0 12px 32px rgba(2, 6, 23, 0.45);
+      --max-w: 680px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard Variable", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      background-color: var(--bg-page);
+      background-image:
+        radial-gradient(circle at 15% 0%, rgba(20, 184, 166, 0.12), transparent 36%),
+        radial-gradient(circle at 85% 10%, rgba(56, 189, 248, 0.08), transparent 32%);
+      color: var(--text-main);
+      line-height: 1.55;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+    .container {
+      width: 100%;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 17, 32, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .top-bar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      flex-shrink: 0;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--teal-soft);
+      border: 1px solid rgba(20, 184, 166, 0.35);
+      color: var(--teal);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .brand-text h1 {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      color: var(--text-main);
+    }
+
+    .brand-text p {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .controls-wrap {
+      margin: 14px 0 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      width: 15px;
+      height: 15px;
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px 0 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .search-input::placeholder { color: var(--text-muted); }
+    .search-input:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.16);
+    }
+
+    .topic-select {
+      flex-shrink: 0;
+      height: 40px;
+      padding: 0 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-surface);
+      color: var(--text-sub);
+      font-size: 0.82rem;
+      font-weight: 600;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .topic-select:focus { border-color: var(--teal); }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .filter-bar::-webkit-scrollbar { display: none; }
+
+    .cat-tab {
+      flex-shrink: 0;
+      padding: 7px 14px;
+      border-radius: var(--radius-full);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-sub);
+      font-size: 0.82rem;
+      font-weight: 600;
+      transition: all 0.18s ease;
+    }
+
+    .cat-tab:hover { border-color: rgba(20, 184, 166, 0.45); color: var(--text-main); }
+    .cat-tab.active {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: #5eead4;
+    }
+
+    .books-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 14px 0 28px;
+    }
+
+    .book-card {
+      position: relative;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    @keyframes highlightPulse {
+      0%, 100% {
+        border-color: var(--teal);
+        box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.28), var(--shadow-card);
+      }
+      50% {
+        border-color: #5eead4;
+        box-shadow: 0 0 0 6px rgba(20, 184, 166, 0.45), 0 12px 36px rgba(20, 184, 166, 0.22);
+      }
+    }
+
+    .book-card.is-highlighted { animation: highlightPulse 0.9s ease-in-out 3; }
+
+    .share-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+      transition: all 0.18s ease;
+    }
+
+    .share-btn:hover { color: #5eead4; border-color: var(--teal); background: var(--teal-soft); }
+
+    .book-body {
+      display: grid;
+      grid-template-columns: 108px minmax(0, 1fr);
+      gap: 15px;
+      align-items: start;
+    }
+
+    @media (max-width: 440px) {
+      .book-body { grid-template-columns: 92px minmax(0, 1fr); gap: 12px; }
+    }
+
+    .cover-wrap {
+      width: 100%;
+      aspect-ratio: 2 / 3;
+      border-radius: 10px;
+      overflow: hidden;
+      background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cover-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .cover-fallback {
+      padding: 10px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(160deg, #134e4a 0%, #0f172a 100%);
+    }
+
+    .cover-fallback .fb-icon { font-size: 1.4rem; }
+    .cover-fallback .fb-title { font-size: 0.68rem; font-weight: 800; line-height: 1.25; color: #f8fafc; word-break: keep-all; }
+
+    .book-meta { min-width: 0; display: flex; flex-direction: column; padding-right: 36px; }
+
+    .badges-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 6px; }
+    .badge-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(148, 163, 184, 0.16);
+      color: #e2e8f0;
+    }
+
+    .badge-cat {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--teal-soft);
+      color: #5eead4;
+      border: 1px solid rgba(20, 184, 166, 0.28);
+    }
+
+    .book-title {
+      font-size: clamp(1rem, 3.6vw, 1.18rem);
+      font-weight: 800;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      margin-bottom: 6px;
+      word-break: keep-all;
+    }
+
+    .book-summary {
+      font-size: 0.83rem;
+      color: var(--text-sub);
+      line-height: 1.5;
+      margin-bottom: 10px;
+      word-break: keep-all;
+    }
+
+    .stores-area { margin-top: 14px; }
+    .stores-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .store-btn {
+      flex: 1 1 calc(33.33% - 8px);
+      min-width: 96px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 0.83rem;
+      font-weight: 700;
+      text-align: center;
+      transition: transform 0.15s ease, filter 0.18s ease;
+    }
+
+    .store-btn:hover { transform: translateY(-1px); filter: brightness(1.12); }
+
+    .store-kmong { background: var(--kmong-bg); border: 1px solid var(--kmong-border); color: #ede9fe; }
+    .store-latpeed { background: var(--latpeed-bg); border: 1px solid var(--latpeed-border); color: #e0f2fe; }
+    .store-upaper { background: var(--upaper-bg); border: 1px solid var(--upaper-border); color: #ffedd5; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-lg);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
+    .ad-safe-container { margin: 28px 0 32px; padding-top: 4px; }
+
+    .site-footer {
+      margin-top: auto;
+      background: #080d1a;
+      border-top: 1px solid var(--border-subtle);
+      padding: 26px 0 34px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .footer-brand { font-size: 0.9rem; font-weight: 800; color: var(--text-main); margin-bottom: 6px; }
+    .footer-desc { max-width: 520px; margin: 0 auto 12px; line-height: 1.55; color: var(--text-muted); }
+    .footer-contact { margin-bottom: 12px; }
+    .footer-contact a { color: #5eead4; font-weight: 600; }
+    .footer-contact a:hover { text-decoration: underline; }
+    .footer-copy { font-size: 0.75rem; color: #64748b; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(16px);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(20, 184, 166, 0.45);
+      padding: 10px 18px;
+      border-radius: var(--radius-full);
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <header class="top-bar">
+    <div class="container top-bar-inner">
+      <a href="./" class="brand-group" aria-label="InsightStudio Books 홈">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>InsightStudio Books</h1>
+          <p>본질을 꿰뚫는 단행본 &amp; 실용 가이드북</p>
+        </div>
+      </a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="controls-wrap" aria-label="검색 및 필터">
+      <div class="search-row">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="번호(#01), 제목, #주제 검색..."
+            autocomplete="off"
+            aria-label="도서 검색"
+          />
+        </div>
+        <select id="topicSelect" class="topic-select" aria-label="주제별 보기">
+          <option value="전체">주제별 보기</option>
+        </select>
+      </div>
+      <nav id="categoryFilterBar" class="filter-bar" aria-label="도서 카테고리"></nav>
+    </section>
+
+    <section id="booksList" class="books-list" aria-live="polite"></section>
+
+    <div class="ad-safe-container">
+      <!-- AdSense Slot -->
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-brand">InsightStudio · TapifyKit Publishing</div>
+      <p class="footer-desc">
+        크몽 · 래피드 · 유페이퍼 공식 유통 전자책 허브입니다. 본질을 꿰뚫는 단행본과 실용 가이드북을 계속해서 업데이트합니다.
+      </p>
+      <div class="footer-contact">
+        문의: <a href="mailto:tapifykit@gmail.com">tapifykit@gmail.com</a>
+      </div>
+      <div class="footer-copy">© 2026 TapifyKit. All rights reserved.</div>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const BOOKS_DATA = [
+      {
+        id: "salt-sugar-lie-kr",
+        num: "#01",
+        type: "단행본 시리즈",
+        topic: "생리학·건강",
+        title: "소금과 설탕의 거짓말",
+        summary: "맹물 2리터의 독성과 저염의 덫을 깨부수는 생리학 기반 건강 가이드. 몸이 보내는 진짜 신호를 읽는 법을 정리했습니다.",
+        coverUrl: "../../assets/covers/saltandsugarlie_kr.jpg",
+        stores: {
+          kmong: { label: "크몽", url: "" },
+          latpeed: { label: "래피드", url: "https://www.latpeed.com/products/0KZEC" },
+          upaper: { label: "유페이퍼", url: "" }
+        }
+      },
+      {
+        id: "law-creditor-tactics",
+        num: "#02",
+        type: "단행본 시리즈",
+        topic: "법률·채무실무",
+        title: "채권자의 ‘관행’이라는 거짓말에 속지 않는 법",
+        summary: "부당한 추심과 압류에 현행법과 판례로 맞서는 실전 대응 매뉴얼. 채무자가 반드시 알아야 할 법적 방어 전략을 담았습니다.",
+        coverUrl: "../../assets/covers/law_kr.jpg",
+        stores: {
+          kmong: { label: "크몽", url: "https://kmong.com/self-marketing/972967/7uD67rX1xX" },
+          latpeed: { label: "래피드", url: "https://www.latpeed.com/products/KWOiu" },
+          upaper: { label: "유페이퍼", url: "" }
+        }
+      }
+    ];
+
+    const state = {
+      activeType: "전체",
+      activeTopic: "전체",
+      searchQuery: ""
+    };
+
+    const filterBarEl = document.getElementById("categoryFilterBar");
+    const topicSelectEl = document.getElementById("topicSelect");
+    const searchInputEl = document.getElementById("searchInput");
+    const booksListEl = document.getElementById("booksList");
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function getTopics() {
+      const topics = new Set();
+      BOOKS_DATA.forEach((b) => {
+        if (b.topic && b.topic.trim()) topics.add(b.topic.trim());
+      });
+      return Array.from(topics);
+    }
+
+    function buildBookShareUrl(bookId) {
+      const url = new URL(window.location.href);
+      url.search = "";
+      url.hash = "";
+      url.searchParams.set("book", bookId);
+      return url.toString();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function copyText(text, label) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast(`${label} 허브 링크가 복사되었습니다!`);
+      } catch (e) {
+        showToast("복사에 실패했습니다. 직접 복사해 주세요.");
+      }
+      document.body.removeChild(ta);
+    }
+
+    function renderCategoryBar() {
+      const allTypes = ["전체", "단행본 시리즈", "실용 가이드북"];
+      const allTopics = ["전체", ...getTopics()];
+
+      topicSelectEl.innerHTML = allTopics
+        .map((topic) => {
+          const isSelected = state.activeTopic === topic ? "selected" : "";
+          const label = topic === "전체" ? "주제별 보기" : topic;
+          return `<option value="${escapeHtml(topic)}" ${isSelected}>${escapeHtml(label)}</option>`;
+        })
+        .join("");
+
+      filterBarEl.innerHTML = allTypes
+        .map((type) => {
+          const isActive = state.activeType === type;
+          return `
+            <button
+              type="button"
+              class="cat-tab ${isActive ? "active" : ""}"
+              data-type="${escapeHtml(type)}"
+              aria-pressed="${isActive}"
+            >${escapeHtml(type)}</button>
+          `;
+        })
+        .join("");
+
+      filterBarEl.querySelectorAll(".cat-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeType = btn.getAttribute("data-type");
+          renderCategoryBar();
+          renderBooks();
+        });
+      });
+    }
+
+    function renderStoreButtons(stores) {
+      if (!stores) return "";
+      const buttons = [];
+
+      const storeOrder = [
+        { key: "kmong", icon: "💜", cls: "store-kmong" },
+        { key: "latpeed", icon: "🚀", cls: "store-latpeed" },
+        { key: "upaper", icon: "📙", cls: "store-upaper" }
+      ];
+
+      storeOrder.forEach(({ key, icon, cls }) => {
+        const s = stores[key];
+        if (s && s.url && s.url.trim() !== "") {
+          buttons.push(`
+            <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="store-btn ${cls}">
+              <span aria-hidden="true">${icon}</span>
+              <span>${escapeHtml(s.label)}</span>
+            </a>
+          `);
+        }
+      });
+
+      return buttons.length > 0 ? `<div class="stores-grid">${buttons.join("")}</div>` : "";
+    }
+
+    function renderBooks() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const filtered = BOOKS_DATA.filter((b) => {
+        const matchesType = state.activeType === "전체" || b.type === state.activeType;
+        const matchesTopic = state.activeTopic === "전체" || b.topic === state.activeTopic;
+        if (!matchesType || !matchesTopic) return false;
+        if (!q) return true;
+        const text = [b.num, b.type, b.topic, b.title, b.summary].join(" ").toLowerCase();
+        return text.includes(q);
+      });
+
+      if (filtered.length === 0) {
+        booksListEl.innerHTML = `<div class="empty-state">조건에 맞는 도서가 없습니다. 다른 검색어나 주제를 선택해 보세요.</div>`;
+        return;
+      }
+
+      booksListEl.innerHTML = filtered
+        .map((book) => {
+          const safeTitle = escapeHtml(book.title);
+          const shareUrl = buildBookShareUrl(book.id);
+
+          const coverHtml = book.coverUrl
+            ? `<img
+                 src="${escapeHtml(book.coverUrl)}"
+                 alt="${safeTitle} 표지"
+                 loading="lazy"
+                 onerror="this.parentElement.innerHTML='<div class=&quot;cover-fallback&quot;><span class=&quot;fb-icon&quot;>📖</span><span class=&quot;fb-title&quot;>${safeTitle}</span></div>';"
+               />`
+            : `<div class="cover-fallback"><span class="fb-icon">📖</span><span class="fb-title">${safeTitle}</span></div>`;
+
+          return `
+            <article class="book-card" id="book-${escapeHtml(book.id)}" data-book-id="${escapeHtml(book.id)}">
+              <button
+                type="button"
+                class="share-btn"
+                data-share-url="${escapeHtml(shareUrl)}"
+                data-share-label="${escapeHtml(book.num)}"
+                title="허브 링크 복사"
+                aria-label="${safeTitle} 허브 링크 복사"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                </svg>
+              </button>
+
+              <div class="book-body">
+                <div class="cover-wrap">${coverHtml}</div>
+                <div class="book-meta">
+                  <div class="badges-row">
+                    <span class="badge-num">${escapeHtml(book.num)}</span>
+                    <span class="badge-cat">#${escapeHtml(book.topic)}</span>
+                  </div>
+                  <h2 class="book-title">${safeTitle}</h2>
+                  <p class="book-summary">${escapeHtml(book.summary)}</p>
+                </div>
+              </div>
+
+              <div class="stores-area">${renderStoreButtons(book.stores)}</div>
+            </article>
+          `;
+        })
+        .join("");
+
+      booksListEl.querySelectorAll(".share-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          copyText(btn.getAttribute("data-share-url"), btn.getAttribute("data-share-label"));
+        });
+      });
+    }
+
+    searchInputEl.addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      renderBooks();
+    });
+
+    topicSelectEl.addEventListener("change", (e) => {
+      state.activeTopic = e.target.value;
+      renderBooks();
+    });
+
+    function applyDeepLinkFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const bookId = params.get("book");
+        if (!bookId) return;
+
+        const targetBook = BOOKS_DATA.find((b) => b.id === bookId.trim());
+        if (!targetBook) return;
+
+        const cardEl = document.getElementById(`book-${targetBook.id}`);
+        if (cardEl) {
+          setTimeout(() => {
+            cardEl.scrollIntoView({ behavior: "smooth", block: "center" });
+            cardEl.classList.remove("is-highlighted");
+            void cardEl.offsetWidth;
+            cardEl.classList.add("is-highlighted");
+            setTimeout(() => cardEl.classList.remove("is-highlighted"), 2900);
+          }, 120);
+        }
+      } catch (e) {}
+    }
+
+    renderCategoryBar();
+    renderBooks();
+    applyDeepLinkFromUrl();
+  </script>
+</body>
+</html>
