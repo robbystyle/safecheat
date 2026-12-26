@@ -451,11 +451,28 @@ langSelect.addEventListener('change', () => {
 });
 
 const suggestLang = document.body.dataset.suggestLang;
-if (suggestLang && activeLang === 'en') {
+const LANG_LABELS = {
+  ko: '한국어', es: 'Español', de: 'Deutsch', ja: '日本語',
+  pt: 'Português', fr: 'Français', id: 'Indonesia', hi: 'हिन्दी',
+  ar: 'العربية', it: 'Italiano', tr: 'Türkçe'
+};
+const SUPPORTED_LIST = Object.keys(LANG_LABELS);
+let detectedLang = suggestLang || '';
+if (!detectedLang && activeLang === 'en') {
+  const navLangs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  for (const nl of navLangs) {
+    const code = String(nl).toLowerCase().split('-')[0];
+    if (SUPPORTED_LIST.includes(code)) {
+      detectedLang = code;
+      break;
+    }
+  }
+}
+if (detectedLang && activeLang === 'en') {
   const bar = document.getElementById('suggestBar');
-  const label = document.body.dataset.suggestLabel || suggestLang.toUpperCase();
+  const label = document.body.dataset.suggestLabel || LANG_LABELS[detectedLang] || detectedLang.toUpperCase();
   document.getElementById('suggestText').textContent = `View this page in ${label}?`;
-  document.getElementById('suggestLink').href = `/${suggestLang}/`;
+  document.getElementById('suggestLink').href = `/${detectedLang}/`;
   bar.style.display = 'block';
   document.getElementById('suggestClose').onclick = () => bar.style.display = 'none';
 }
