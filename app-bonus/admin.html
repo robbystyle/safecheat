@@ -1,0 +1,319 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PerkDrop (글로벌 영문판) 관리자 페이지</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    .admin-item-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 6px;
+      margin-right: 6px;
+      border-radius: 6px;
+      background: #1e293b;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      vertical-align: middle;
+    }
+    .monetization-box {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 6px 0 6px;
+    }
+    .preset-btn {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .preset-btn:hover { background: #dbeafe; }
+    .admin-pagination { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 16px 0 24px; }
+    .admin-page-btn { min-width: 34px; height: 34px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .admin-page-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+  </style>
+</head>
+<body style="font-family: sans-serif; background: #f3f4f6; margin: 0; padding: 20px; padding-bottom: 80px;">
+
+  <!-- 로그인 화면 -->
+  <div id="login-screen" style="display: none; max-width: 380px; margin: 70px auto; background: #fff; padding: 28px 24px; border-radius: 12px; border: 1px solid #e5e7eb;">
+    <h2 style="margin: 0 0 6px; font-size: 20px; text-align: center;">🔐 PerkDrop 관리자 로그인</h2>
+    <p style="margin: 0 0 20px; font-size: 13px; text-align: center; color: #6b7280;">운영자 계정으로 로그인하세요.</p>
+    <form onsubmit="handleAdminLogin(event)">
+      <input type="email" id="login-email" required placeholder="admin@example.com" style="width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+      <input type="password" id="login-password" required placeholder="비밀번호" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
+      <div id="login-error" style="display: none; background: #fee2e2; color: #dc2626; font-size: 12px; padding: 8px; border-radius: 6px; margin-bottom: 10px;"></div>
+      <button type="submit" style="width: 100%; background: #2563eb; color: white; padding: 11px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">로그인</button>
+    </form>
+  </div>
+
+  <!-- 관리자 메인 -->
+  <div id="admin-app" style="display: none;">
+    <div style="position: sticky; top: 0; background: white; padding: 12px 16px; z-index: 100; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center;">
+      <h2 style="margin: 0; font-size: 17px; cursor: pointer;" onclick="window.scrollTo({top: 0, behavior: 'smooth'});">🛠️ PerkDrop 관리자</h2>
+      <div style="display: flex; gap: 6px;">
+        <button type="button" onclick="triggerCrawl()" style="background: #0284c7; color: white; padding: 8px 11px; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">🔄 즉시 크롤링</button>
+        <button type="button" onclick="handleAdminLogout()" style="background: #6b7280; color: white; padding: 8px 11px; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">로그아웃</button>
+      </div>
+    </div>
+
+    <div style="max-width: 640px; margin: 20px auto;">
+      <div style="background: #fff; padding: 14px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 16px;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+          <h4 style="margin: 0; font-size: 14px;">🔎 필터</h4>
+          <span id="filter-count" style="font-size: 12px; font-weight: bold; color: #2563eb;">0개</span>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <select id="filter-tier" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
+            <option value="ALL">수익 등급: 전체</option>
+            <option value="TIER_1_DIRECT">🟢 TIER_1 (직접 코드)</option>
+            <option value="TIER_2_GPT">🟡 TIER_2 (기존 링크)</option>
+            <option value="TIER_3_TRAFFIC">⚪ TIER_3 (트래픽용)</option>
+          </select>
+          <select id="filter-status" onchange="filterEvents()" style="flex: 1; padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 12px;">
+            <option value="ALL">상태: 전체</option>
+            <option value="pending">pending (대기중)</option>
+            <option value="active">active (게시중)</option>
+          </select>
+        </div>
+      </div>
+
+      <h3>📋 승인 대기 및 이벤트 목록</h3>
+      <div id="admin-event-container"></div>
+      <div id="admin-pagination" class="admin-pagination"></div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://YOUR_NEW_PROJECT_ID.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR_NEW_SUPABASE_ANON_KEY';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // ⚙️ 운영자 본인의 해외 제휴/추천 링크 프리셋 (실제 본인 링크와 코드로 교체하세요)
+    const REFERRAL_PRESETS = [
+      { label: '테무 링크 넣기', url: 'https://temu.to/YOUR_TEMU_LINK', code: 'YOUR_TEMU_CODE' },
+      { label: '프리캐쉬 링크 넣기', url: 'https://freecash.com/r/YOUR_FREECASH_ID', code: 'YOUR_FREECASH_ID' },
+      { label: '스웨그벅스 링크 넣기', url: 'https://www.swagbucks.com/p/register?rb=YOUR_SB_ID', code: '' },
+      { label: '라쿠텐 링크 넣기', url: 'https://www.rakuten.com/r/YOUR_RAKUTEN_ID', code: '' },
+    ];
+
+    const ADMIN_PAGE_SIZE = 5;
+    let allEvents = [];
+    let currentFiltered = [];
+    let currentPage = 1;
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function showLogin() {
+      document.getElementById('admin-app').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'block';
+    }
+
+    function showApp() {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('admin-app').style.display = 'block';
+      loadAdminEvents();
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const { data: { session } } = await db.auth.getSession();
+      if (session) showApp(); else showLogin();
+    });
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errBox = document.getElementById('login-error');
+      const { error } = await db.auth.signInWithPassword({ email, password });
+      if (error) {
+        errBox.textContent = '로그인 실패: ' + error.message;
+        errBox.style.display = 'block';
+        return;
+      }
+      showApp();
+    }
+
+    async function handleAdminLogout() {
+      await db.auth.signOut();
+      showLogin();
+    }
+
+    async function triggerCrawl() {
+      const res = await fetch('/api/run-crawl', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        alert(`크롤링 완료!\n신규 후보: ${data.candidates}개 / 처리: ${data.processed}개 / 저장: ${data.saved}개 / 폐기: ${data.dropped}개`);
+        loadAdminEvents();
+      } else {
+        alert('크롤링 오류: ' + (data.error || '알 수 없는 오류'));
+      }
+    }
+
+    async function loadAdminEvents() {
+      const { data, error } = await db.from('events').select('*').order('created_at', { ascending: false });
+      if (error) {
+        document.getElementById('admin-event-container').innerHTML = `<p style="color:red;">DB 오류: ${escapeHtml(error.message)}</p>`;
+        return;
+      }
+      allEvents = data || [];
+      filterEvents();
+    }
+
+    function filterEvents() {
+      const tier = document.getElementById('filter-tier').value;
+      const status = document.getElementById('filter-status').value;
+      currentFiltered = allEvents.filter((ev) => {
+        if (tier !== 'ALL' && (ev.tier || 'TIER_2_GPT') !== tier) return false;
+        if (status !== 'ALL' && (ev.status || 'pending') !== status) return false;
+        return true;
+      });
+      currentPage = 1;
+      renderAdminPage();
+    }
+
+    function applyPreset(eventId, url, code) {
+      const urlEl = document.getElementById('edit-link-' + eventId);
+      const codeEl = document.getElementById('edit-ref-' + eventId);
+      if (urlEl) urlEl.value = url;
+      if (codeEl && code) codeEl.value = code;
+    }
+
+    function renderAdminPage() {
+      const container = document.getElementById('admin-event-container');
+      const totalPages = Math.max(1, Math.ceil(currentFiltered.length / ADMIN_PAGE_SIZE));
+      document.getElementById('filter-count').textContent = `검색 결과: ${currentFiltered.length}개 (${currentPage}/${totalPages})`;
+
+      const start = (currentPage - 1) * ADMIN_PAGE_SIZE;
+      const pageItems = currentFiltered.slice(start, start + ADMIN_PAGE_SIZE);
+
+      container.innerHTML = '';
+      if (!pageItems.length) {
+        container.innerHTML = '<p style="text-align:center;color:#6b7280;padding:24px;">조건에 맞는 이벤트가 없습니다.</p>';
+      }
+
+      pageItems.forEach((ev, idx) => {
+        const card = document.createElement('div');
+        card.style.cssText = 'background:#fff;border:1px solid #ddd;padding:15px;margin-bottom:15px;border-radius:10px;';
+        const origUrl = ev.original_url || ev.url || '';
+        const presetButtons = REFERRAL_PRESETS.map((p) =>
+          `<button type="button" class="preset-btn" onclick="applyPreset('${ev.id}', '${escapeHtml(p.url)}', '${escapeHtml(p.code)}')">[${escapeHtml(p.label)}]</button>`
+        ).join('');
+
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px;flex-wrap:wrap;">
+            <div>
+              <span class="admin-item-num">${start + idx + 1}</span>
+              <strong style="font-size:12px;color:${ev.status === 'active' ? '#16a34a' : '#d97706'};">[${escapeHtml((ev.status || 'pending').toUpperCase())}]</strong>
+              <span style="font-size:12px;font-weight:700;margin-left:4px;">${escapeHtml(ev.monetization_badge || ev.tier || '')}</span>
+            </div>
+            ${origUrl ? `<a href="${escapeHtml(origUrl)}" target="_blank" rel="noopener" style="font-size:12px;background:#e0f2fe;color:#0284c7;padding:4px 8px;border-radius:4px;text-decoration:none;font-weight:bold;">🔗 원본 글 링크 보기</a>` : ''}
+          </div>
+
+          <div class="monetization-box">
+            <div><strong>🇰🇷 요약:</strong> ${escapeHtml(ev.korean_summary || '요약 정보 없음')}</div>
+            <div style="margin-top:4px;color:#1d4ed8;"><strong>💡 운영 지침:</strong> ${escapeHtml(ev.korean_operator_guide || '지침 없음')}</div>
+          </div>
+
+          <label style="font-size:11px;font-weight:bold;color:#555;">카테고리</label>
+          <select id="edit-cat-${ev.id}" style="width:100%;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;">
+            ${['Top Sign-Up ($10+)', '1-Min Tasks', '100% Freebies', 'PayPal / Instant'].map((c) =>
+              `<option value="${c}" ${ev.category === c ? 'selected' : ''}>${c}</option>`
+            ).join('')}
+          </select>
+
+          <label style="font-size:11px;font-weight:bold;color:#555;">제목 (영어)</label>
+          <input type="text" id="edit-title-${ev.id}" value="${escapeHtml(ev.title)}" style="width:100%;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
+
+          <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <div style="flex:1;">
+              <label style="font-size:11px;font-weight:bold;color:#555;">보상 배지</label>
+              <input type="text" id="edit-badge-${ev.id}" value="${escapeHtml(ev.reward_badge || '')}" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
+            </div>
+            <div style="width:110px;">
+              <label style="font-size:11px;font-weight:bold;color:#555;">보상액($)</label>
+              <input type="number" step="0.01" id="edit-val-${ev.id}" value="${Number(ev.reward_value || 0)}" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
+            </div>
+          </div>
+
+          <label style="font-size:11px;font-weight:bold;color:#555;">본문 (<code>---DETAILS---</code> 위: 3줄 요약 / 아래: Step 1~4 가이드)</label>
+          <textarea id="edit-summary-${ev.id}" style="width:100%;height:120px;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;font-size:12px;">${escapeHtml(ev.summary || '')}</textarea>
+
+          <label style="font-size:11px;font-weight:bold;color:#555;">추천 링크 원클릭 프리셋</label>
+          <div class="preset-row">${presetButtons}</div>
+
+          <label style="font-size:11px;font-weight:bold;color:#555;">이동 링크 (URL)</label>
+          <input type="text" id="edit-link-${ev.id}" value="${escapeHtml(ev.url || '')}" placeholder="https://..." style="width:100%;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
+
+          <label style="font-size:11px;font-weight:bold;color:#555;">추천 코드 (입력 시 [Copy Code & Claim ↗] 통합 버튼 생성)</label>
+          <input type="text" id="edit-ref-${ev.id}" value="${escapeHtml(ev.referral_code || '')}" placeholder="없으면 비워두세요" style="width:100%;padding:8px;margin-bottom:12px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
+
+          <div style="display:flex;gap:8px;">
+            <button onclick="publishEvent('${ev.id}')" style="flex:2;background:#16a34a;color:#fff;padding:10px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">🚀 승인 및 최종 게시</button>
+            <button onclick="deleteEvent('${ev.id}')" style="flex:1;background:#dc2626;color:#fff;padding:10px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">🗑️ 삭제</button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      const pag = document.getElementById('admin-pagination');
+      pag.innerHTML = '';
+      if (totalPages > 1) {
+        for (let p = 1; p <= totalPages; p++) {
+          pag.innerHTML += `<button type="button" class="admin-page-btn ${p === currentPage ? 'active' : ''}" onclick="currentPage=${p};renderAdminPage();window.scrollTo({top:0,behavior:'smooth'});">${p}</button>`;
+        }
+      }
+    }
+
+    async function publishEvent(id) {
+      const updateData = {
+        category: document.getElementById('edit-cat-' + id).value,
+        title: document.getElementById('edit-title-' + id).value.trim(),
+        reward_badge: document.getElementById('edit-badge-' + id).value.trim(),
+        reward_value: Number(document.getElementById('edit-val-' + id).value || 0),
+        summary: document.getElementById('edit-summary-' + id).value.trim(),
+        url: document.getElementById('edit-link-' + id).value.trim(),
+        referral_code: document.getElementById('edit-ref-' + id).value.trim() || null,
+        status: 'active',
+      };
+      const { error } = await db.from('events').update(updateData).eq('id', id);
+      if (error) {
+        alert('게시 실패: ' + error.message);
+      } else {
+        alert('승인 및 게시되었습니다!');
+        loadAdminEvents();
+      }
+    }
+
+    async function deleteEvent(id) {
+      if (!confirm('이 이벤트를 삭제하시겠습니까?')) return;
+      const { error } = await db.from('events').delete().eq('id', id);
+      if (error) alert('삭제 실패: ' + error.message);
+      else loadAdminEvents();
+    }
+  </script>
+</body>
+</html>
