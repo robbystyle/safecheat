@@ -6,9 +6,9 @@
  * - Crowd Vote API: POST /api/vote
  */
 
-const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
-const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz";
-const DEFAULT_WEBAPP_BASE_URL = "https://bonus.tapifykit.com";
+const DEFAULT_SUPABASE_URL = "https://YOUR_NEW_PROJECT_ID.supabase.co";
+const DEFAULT_SUPABASE_ANON_KEY = "YOUR_NEW_SUPABASE_ANON_KEY";
+const DEFAULT_WEBAPP_BASE_URL = "https://YOUR_GLOBAL_WORKER_DOMAIN.workers.dev";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const REDDIT_USER_AGENT = "CloudflareWorker:BeermoneyCurator:v1.0";
 
@@ -103,7 +103,7 @@ async function fetchExistingUrlsSet(env) {
   const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
   const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
 
-  const endpoint = `${supabaseUrl}/rest/v1/events?select=original_url,url&order=created_at.desc&limit=1000`;
+  const endpoint = `${supabaseUrl}/rest/v1/events_global?select=original_url,url&order=created_at.desc&limit=1000`;
   const resp = await fetch(endpoint, {
     headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` },
   });
@@ -270,7 +270,7 @@ async function runCrawlPipeline(env) {
         status: "pending",
       };
 
-      const insertResp = await fetch(`${supabaseUrl}/rest/v1/events`, {
+      const insertResp = await fetch(`${supabaseUrl}/rest/v1/events_global`, {
         method: "POST",
         headers: {
           apikey: serviceKey,
@@ -310,7 +310,7 @@ async function handleVote(request, env) {
     const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
 
     const getResp = await fetch(
-      `${supabaseUrl}/rest/v1/events?id=eq.${encodeURIComponent(eventId)}&select=votes_working,votes_expired&limit=1`,
+      `${supabaseUrl}/rest/v1/events_global?id=eq.${encodeURIComponent(eventId)}&select=votes_working,votes_expired&limit=1`,
       { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
     );
     if (!getResp.ok) return sendJson(502, { ok: false, error: "Failed to load current votes" });
@@ -318,7 +318,7 @@ async function handleVote(request, env) {
     if (!rows || rows.length === 0) return sendJson(404, { ok: false, error: "Event not found" });
 
     const nextCount = Number(rows[0][voteType] || 0) + 1;
-    const patchResp = await fetch(`${supabaseUrl}/rest/v1/events?id=eq.${encodeURIComponent(eventId)}`, {
+    const patchResp = await fetch(`${supabaseUrl}/rest/v1/events_global?id=eq.${encodeURIComponent(eventId)}`, {
       method: "PATCH",
       headers: {
         apikey: serviceKey,
