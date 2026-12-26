@@ -26,7 +26,7 @@ export default {
       html = html.replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeHtml(dict.meta_desc)}">`);
       html = html.replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${canonicalUrl}">`);
       html = html.replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${canonicalUrl}">`);
-      html = html.replace(/<body([^>]*)>/, `<body$1 data-active-lang="${lang}">`);
+      html = html.replace(/data-active-lang="[^"]*"/, `data-active-lang="${lang}"`);
 
       html = html.replace(/data-i18n="([^"]+)">([^<]*)</g, (match, key) => {
         const val = dict[key];
