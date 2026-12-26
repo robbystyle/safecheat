@@ -1,7 +1,12 @@
 {
   "name": "app-bonus",
+  "main": "worker.js",
   "compatibility_date": "2026-12-26",
   "assets": {
-    "directory": "./"
+    "directory": "./",
+    "binding": "ASSETS"
+  },
+  "triggers": {
+    "crons": ["0 */2 * * *"]
   }
 }
