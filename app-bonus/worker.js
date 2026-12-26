@@ -6,9 +6,9 @@
  * - Crowd Vote API: POST /api/vote
  */
 
-const DEFAULT_SUPABASE_URL = "https://YOUR_NEW_PROJECT_ID.supabase.co";
-const DEFAULT_SUPABASE_ANON_KEY = "YOUR_NEW_SUPABASE_ANON_KEY";
-const DEFAULT_WEBAPP_BASE_URL = "https://YOUR_GLOBAL_WORKER_DOMAIN.workers.dev";
+const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
+const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz";
+const DEFAULT_WEBAPP_BASE_URL = "https://bonus.tapifykit.com";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const REDDIT_USER_AGENT = "CloudflareWorker:BeermoneyCurator:v1.0";
 
