@@ -105,8 +105,8 @@
   </div>
 
   <script>
-    const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
+    const SUPABASE_URL = 'https://YOUR_NEW_PROJECT_ID.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR_NEW_SUPABASE_ANON_KEY';
     const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     // ⚙️ 운영자 본인의 해외 제휴/추천 링크 프리셋 (실제 본인 링크와 코드로 교체하세요)
@@ -174,7 +174,7 @@
     }
 
     async function loadAdminEvents() {
-      const { data, error } = await db.from('events').select('*').order('created_at', { ascending: false });
+      const { data, error } = await db.from('events_global').select('*').order('created_at', { ascending: false });
       if (error) {
         document.getElementById('admin-event-container').innerHTML = `<p style="color:red;">DB 오류: ${escapeHtml(error.message)}</p>`;
         return;
@@ -299,7 +299,7 @@
         referral_code: document.getElementById('edit-ref-' + id).value.trim() || null,
         status: 'active',
       };
-      const { error } = await db.from('events').update(updateData).eq('id', id);
+      const { error } = await db.from('events_global').update(updateData).eq('id', id);
       if (error) {
         alert('게시 실패: ' + error.message);
       } else {
@@ -310,7 +310,7 @@
 
     async function deleteEvent(id) {
       if (!confirm('이 이벤트를 삭제하시겠습니까?')) return;
-      const { error } = await db.from('events').delete().eq('id', id);
+      const { error } = await db.from('events_global').delete().eq('id', id);
       if (error) alert('삭제 실패: ' + error.message);
       else loadAdminEvents();
     }
