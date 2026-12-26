@@ -1,1 +1,530 @@
-1
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Airline Carry-On Baggage Size & Fee Checker (2026) | TapifyKit</title>
+  <meta name="description" content="Instantly check if your carry-on suitcase fits 2026 airline size and weight limits. Visual comparison sizer and excess fee estimator for 20+ global airlines.">
+  <meta property="og:title" content="Airline Carry-On Baggage Size & Fee Checker (2026)">
+  <meta property="og:description" content="Visual carry-on sizer and weight limit checker for Delta, United, Ryanair, Korean Air, ANA, Lufthansa, and more.">
+  <meta property="og:url" content="https://baggage.tapifykit.com/">
+  <meta property="og:type" content="website">
+  <link rel="canonical" href="https://baggage.tapifykit.com/">
+  <link rel="alternate" hreflang="en" href="https://baggage.tapifykit.com/">
+  <link rel="alternate" hreflang="ko" href="https://baggage.tapifykit.com/ko/">
+  <link rel="alternate" hreflang="es" href="https://baggage.tapifykit.com/es/">
+  <link rel="alternate" hreflang="de" href="https://baggage.tapifykit.com/de/">
+  <link rel="alternate" hreflang="ja" href="https://baggage.tapifykit.com/ja/">
+  <link rel="alternate" hreflang="pt" href="https://baggage.tapifykit.com/pt/">
+  <link rel="alternate" hreflang="fr" href="https://baggage.tapifykit.com/fr/">
+  <link rel="alternate" hreflang="id" href="https://baggage.tapifykit.com/id/">
+  <link rel="alternate" hreflang="hi" href="https://baggage.tapifykit.com/hi/">
+  <link rel="alternate" hreflang="ar" href="https://baggage.tapifykit.com/ar/">
+  <link rel="alternate" hreflang="it" href="https://baggage.tapifykit.com/it/">
+  <link rel="alternate" hreflang="tr" href="https://baggage.tapifykit.com/tr/">
+  <link rel="alternate" hreflang="x-default" href="https://baggage.tapifykit.com/">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "Airline Carry-On Baggage Size & Fee Checker",
+        "url": "https://baggage.tapifykit.com/",
+        "applicationCategory": "TravelApplication",
+        "operatingSystem": "All",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What is the standard international carry-on size in 2026?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Most US airlines use 56 x 36 x 23 cm (22 x 14 x 9 in), while many European and Asian carriers use 55 x 40 x 20 cm to 23 cm with weight limits of 7 to 10 kg."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do wheels and handles count toward airline baggage limits?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Always measure the total external dimensions including wheels, feet, retracted handles, and bulging external pockets."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --bad-bg: #fee2e2;
+      --bad-text: #991b1b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+    .suggest-bar {
+      display: none;
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .suggest-bar a { color: #60a5fa; font-weight: 600; text-decoration: underline; }
+    .suggest-bar button { background: transparent; border: none; color: #cbd5e1; cursor: pointer; font-size: 1rem; }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand { font-weight: 800; font-size: 1.1rem; color: var(--primary); text-decoration: none; }
+    .lang-select {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      font-size: 0.9rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .container { max-width: 720px; margin: 0 auto; padding: 20px 16px; }
+    .hero { text-align: center; margin-bottom: 20px; }
+    .hero h1 { font-size: 1.65rem; font-weight: 800; margin-bottom: 8px; line-height: 1.25; }
+    .hero p { color: var(--muted); font-size: 0.95rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      margin-bottom: 24px;
+    }
+    .field { margin-bottom: 20px; }
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; }
+    .sub-label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    select, input[type="number"] {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 1rem;
+      background: #fff;
+      color: var(--text);
+    }
+    .unit-toggle {
+      display: flex;
+      gap: 8px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .unit-toggle button {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+    }
+    .unit-toggle button.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    #resultSection { display: none; }
+    .status-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      margin-bottom: 16px;
+    }
+    .status-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .status-bad { background: var(--bad-bg); color: var(--bad-text); }
+    .visual-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 16px 0;
+      text-align: center;
+    }
+    .legend { display: flex; justify-content: center; gap: 16px; font-size: 0.85rem; margin-top: 8px; color: var(--muted); }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; }
+    .bar-wrap { background: #e2e8f0; height: 14px; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; transition: width 0.3s ease; }
+    .metrics { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 16px; }
+    .metric-item { background: var(--bg); padding: 12px; border-radius: 10px; border: 1px solid var(--border); }
+    .metric-label { font-size: 0.8rem; color: var(--muted); }
+    .metric-val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    .actions { display: grid; gap: 12px; margin-top: 20px; }
+    .btn-outline {
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .cta-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .cta-box a {
+      background: #0f172a;
+      color: #fff;
+      text-decoration: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .faq h2 { font-size: 1.2rem; margin-bottom: 12px; }
+    .faq p { font-size: 0.92rem; color: var(--muted); margin-bottom: 10px; }
+    .source-note { font-size: 0.8rem; color: var(--muted); margin-top: 12px; }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 24px 16px;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    footer .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 12px; }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--primary); }
+  </style>
+</head>
+<body data-active-lang="en" data-suggest-lang="">
+  <div id="suggestBar" class="suggest-bar">
+    <span id="suggestText">Prefer another language?</span>
+    <a id="suggestLink" href="/">Switch</a>
+    <button id="suggestClose" type="button" aria-label="Close">×</button>
+  </div>
+
+  <header>
+    <a href="/" class="brand">TapifyKit Baggage</a>
+    <select id="langSelect" class="lang-select" aria-label="Language">
+      <option value="en">🌐 EN</option>
+      <option value="ko">🇰🇷 KO</option>
+      <option value="es">🇪🇸 ES</option>
+      <option value="de">🇩🇪 DE</option>
+      <option value="ja">🇯🇵 JA</option>
+      <option value="pt">🇧🇷 PT</option>
+      <option value="fr">🇫🇷 FR</option>
+      <option value="id">🇮🇩 ID</option>
+      <option value="hi">🇮🇳 HI</option>
+      <option value="ar">🇸🇦 AR</option>
+      <option value="it">🇮🇹 IT</option>
+      <option value="tr">🇹🇷 TR</option>
+    </select>
+  </header>
+
+  <main class="container">
+    <!-- AdSense Top Banner -->
+
+    <div class="hero">
+      <h1 data-i18n="hero_title">Airline Carry-On Size & Fee Checker</h1>
+      <p data-i18n="hero_sub">Compare your suitcase against 2026 global airline limits instantly.</p>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label for="airlineSelect" data-i18n="label_airline">Select Airline (2026 Rules)</label>
+        <select id="airlineSelect"></select>
+      </div>
+
+      <div class="field">
+        <label data-i18n="label_units">Measurement Units</label>
+        <div class="unit-toggle">
+          <button type="button" id="unitMetric" class="active">cm / kg</button>
+          <button type="button" id="unitImperial">in / lb</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label data-i18n="label_dims">Bag Dimensions (Include Wheels & Handles)</label>
+        <div class="grid-3">
+          <div>
+            <span class="sub-label">Height</span>
+            <input type="number" id="inH" placeholder="55" value="55" min="1" step="0.1">
+          </div>
+          <div>
+            <span class="sub-label">Width</span>
+            <input type="number" id="inW" placeholder="38" value="38" min="1" step="0.1">
+          </div>
+          <div>
+            <span class="sub-label">Depth</span>
+            <input type="number" id="inD" placeholder="20" value="20" min="1" step="0.1">
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="inWeight" data-i18n="label_weight">Bag Weight</label>
+        <input type="number" id="inWeight" value="7.5" min="0" step="0.1">
+      </div>
+
+      <button type="button" id="checkBtn" class="btn-primary" data-i18n="btn_check">Check Carry-On Compliance</button>
+    </div>
+
+    <div id="resultSection" class="card">
+      <div id="statusBadge" class="status-badge status-ok">PASS</div>
+      <h2 id="resultHeadline" style="font-size:1.25rem; margin-bottom:6px;">Fits the overhead bin</h2>
+      <p id="resultSub" style="color:var(--muted); font-size:0.9rem;"></p>
+
+      <div class="visual-box">
+        <svg id="sizerSvg" viewBox="0 0 320 170" width="100%" style="max-width:320px; height:auto;">
+          <rect x="0" y="0" width="320" height="170" fill="none" />
+          <g id="svgLimitGroup"></g>
+          <g id="svgBagGroup"></g>
+        </svg>
+        <div class="legend">
+          <span><i class="dot" style="border:2px dashed #64748b; background:transparent;"></i>Airline Limit</span>
+          <span><i class="dot" style="background:rgba(37,99,235,0.28); border:2px solid #2563eb;"></i>Your Bag</span>
+        </div>
+      </div>
+
+      <div class="field" style="margin-bottom:0;">
+        <div style="display:flex; justify-content:space-between; font-size:0.85rem; font-weight:600;">
+          <span data-i18n="label_weight_gauge">Weight Usage</span>
+          <span id="weightRatioText">0 / 0</span>
+        </div>
+        <div class="bar-wrap"><div id="weightBar" class="bar-fill" style="width:0%; background:#22c55e;"></div></div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric-item">
+          <div class="metric-label" data-i18n="label_limit_dims">Max Allowed Size</div>
+          <div id="limitDimsText" class="metric-val">-</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label" data-i18n="label_est_fee">Est. Gate Fee if Over</div>
+          <div id="estFeeText" class="metric-val">-</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="copyBtn" class="btn-outline" data-i18n="btn_copy">Copy Result Summary</button>
+        <div class="cta-box">
+          <span style="font-size:0.88rem; font-weight:600;" data-i18n="cta_affiliate">Need a compliant carry-on suitcase or luggage scale?</span>
+          <a href="#" id="affiliateLink" rel="nofollow sponsored">View Deals</a>
+        </div>
+        <div class="cta-box" style="background:#f8fafc; border-color:var(--border);">
+          <span style="font-size:0.88rem; font-weight:600;" data-i18n="cta_next">Next Step: Explore more free travel & daily tools</span>
+          <a href="#" style="background:#2563eb;">Next Step →</a>
+        </div>
+      </div>
+    </div>
+
+    <section class="card faq">
+      <h2 data-i18n="faq_title">2026 Carry-On Baggage Guide & FAQ</h2>
+      <p><strong>What is the standard carry-on size?</strong> Most US carriers (Delta, United, American) allow 56 × 36 × 23 cm (22 × 14 × 9 in) with no published weight cap. International carriers in Europe and Asia typically enforce 55 × 40 × 20–23 cm with strict 7 kg to 10 kg limits.</p>
+      <p><strong>Do budget airlines charge gate fees?</strong> Yes. Low-cost carriers like Ryanair, easyJet, and AirAsia actively check bags in sizers at the boarding gate. If your bag exceeds the free personal item or paid cabin allowance, gate check fees often range from $45 to $95.</p>
+      <p><strong>How should I measure my bag?</strong> Always measure from the outermost point including spinner wheels, side feet, retracted handles, and stuffed front pockets.</p>
+      <div class="source-note">Sources: Official 2026 airline baggage policies compiled from Delta, United, American, Ryanair, easyJet, Lufthansa, Air France, KLM, British Airways, Korean Air, ANA, JAL, Emirates, Singapore Airlines, and LATAM. Always verify with your operating carrier before departure.</div>
+    </section>
+
+    <!-- AdSense Bottom Banner -->
+  </main>
+
+  <footer>
+    <div class="links">
+      <a href="https://tapifykit.com/privacy">Privacy Policy</a>
+      <a href="https://tapifykit.com/terms">Terms</a>
+      <a href="https://tapifykit.com/contact">Contact</a>
+    </div>
+    <div>© 2026 TapifyKit. All rights reserved.</div>
+  </footer>
+
+  <script>
+    const AIRLINES = [
+      { id: 'delta', name: 'Delta Air Lines (US)', h: 56, w: 35, d: 23, kg: 0, fee: '$35–$65 gate check' },
+      { id: 'united', name: 'United Airlines (US)', h: 56, w: 35, d: 23, kg: 0, fee: '$40–$65 gate check' },
+      { id: 'aa', name: 'American Airlines (US)', h: 56, w: 36, d: 23, kg: 0, fee: '$35–$65 gate check' },
+      { id: 'southwest', name: 'Southwest Airlines (US)', h: 61, w: 41, d: 25, kg: 0, fee: '$35–$50 gate check' },
+      { id: 'ryanair_free', name: 'Ryanair – Free Underseat (EU)', h: 40, w: 30, d: 20, kg: 0, fee: '€45–€70 at gate' },
+      { id: 'ryanair_prio', name: 'Ryanair – Priority Cabin (EU)', h: 55, w: 40, d: 20, kg: 10, fee: '€45–€70 at gate' },
+      { id: 'easyjet_free', name: 'easyJet – Free Underseat (EU)', h: 45, w: 36, d: 20, kg: 15, fee: '£48 at gate' },
+      { id: 'easyjet_large', name: 'easyJet – Large Cabin (EU)', h: 56, w: 45, d: 25, kg: 15, fee: '£48 at gate' },
+      { id: 'ba', name: 'British Airways (UK)', h: 56, w: 45, d: 25, kg: 23, fee: '£55–£75 check fee' },
+      { id: 'lufthansa', name: 'Lufthansa (DE)', h: 55, w: 40, d: 23, kg: 8, fee: '€50–€75 gate fee' },
+      { id: 'airfrance', name: 'Air France / KLM (EU)', h: 55, w: 35, d: 25, kg: 12, fee: '€50–€70 gate fee' },
+      { id: 'turkish', name: 'Turkish Airlines (TR)', h: 55, w: 40, d: 23, kg: 8, fee: '$50–$80 excess' },
+      { id: 'koreanair', name: 'Korean Air (KR)', h: 55, w: 40, d: 20, kg: 10, fee: '$70–$100 check' },
+      { id: 'asiana', name: 'Asiana Airlines (KR)', h: 55, w: 40, d: 20, kg: 10, fee: '$70–$100 check' },
+      { id: 'ana', name: 'ANA – All Nippon Airways (JP)', h: 55, w: 40, d: 25, kg: 10, fee: '$80–$120 check' },
+      { id: 'jal', name: 'Japan Airlines (JP)', h: 55, w: 40, d: 25, kg: 10, fee: '$80–$120 check' },
+      { id: 'singapore', name: 'Singapore Airlines (SG)', h: 55, w: 38, d: 22, kg: 7, fee: '$60–$95 excess' },
+      { id: 'emirates', name: 'Emirates – Economy (AE)', h: 55, w: 38, d: 22, kg: 7, fee: '$75–$120 excess' },
+      { id: 'qatar', name: 'Qatar Airways (QA)', h: 50, w: 37, d: 25, kg: 7, fee: '$75–$110 excess' },
+      { id: 'latam', name: 'LATAM Airlines (LatAm)', h: 55, w: 35, d: 25, kg: 8, fee: '$45–$85 gate fee' },
+      { id: 'aeromexico', name: 'Aeroméxico (MX)', h: 55, w: 40, d: 25, kg: 10, fee: '$50–$80 gate fee' }
+    ];
+
+    let unit = 'metric';
+    const sel = document.getElementById('airlineSelect');
+    AIRLINES.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = a.name;
+      sel.appendChild(opt);
+    });
+
+    const inH = document.getElementById('inH');
+    const inW = document.getElementById('inW');
+    const inD = document.getElementById('inD');
+    const inWeight = document.getElementById('inWeight');
+
+    document.getElementById('unitMetric').addEventListener('click', () => switchUnit('metric'));
+    document.getElementById('unitImperial').addEventListener('click', () => switchUnit('imperial'));
+
+    function switchUnit(target) {
+      if (unit === target) return;
+      if (target === 'imperial') {
+        inH.value = (parseFloat(inH.value || 0) / 2.54).toFixed(1);
+        inW.value = (parseFloat(inW.value || 0) / 2.54).toFixed(1);
+        inD.value = (parseFloat(inD.value || 0) / 2.54).toFixed(1);
+        inWeight.value = (parseFloat(inWeight.value || 0) * 2.20462).toFixed(1);
+      } else {
+        inH.value = (parseFloat(inH.value || 0) * 2.54).toFixed(1);
+        inW.value = (parseFloat(inW.value || 0) * 2.54).toFixed(1);
+        inD.value = (parseFloat(inD.value || 0) * 2.54).toFixed(1);
+        inWeight.value = (parseFloat(inWeight.value || 0) / 2.20462).toFixed(1);
+      }
+      unit = target;
+      document.getElementById('unitMetric').classList.toggle('active', unit === 'metric');
+      document.getElementById('unitImperial').classList.toggle('active', unit === 'imperial');
+    }
+
+    document.getElementById('checkBtn').addEventListener('click', runCheck);
+
+    function runCheck() {
+      const a = AIRLINES.find(x => x.id === sel.value) || AIRLINES[0];
+      const hCm = unit === 'metric' ? parseFloat(inH.value || 0) : parseFloat(inH.value || 0) * 2.54;
+      const wCm = unit === 'metric' ? parseFloat(inW.value || 0) : parseFloat(inW.value || 0) * 2.54;
+      const dCm = unit === 'metric' ? parseFloat(inD.value || 0) : parseFloat(inD.value || 0) * 2.54;
+      const kg = unit === 'metric' ? parseFloat(inWeight.value || 0) : parseFloat(inWeight.value || 0) / 2.20462;
+
+      const sizeOk = hCm <= a.h && wCm <= a.w && dCm <= a.d;
+      const weightOk = a.kg === 0 || kg <= a.kg;
+      const allOk = sizeOk && weightOk;
+
+      document.getElementById('resultSection').style.display = 'block';
+      const badge = document.getElementById('statusBadge');
+      badge.className = 'status-badge ' + (allOk ? 'status-ok' : 'status-bad');
+      badge.textContent = allOk ? 'PASS · COMPLIANT' : 'FAIL · OVERSIZE / OVERWEIGHT';
+
+      document.getElementById('resultHeadline').textContent = allOk
+        ? `Fits ${a.name}`
+        : `Exceeds ${a.name} limits`;
+
+      const reasons = [];
+      if (!sizeOk) reasons.push(`Size exceeds ${a.h}×${a.w}×${a.d} cm`);
+      if (!weightOk) reasons.push(`Weight exceeds ${a.kg} kg`);
+      document.getElementById('resultSub').textContent = allOk
+        ? 'Your bag meets both external dimensions and weight rules.'
+        : reasons.join(' · ');
+
+      const scale = 2.0;
+      const limW = Math.min(120, a.w * scale);
+      const limH = Math.min(130, a.h * scale);
+      const bagW = Math.min(140, wCm * scale);
+      const bagH = Math.min(150, hCm * scale);
+      const cx = 160;
+      const baseY = 155;
+
+      document.getElementById('svgLimitGroup').innerHTML =
+        `<rect x="${cx - limW/2}" y="${baseY - limH}" width="${limW}" height="${limH}" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="5,4" rx="4" />`;
+      document.getElementById('svgBagGroup').innerHTML =
+        `<rect x="${cx - bagW/2}" y="${baseY - bagH}" width="${bagW}" height="${bagH}" fill="${sizeOk ? 'rgba(37,99,235,0.22)' : 'rgba(220,38,38,0.22)'}" stroke="${sizeOk ? '#2563eb' : '#dc2626'}" stroke-width="2" rx="4" />`;
+
+      const pct = a.kg === 0 ? 35 : Math.min(100, Math.round((kg / a.kg) * 100));
+      const bar = document.getElementById('weightBar');
+      bar.style.width = `${pct}%`;
+      bar.style.background = weightOk ? '#22c55e' : '#ef4444';
+      document.getElementById('weightRatioText').textContent = a.kg === 0
+        ? `${kg.toFixed(1)} kg / No limit`
+        : `${kg.toFixed(1)} kg / ${a.kg} kg`;
+
+      document.getElementById('limitDimsText').textContent = `${a.h} × ${a.w} × ${a.d} cm`;
+      document.getElementById('estFeeText').textContent = allOk ? '$0 (Free)' : a.fee;
+
+      document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    document.getElementById('copyBtn').addEventListener('click', () => {
+      const text = `${document.getElementById('resultHeadline').textContent} - ${document.getElementById('statusBadge').textContent} (${document.getElementById('limitDimsText').textContent}) | https://baggage.tapifykit.com`;
+      navigator.clipboard?.writeText(text);
+      document.getElementById('copyBtn').textContent = 'Copied!';
+      setTimeout(() => document.getElementById('copyBtn').textContent = 'Copy Result Summary', 1500);
+    });
+
+    const activeLang = document.body.getAttribute('data-active-lang') || 'en';
+    const langSelect = document.getElementById('langSelect');
+    langSelect.value = activeLang;
+    langSelect.addEventListener('change', () => {
+      const target = langSelect.value;
+      window.location.href = target === 'en' ? '/' : `/${target}/`;
+    });
+
+    const suggestLang = document.body.getAttribute('data-suggest-lang');
+    if (suggestLang && activeLang === 'en') {
+      const bar = document.getElementById('suggestBar');
+      const label = document.body.getAttribute('data-suggest-label') || suggestLang.toUpperCase();
+      document.getElementById('suggestLink').href = `/${suggestLang}/`;
+      document.getElementById('suggestLink').textContent = `Switch to ${label}`;
+      bar.style.display = 'flex';
+      document.getElementById('suggestClose').addEventListener('click', () => bar.style.display = 'none');
+    }
+  </script>
+</body>
+</html>
