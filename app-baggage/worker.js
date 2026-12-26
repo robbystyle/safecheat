@@ -1,37 +1,21 @@
 import langData from './lang.json';
+import indexHtml from './index.html';
 
 const SUPPORTED_LANGS = ['ko', 'es', 'de', 'ja', 'pt', 'fr', 'id', 'hi', 'ar', 'it', 'tr'];
 
 export default {
-  async fetch(request, env) {
+  async fetch(request) {
     try {
       const url = new URL(request.url);
       const segments = url.pathname.split('/').filter(Boolean);
       const firstSeg = segments[0];
-
-      // 정적 파일 그대로 반환
-      if (url.pathname.endsWith('.json') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('.ico')) {
-        return env.ASSETS.fetch(request);
-      }
 
       let lang = 'en';
       if (firstSeg && SUPPORTED_LANGS.includes(firstSeg)) {
         lang = firstSeg;
       }
 
-      // ASSETS 바인딩 안전하게 호출 (리다이렉트 에러 방지)
-      const assetReq = new Request(new URL('/index.html', url.origin), {
-        method: 'GET',
-        headers: request.headers
-      });
-      let htmlRes = await env.ASSETS.fetch(assetReq);
-
-      // 혹시 307/308 리다이렉트가 오면 루트 '/' 로 재시도
-      if (htmlRes.status >= 300 && htmlRes.status < 400) {
-        htmlRes = await env.ASSETS.fetch(new Request(new URL('/', url.origin)));
-      }
-
-      let html = await htmlRes.text();
+      let html = typeof indexHtml === 'string' ? indexHtml : String(indexHtml);
       const dict = langData[lang] || langData['en'];
 
       const canonicalPath = lang === 'en' ? '/' : `/${lang}/`;
