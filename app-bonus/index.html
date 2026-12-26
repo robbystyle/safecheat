@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -315,8 +314,8 @@
 </div>
 
 <script>
-  const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
+  const SUPABASE_URL = 'https://YOUR_NEW_PROJECT_ID.supabase.co';
+  const SUPABASE_ANON_KEY = 'YOUR_NEW_SUPABASE_ANON_KEY';
   const VOTE_API_URL = '/api/vote';
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -511,7 +510,7 @@
 
   async function fetchEvents() {
     const { data, error } = await db
-      .from('events')
+      .from('events_global')
       .select('*')
       .in('status', ['active', 'published'])
       .order('created_at', { ascending: false });
