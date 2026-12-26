@@ -315,6 +315,24 @@
       cursor: pointer;
     }
 
+    @keyframes cardHighlightPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25), 0 8px 24px rgba(37, 99, 235, 0.14);
+        border-color: var(--primary);
+        background-color: #ffffff;
+      }
+      50% {
+        box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.45), 0 12px 28px rgba(37, 99, 235, 0.22);
+        border-color: #1d4ed8;
+        background-color: #eff6ff;
+      }
+    }
+
+    .item-card.is-highlighted {
+      animation: cardHighlightPulse 0.9s ease-in-out 3;
+      z-index: 2;
+    }
+
     .card-link-overlay {
       display: flex;
       align-items: center;
@@ -893,6 +911,19 @@
       return { badge: "cat-pdf", thumb: "thumb-fallback-pdf" };
     }
 
+    function getCleanNoParam(numStr) {
+      return String(numStr || "").replace("#", "").trim();
+    }
+
+    function buildHubShareUrl(numStr) {
+      const noVal = getCleanNoParam(numStr);
+      const url = new URL(window.location.href);
+      url.search = "";
+      url.hash = "";
+      url.searchParams.set("no", noVal);
+      return url.toString();
+    }
+
     function escapeHtml(str) {
       return String(str || "")
         .replace(/&/g, "&amp;")
@@ -1056,7 +1087,8 @@
             .join("");
 
           const targetUrl = item.primaryAction ? item.primaryAction.url : "";
-          const shareUrl = targetUrl || window.location.href;
+          const noParam = getCleanNoParam(item.num);
+          const shareUrl = buildHubShareUrl(item.num);
 
           const innerHtml = `
             <div class="thumb-wrap ${item.coverUrl ? "" : styleCls.thumb}">
@@ -1079,14 +1111,14 @@
             : `<div class="card-link-overlay is-static">${innerHtml}</div>`;
 
           return `
-            <article class="item-card ${targetUrl ? "is-clickable" : ""}">
+            <article class="item-card ${targetUrl ? "is-clickable" : ""}" id="card-no-${escapeHtml(noParam)}" data-item-no="${escapeHtml(noParam)}">
               <button
                 type="button"
                 class="share-btn"
                 data-share-url="${escapeHtml(shareUrl)}"
                 data-share-num="${escapeHtml(item.num)}"
-                aria-label="${escapeHtml(item.num)} 링크 복사"
-                title="링크 복사"
+                aria-label="${escapeHtml(item.num)} 허브 링크 복사"
+                title="허브 링크 복사"
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
@@ -1129,10 +1161,31 @@
       renderCards();
     });
 
+    function focusCardFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const noParam = params.get("no");
+        if (!noParam) return;
+        const cleanNo = getCleanNoParam(noParam);
+        const targetCard = document.querySelector(`[data-item-no="${CSS.escape(cleanNo)}"]`);
+        if (!targetCard) return;
+
+        setTimeout(() => {
+          targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+          targetCard.classList.remove("is-highlighted");
+          void targetCard.offsetWidth;
+          targetCard.classList.add("is-highlighted");
+          setTimeout(() => {
+            targetCard.classList.remove("is-highlighted");
+          }, 2900);
+        }, 120);
+      } catch (e) {}
+    }
+
     initCategoryFromUrl();
     renderTabs();
     renderCards();
+    focusCardFromUrl();
   </script>
 </body>
 </html>
-```
