@@ -367,8 +367,8 @@
 
   <header>
     <div class="header-inner">
-      <a href="/" class="brand">TapifyKit Baggage</a>
-      <select id="langSelect" class="lang-select" aria-label="Select language">
+      <a href="/" class="brand notranslate" translate="no">TapifyKit Baggage</a>
+      <select id="langSelect" class="lang-select notranslate" translate="no" aria-label="Select language">
         <option value="en">🌐 EN</option>
         <option value="ko">🇰🇷 KO</option>
         <option value="es">🇪🇸 ES</option>
@@ -538,14 +538,46 @@
         privacy_t: '개인정보처리방침', privacy_b: '본 도구는 회원가입 없이 100% 브라우저에서만 작동하며 입력하신 수하물 크기·무게 등 어떠한 개인정보도 서버에 저장하지 않습니다. 통계 분석 및 광고 제공을 위해 쿠키가 사용될 수 있습니다.',
         terms_t: '이용약관 및 면책조항', terms_b: '안내되는 수하물 규정은 2026년 항공사 공개 기준을 바탕으로 한 참고용 정보입니다. 실제 탑승 전 해당 항공사의 최신 규정을 반드시 재확인해 주세요.',
         contact_t: '사이트 소개 및 문의', contact_b: 'TapifyKit 수하물 판독기는 무료 글로벌 여행 유틸리티입니다. 오류 제보 및 문의: tapifykit@gmail.com' },
+      es: { pass: 'APROBADO · CUMPLE', fail: 'EXCEDE · TAMAÑO / PESO', fits: 'Apto para', exceeds: 'Excede límite de', size_over: 'Tamaño excede', weight_over: 'Peso excede', ok_sub: 'Tu maleta cumple con las medidas y el peso permitidos.', no_limit: 'Sin límite', free: 'Gratis ($0)', copied: '¡Copiado!', copy_btn: 'Copiar resumen',
+        privacy_t: 'Política de Privacidad', privacy_b: 'Esta herramienta funciona 100% en tu navegador. No guardamos dimensiones ni datos personales en servidores.',
+        terms_t: 'Términos y Aviso Legal', terms_b: 'Los límites se basan en políticas publicadas en 2026 como referencia. Verifica siempre con tu aerolínea antes de viajar.',
+        contact_t: 'Acerca de y Contacto', contact_b: 'TapifyKit Baggage es una utilidad gratuita. Consultas o sugerencias: tapifykit@gmail.com.' },
+      de: { pass: 'BESTANDEN · ZULÄSSIG', fail: 'ÜBERSCHRITTEN · ZU GROSS/SCHWER', fits: 'Passend für', exceeds: 'Überschreitet', size_over: 'Größe überschreitet', weight_over: 'Gewicht überschreitet', ok_sub: 'Dein Gepäck entspricht den Größen- und Gewichtsvorgaben.', no_limit: 'Kein Limit', free: 'Kostenlos ($0)', copied: 'Kopiert!', copy_btn: 'Ergebnis kopieren',
+        privacy_t: 'Datenschutz', privacy_b: 'Dieses Tool läuft zu 100% in deinem Browser. Es werden keine persönlichen Daten auf unseren Servern gespeichert.',
+        terms_t: 'AGB & Haftungsausschluss', terms_b: 'Die Angaben dienen als Orientierung (Stand 2026). Bitte prüfe vor dem Abflug immer die aktuellen Bestimmungen deiner Airline.',
+        contact_t: 'Über uns & Kontakt', contact_b: 'TapifyKit Baggage ist ein kostenloses Reise-Tool. Kontakt: tapifykit@gmail.com.' },
       ja: { pass: '合格 · 持ち込み可', fail: '超過 · サイズ/重量注意', fits: '適合:', exceeds: '超過:', size_over: 'サイズ超過:', weight_over: '重量超過:', ok_sub: 'サイズ・重量ともに規定内です。', no_limit: '制限なし', free: '無料 ($0)', copied: 'コピーしました', copy_btn: '結果をコピー',
         privacy_t: 'プライバシーポリシー', privacy_b: '本ツールはブラウザ上で動作し、入力データをサーバーに保存しません。',
         terms_t: '利用規約・免責事項', terms_b: '掲載情報は2026年の参考データです。搭乗前に必ず各航空会社の最新規定をご確認ください。',
         contact_t: 'お問い合わせ', contact_b: 'ご意見・ご連絡先: tapifykit@gmail.com' },
+      pt: { pass: 'APROVADO · PERMITIDO', fail: 'EXCEDE · TAMANHO / PESO', fits: 'Adequado para', exceeds: 'Excede limite de', size_over: 'Tamanho excede', weight_over: 'Peso excede', ok_sub: 'Sua mala atende às dimensões e peso permitidos.', no_limit: 'Sem limite', free: 'Grátis ($0)', copied: 'Copiado!', copy_btn: 'Copiar resumo',
+        privacy_t: 'Política de Privacidade', privacy_b: 'Esta ferramenta roda 100% no seu navegador. Nenhum dado pessoal ou medida é armazenado em nossos servidores.',
+        terms_t: 'Termos e Aviso', terms_b: 'Os limites são baseados nas políticas de 2026 apenas para referência. Confirme sempre com a companhia aérea antes do voo.',
+        contact_t: 'Sobre e Contato', contact_b: 'TapifyKit Baggage é uma ferramenta gratuita. Contato: tapifykit@gmail.com.' },
+      fr: { pass: 'VALIDÉ · CONFORME', fail: 'DÉPASSÉ · TAILLE / POIDS', fits: 'Conforme pour', exceeds: 'Dépasse la limite de', size_over: 'Dimensions dépassent', weight_over: 'Poids dépasse', ok_sub: 'Votre bagage respecte les dimensions et le poids autorisés.', no_limit: 'Sans limite', free: 'Gratuit ($0)', copied: 'Copié !', copy_btn: 'Copier le résumé',
+        privacy_t: 'Politique de confidentialité', privacy_b: 'Cet outil fonctionne à 100% dans votre navigateur. Aucune donnée personnelle n’est stockée sur nos serveurs.',
+        terms_t: 'Conditions d’utilisation', terms_b: 'Les limites 2026 sont fournies à titre indicatif. Vérifiez toujours auprès de votre compagnie avant le départ.',
+        contact_t: 'À propos & Contact', contact_b: 'TapifyKit Baggage est un utilitaire gratuit. Contact : tapifykit@gmail.com.' },
+      id: { pass: 'LULUS · SESUAI', fail: 'MELEBIHI · UKURAN / BERAT', fits: 'Sesuai untuk', exceeds: 'Melebihi batas', size_over: 'Ukuran melebihi', weight_over: 'Berat melebihi', ok_sub: 'Tas Anda memenuhi batas ukuran dan berat kabin.', no_limit: 'Tanpa batas', free: 'Gratis ($0)', copied: 'Disalin!', copy_btn: 'Salin Ringkasan',
+        privacy_t: 'Kebijakan Privasi', privacy_b: 'Alat ini berjalan 100% di browser Anda. Tidak ada data pribadi atau ukuran tas yang disimpan di server kami.',
+        terms_t: 'Syarat & Ketentuan', terms_b: 'Batas bagasi berdasarkan kebijakan 2026 sebagai referensi. Selalu periksa dengan maskapai sebelum berangkat.',
+        contact_t: 'Tentang & Kontak', contact_b: 'TapifyKit Baggage adalah alat perjalanan gratis. Hubungi kami: tapifykit@gmail.com.' },
+      hi: { pass: 'उत्तीर्ण · अनुमत', fail: 'अधिक · आकार / वजन सीमा से बाहर', fits: 'उपयुक्त:', exceeds: 'सीमा से अधिक:', size_over: 'आकार अधिक है:', weight_over: 'वजन अधिक है:', ok_sub: 'आपका बैग आकार और वजन दोनों नियमों के अनुसार है।', no_limit: 'कोई सीमा नहीं', free: 'मुफ़्त ($0)', copied: 'कॉपी हो गया!', copy_btn: 'सारांश कॉपी करें',
+        privacy_t: 'गोपनीयता नीति', privacy_b: 'यह टूल 100% आपके ब्राउज़र में चलता है। हमारे सर्वर पर कोई भी व्यक्तिगत डेटा या बैग का आकार सहेजा नहीं जाता है।',
+        terms_t: 'नियम और अस्वीकरण', terms_b: 'ये सीमाएँ 2026 की एयरलाइन नीतियों के आधार पर केवल संदर्भ के लिए हैं। यात्रा से पहले अपनी एयरलाइन से अवश्य पुष्टि करें।',
+        contact_t: 'परिचय और संपर्क', contact_b: 'TapifyKit Baggage एक निःशुल्क यात्रा टूल है। संपर्क या सुझाव के लिए: tapifykit@gmail.com.' },
       ar: { pass: 'مقبول · مطابق', fail: 'تجاوز الحجم / الوزن', fits: 'مناسب:', exceeds: 'يتجاوز:', size_over: 'الحجم يتجاوز', weight_over: 'الوزن يتجاوز', ok_sub: 'حقيبتك مطابقة لشروط الحجم والوزن.', no_limit: 'بلا حد', free: 'مجاني ($0)', copied: 'تم النسخ!', copy_btn: 'نسخ النتيجة',
         privacy_t: 'سياسة الخصوصية', privacy_b: 'تعمل هذه الأداة بالكامل داخل المتصفح ولا يتم تخزين أي بيانات شخصية على خوادمنا.',
         terms_t: 'الشروط وإخلاء المسؤولية', terms_b: 'البيانات استرشادية لعام 2026. يُرجى التحقق من شركة الطيران قبل السفر.',
-        contact_t: 'حول الموقع والتواصل', contact_b: 'للاستفسارات والملاحظات: tapifykit@gmail.com' }
+        contact_t: 'حول الموقع والتواصل', contact_b: 'للاستفسارات والملاحظات: tapifykit@gmail.com' },
+      it: { pass: 'APPROVATO · CONFORME', fail: 'OLTRE · MISURA / PESO', fits: 'Conforme per', exceeds: 'Supera il limite di', size_over: 'Dimensioni oltre', weight_over: 'Peso oltre', ok_sub: 'Il tuo bagaglio rispetta le dimensioni e il peso consentiti.', no_limit: 'Nessun limite', free: 'Gratis ($0)', copied: 'Copiato!', copy_btn: 'Copia riepilogo',
+        privacy_t: 'Privacy Policy', privacy_b: 'Questo strumento funziona al 100% nel tuo browser. Nessun dato personale viene salvato sui nostri server.',
+        terms_t: 'Termini e Condizioni', terms_b: 'I limiti 2026 sono forniti a scopo indicativo. Verifica sempre con la compagnia aerea prima del volo.',
+        contact_t: 'Info e Contatti', contact_b: 'TapifyKit Baggage è uno strumento gratuito. Contatti: tapifykit@gmail.com.' },
+      tr: { pass: 'GEÇTİ · UYGUN', fail: 'AŞIM · BOYUT / AĞIRLIK', fits: 'Uygun:', exceeds: 'Sınırı aşıyor:', size_over: 'Boyut aşıyor:', weight_over: 'Ağırlık aşıyor:', ok_sub: 'Çantanız hem boyut hem ağırlık kurallarına uygundur.', no_limit: 'Sınır yok', free: 'Ücretsiz ($0)', copied: 'Kopyalandı!', copy_btn: 'Özeti Kopyala',
+        privacy_t: 'Gizlilik Politikası', privacy_b: 'Bu araç %100 tarayıcınızda çalışır. Sunucularımızda hiçbir kişisel veri saklanmaz.',
+        terms_t: 'Koşullar ve Sorumluluk Reddi', terms_b: 'Bilgiler 2026 havayolu politikalarına göre referans amaçlıdır. Uçuştan önce havayolunuzdan doğrulayın.',
+        contact_t: 'Hakkında ve İletişim', contact_b: 'TapifyKit Baggage ücretsiz bir seyahat aracıdır. İletişim: tapifykit@gmail.com.' }
     };
 
     let unit = 'metric';
