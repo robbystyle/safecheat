@@ -1,5 +1,72 @@
 
-
+<script>
+  /*
+   * ============================================================================
+   * [모바일 수정 전용 구역] 국내 전자책 허브 책 데이터 관리
+   * - 아래 KO_BOOKS 배열만 수정하면 카드, 표지, 판매처 버튼이 자동 생성됩니다.
+   * - 표지 이미지 경로는 따로 적지 않아도 됩니다.
+   *   자동 규칙: /assets/covers/{id}_kr.jpg
+   * - URL이 빈 문자열("")인 판매처 버튼은 화면에서 자동으로 숨겨지며,
+   *   모든 판매처 URL이 비어있으면 '출간 예정 (Coming Soon)' 뱃지가 표시됩니다.
+   * ============================================================================
+   */
+  const KO_BOOKS = [
+    {
+      id: "saltandsugarlie",
+      num: "#01",
+      type: "단행본 시리즈",
+      topic: "생리학·건강",
+      title: "소금과 설탕의 거짓말",
+      subtitle: "맹물 2리터의 독성과 저염의 덫을 깨부수는 생리학 가이드",
+      summary: "맹물 2리터의 독성과 저염의 덫을 깨부수는 생리학 기반 건강 가이드. 몸이 보내는 진짜 신호를 읽는 법을 정리했습니다.",
+      stores: {
+        kmong:    "",
+        latpeed:  "https://www.latpeed.com/products/0KZEC",
+        upaper:   "",
+        kyobo:    "",
+        yes24:    "",
+        ridibooks: ""
+      }
+    },
+    {
+      id: "law",
+      num: "#02",
+      type: "단행본 시리즈",
+      topic: "법률·채무실무",
+      title: "채권자의 ‘관행’이라는 거짓말에 속지 않는 법",
+      subtitle: "부당한 추심과 압류에 맞서는 생활 법률/소송 키트",
+      summary: "부당한 추심과 압류에 현행법과 판례로 맞서는 실전 대응 매뉴얼. 채무자가 반드시 알아야 할 법적 방어 전략을 담았습니다.",
+      stores: {
+        kmong:    "https://kmong.com/self-marketing/972967/7uD67rX1xX",
+        latpeed:  "https://www.latpeed.com/products/KWOiu",
+        upaper:   "",
+        kyobo:    "",
+        yes24:    "",
+        ridibooks: ""
+      }
+    }
+    /*
+    // [신간 추가용 빈 템플릿 — 아래 주석을 해제하고 내용만 채우세요]
+    ,{
+      id: "newbookid",
+      num: "#03",
+      type: "실용 가이드북", // "단행본 시리즈" 또는 "실용 가이드북"
+      topic: "카테고리명",
+      title: "책 제목",
+      subtitle: "부제 (없으면 빈 문자열)",
+      summary: "책 소개 요약",
+      stores: {
+        kmong:    "",
+        latpeed:  "",
+        upaper:   "",
+        kyobo:    "",
+        yes24:    "",
+        ridibooks: ""
+      }
+    }
+    */
+  ];
+</script>
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -30,6 +97,12 @@
       --latpeed-border: rgba(56, 189, 248, 0.45);
       --upaper-bg: #3b2a1a;
       --upaper-border: rgba(251, 146, 60, 0.45);
+      --kyobo-bg: #16362e;
+      --kyobo-border: rgba(52, 211, 153, 0.45);
+      --yes24-bg: #1b2e4b;
+      --yes24-border: rgba(96, 165, 250, 0.45);
+      --ridi-bg: #142c44;
+      --ridi-border: rgba(56, 189, 248, 0.4);
 
       --radius-sm: 10px;
       --radius-lg: 20px;
@@ -343,6 +416,15 @@
       line-height: 1.3;
       letter-spacing: -0.02em;
       color: var(--text-main);
+      margin-bottom: 4px;
+      word-break: keep-all;
+    }
+
+    .book-subtitle {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #5eead4;
+      line-height: 1.35;
       margin-bottom: 6px;
       word-break: keep-all;
     }
@@ -382,6 +464,24 @@
     .store-kmong { background: var(--kmong-bg); border: 1px solid var(--kmong-border); color: #ede9fe; }
     .store-latpeed { background: var(--latpeed-bg); border: 1px solid var(--latpeed-border); color: #e0f2fe; }
     .store-upaper { background: var(--upaper-bg); border: 1px solid var(--upaper-border); color: #ffedd5; }
+    .store-kyobo { background: var(--kyobo-bg); border: 1px solid var(--kyobo-border); color: #d1fae5; }
+    .store-yes24 { background: var(--yes24-bg); border: 1px solid var(--yes24-border); color: #dbeafe; }
+    .store-ridibooks { background: var(--ridi-bg); border: 1px solid var(--ridi-border); color: #e0f2fe; }
+
+    .coming-soon-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
 
     .empty-state {
       text-align: center;
@@ -501,35 +601,13 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
-    const BOOKS_DATA = [
-      {
-        id: "salt-sugar-lie-kr",
-        num: "#01",
-        type: "단행본 시리즈",
-        topic: "생리학·건강",
-        title: "소금과 설탕의 거짓말",
-        summary: "맹물 2리터의 독성과 저염의 덫을 깨부수는 생리학 기반 건강 가이드. 몸이 보내는 진짜 신호를 읽는 법을 정리했습니다.",
-        coverUrl: "../../assets/covers/saltandsugarlie_kr.jpg",
-        stores: {
-          kmong: { label: "크몽", url: "" },
-          latpeed: { label: "래피드", url: "https://www.latpeed.com/products/0KZEC" },
-          upaper: { label: "유페이퍼", url: "" }
-        }
-      },
-      {
-        id: "law-creditor-tactics",
-        num: "#02",
-        type: "단행본 시리즈",
-        topic: "법률·채무실무",
-        title: "채권자의 ‘관행’이라는 거짓말에 속지 않는 법",
-        summary: "부당한 추심과 압류에 현행법과 판례로 맞서는 실전 대응 매뉴얼. 채무자가 반드시 알아야 할 법적 방어 전략을 담았습니다.",
-        coverUrl: "../../assets/covers/law_kr.jpg",
-        stores: {
-          kmong: { label: "크몽", url: "https://kmong.com/self-marketing/972967/7uD67rX1xX" },
-          latpeed: { label: "래피드", url: "https://www.latpeed.com/products/KWOiu" },
-          upaper: { label: "유페이퍼", url: "" }
-        }
-      }
+    const STORE_META = [
+      { key: "kmong",     label: "크몽",     icon: "💜", cls: "store-kmong" },
+      { key: "latpeed",   label: "래피드",   icon: "🚀", cls: "store-latpeed" },
+      { key: "upaper",    label: "유페이퍼", icon: "📙", cls: "store-upaper" },
+      { key: "kyobo",     label: "교보문고", icon: "📗", cls: "store-kyobo" },
+      { key: "yes24",     label: "예스24",   icon: "📘", cls: "store-yes24" },
+      { key: "ridibooks", label: "리디북스", icon: "📖", cls: "store-ridibooks" }
     ];
 
     const state = {
@@ -554,7 +632,7 @@
 
     function getTopics() {
       const topics = new Set();
-      BOOKS_DATA.forEach((b) => {
+      KO_BOOKS.forEach((b) => {
         if (b.topic && b.topic.trim()) topics.add(b.topic.trim());
       });
       return Array.from(topics);
@@ -630,38 +708,40 @@
     }
 
     function renderStoreButtons(stores) {
-      if (!stores) return "";
       const buttons = [];
 
-      const storeOrder = [
-        { key: "kmong", icon: "💜", cls: "store-kmong" },
-        { key: "latpeed", icon: "🚀", cls: "store-latpeed" },
-        { key: "upaper", icon: "📙", cls: "store-upaper" }
-      ];
+      if (stores) {
+        STORE_META.forEach(({ key, label, icon, cls }) => {
+          const entry = stores[key];
+          const url = typeof entry === "string" ? entry : (entry && entry.url) || "";
+          const btnLabel = (typeof entry === "object" && entry && entry.label) ? entry.label : label;
 
-      storeOrder.forEach(({ key, icon, cls }) => {
-        const s = stores[key];
-        if (s && s.url && s.url.trim() !== "") {
-          buttons.push(`
-            <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="store-btn ${cls}">
-              <span aria-hidden="true">${icon}</span>
-              <span>${escapeHtml(s.label)}</span>
-            </a>
-          `);
-        }
-      });
+          if (url.trim() !== "") {
+            buttons.push(`
+              <a href="${escapeHtml(url.trim())}" target="_blank" rel="noopener noreferrer" class="store-btn ${cls}">
+                <span aria-hidden="true">${icon}</span>
+                <span>${escapeHtml(btnLabel)}</span>
+              </a>
+            `);
+          }
+        });
+      }
 
-      return buttons.length > 0 ? `<div class="stores-grid">${buttons.join("")}</div>` : "";
+      if (buttons.length === 0) {
+        return `<div class="coming-soon-badge">출간 예정 (Coming Soon)</div>`;
+      }
+
+      return `<div class="stores-grid">${buttons.join("")}</div>`;
     }
 
     function renderBooks() {
       const q = state.searchQuery.trim().toLowerCase();
-      const filtered = BOOKS_DATA.filter((b) => {
+      const filtered = KO_BOOKS.filter((b) => {
         const matchesType = state.activeType === "전체" || b.type === state.activeType;
         const matchesTopic = state.activeTopic === "전체" || b.topic === state.activeTopic;
         if (!matchesType || !matchesTopic) return false;
         if (!q) return true;
-        const text = [b.num, b.type, b.topic, b.title, b.summary].join(" ").toLowerCase();
+        const text = [b.num, b.type, b.topic, b.title, b.subtitle, b.summary].join(" ").toLowerCase();
         return text.includes(q);
       });
 
@@ -674,15 +754,14 @@
         .map((book) => {
           const safeTitle = escapeHtml(book.title);
           const shareUrl = buildBookShareUrl(book.id);
+          const autoCoverUrl = `/assets/covers/${encodeURIComponent(book.id)}_kr.jpg`;
 
-          const coverHtml = book.coverUrl
-            ? `<img
-                 src="${escapeHtml(book.coverUrl)}"
-                 alt="${safeTitle} 표지"
-                 loading="lazy"
-                 onerror="this.parentElement.innerHTML='<div class=&quot;cover-fallback&quot;><span class=&quot;fb-icon&quot;>📖</span><span class=&quot;fb-title&quot;>${safeTitle}</span></div>';"
-               />`
-            : `<div class="cover-fallback"><span class="fb-icon">📖</span><span class="fb-title">${safeTitle}</span></div>`;
+          const coverHtml = `<img
+            src="${escapeHtml(autoCoverUrl)}"
+            alt="${safeTitle} 표지"
+            loading="lazy"
+            onerror="this.parentElement.innerHTML='<div class=&quot;cover-fallback&quot;><span class=&quot;fb-icon&quot;>📖</span><span class=&quot;fb-title&quot;>${safeTitle}</span></div>';"
+          />`;
 
           return `
             <article class="book-card" id="book-${escapeHtml(book.id)}" data-book-id="${escapeHtml(book.id)}">
@@ -708,6 +787,7 @@
                     <span class="badge-cat">#${escapeHtml(book.topic)}</span>
                   </div>
                   <h2 class="book-title">${safeTitle}</h2>
+                  ${book.subtitle ? `<p class="book-subtitle">${escapeHtml(book.subtitle)}</p>` : ""}
                   <p class="book-summary">${escapeHtml(book.summary)}</p>
                 </div>
               </div>
@@ -741,7 +821,7 @@
         const bookId = params.get("book");
         if (!bookId) return;
 
-        const targetBook = BOOKS_DATA.find((b) => b.id === bookId.trim());
+        const targetBook = KO_BOOKS.find((b) => b.id === bookId.trim());
         if (!targetBook) return;
 
         const cardEl = document.getElementById(`book-${targetBook.id}`);
