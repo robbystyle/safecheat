@@ -1,8 +1,8 @@
 /**
  * Global Beermoney / Freebies Curation Worker
  * - SSR for index.html (Fast LCP + SEO)
- * - Scheduled Cron: 6 RSS Feeds (Reddit UA bypass + dedupe + slice(0, 15))
- * - AI Filter & Summary: gemini-3.5-flash-lite (JSON mode)
+ * - Scheduled Cron: RSS Feeds (dedupe + round-robin + slice(0, 15))
+ * - AI Filter & Summary: gemini-3.5-flash-lite with 503 fallback
  * - Crowd Vote API: POST /api/vote
  */
 
@@ -10,19 +10,15 @@ const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz";
 const DEFAULT_WEBAPP_BASE_URL = "https://bonus.tapifykit.com";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const REDDIT_USER_AGENT = "CloudflareWorker:BeermoneyCurator:v1.0";
+const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash-lite";
 
 const RSS_FEEDS = [
-  { name: "r/beermoney", url: "https://www.reddit.com/r/beermoney/new/.rss", isReddit: true },
-  { name: "r/SignUpsForPay", url: "https://www.reddit.com/r/SignUpsForPay/new/.rss", isReddit: true },
-  { name: "r/freebies", url: "https://www.reddit.com/r/freebies/new/.rss", isReddit: true },
   { name: "Slickdeals", url: "https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1", isReddit: false },
   { name: "Doctor of Credit", url: "https://www.doctorofcredit.com/feed/", isReddit: false },
   { name: "DealNews Freebies", url: "https://www.dealnews.com/c142/Freebies/?rss=1", isReddit: false },
   // TIER_1 / TIER_2 보강용 RSS (차단 없는 앱테크·보상·무료/캐시백 소스)
   { name: "Swagbucks Blog", url: "https://www.swagbucks.com/blog/feed/", isReddit: false },
   { name: "The Penny Hoarder", url: "https://www.thepennyhoarder.com/feed/", isReddit: false },
-  { name: "Hustler Money Blog", url: "https://hustlermoneyblog.com/feed/", isReddit: false },
   { name: "Money Saving Mom", url: "https://moneysavingmom.com/feed/", isReddit: false },
   { name: "Freebie Shark", url: "https://www.freebieshark.com/feed", isReddit: false },
 ];
@@ -108,21 +104,32 @@ async function fetchExistingUrlsSet(env) {
   return urlSet;
 }
 
+async function callGemini(model, promptText, apiKey) {
+  const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  return fetch(geminiUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ role: "user", parts: [{ text: promptText }] }],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: "application/json",
+      },
+    }),
+  });
+}
+
 async function analyzeItemWithGemini(item, env) {
   const apiKey = (env.GEMINI_API_KEY || "").trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY 환경변수가 없습니다.");
 
-  const systemPrompt = `You are a monetization curator for a South Korean resident operator (NO US SSN, NO US ID, NO US bank account, NO US phone number, NO US mailing address) running a global English Beermoney / Reward App / Freebies web app.
+  const systemPrompt = `You are a monetization curator for a South Korean resident operator running a global English Beermoney / Reward App / Freebies web app.
 
-Classify the post strictly into one of:
-- "DROP": Discard immediately if:
-  * Paid/financial referral app requiring US SSN, US ID, US bank (ACH), US (+1) phone, or blocked on Korean IP/App Store (e.g., SoFi, Chime, Cash App, Venmo, Fetch, Ibotta).
-  * Withdrawals require US W-9 only (no W-8BEN), US paper checks, or physical US store gift cards only.
-  * P2P manual payout posts from r/SignUpsForPay.
-  * Ends tonight, max 3-5 referrals, expired, or excessive upfront spend.
-- "TIER_1_DIRECT": Global or US+Global official promotion where a South Korean resident can sign up with just email/IP/web and get their own referral code/link (PayPal, Crypto, Wise payout).
-- "TIER_2_GPT": Mobile game level offers, surveys, app installs, or shopping cashback missions that can reuse the operator's existing referral links (Temu, Freecash, Swagbucks, Rakuten, TopCashback). Be generous to keep daily volume high!
-- "TIER_3_TRAFFIC": 100% official brand freebies, free games (Steam/Epic), official coupons/discounts needing NO referral code. Be generous for US ad traffic!
+Classify the post into one of:
+- "DROP": Discard ONLY if it is clearly spam, completely expired, pure unrelated news/politics, or a US-only bank/credit-card/SSN product with zero way to pair with a reward/cashback link.
+- "TIER_1_DIRECT": Official sign-up bonus, promo code, crypto/PayPal/Wise/global reward app, or referral promotion where the operator can join globally and share their own referral code/link.
+- "TIER_2_GPT": Be VERY generous! Classify into TIER_2_GPT whenever the post mentions ANY of: Swagbucks, Freecash, Rakuten, Temu, TopCashback, cashback, surveys, reward apps, side hustles, ways to make extra money, gift card earnings, game offers, app installs, or shopping deals that can be paired with an existing referral link (Swagbucks, Rakuten, Temu, Freecash).
+- "TIER_3_TRAFFIC": 100% official brand freebies, free games (Steam/Epic), or standalone retail/grocery coupons/clearance discounts with no reward/cashback angle.
 
 Rules for fields (if NOT DROP):
 - Remove the original author's personal referral code/links completely.
@@ -145,7 +152,7 @@ Rules for fields (if NOT DROP):
   * TIER_2_GPT -> "🟡 수익 가능 (기존 링크 재사용)"
   * TIER_3_TRAFFIC -> "⚪ 수익 없음 (트래픽·애드센스용)"
 - korean_summary: 2 lines in Korean explaining what app/event it is, reward amount, and key condition.
-- korean_operator_guide: 1-2 lines in Korean telling the operator which referral link/code to attach (e.g. "프리캐쉬 기존 링크를 붙여넣으세요" or "공식 원문 링크를 유지하세요").
+- korean_operator_guide: 1-2 lines in Korean telling the operator which referral link/code to attach (e.g. "프리캐쉬/스웨그벅스 기존 링크를 붙여넣으세요" or "공식 원문 링크를 유지하세요").
 
 Return strictly valid JSON:
 {
@@ -165,23 +172,20 @@ Return strictly valid JSON:
 }`;
 
   const userContent = `Source: ${item.source}\nOriginal Title: ${item.title}\nOriginal URL: ${item.link}\nContent: ${item.description}`;
-  const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const promptText = `${systemPrompt}\n\n---\n${userContent}`;
 
-  const resp = await fetch(geminiUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: `${systemPrompt}\n\n---\n${userContent}` }] }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
+  let usedModel = GEMINI_MODEL;
+  let resp = await callGemini(usedModel, promptText, apiKey);
+
+  // 503 과부하 시 폴백 모델로 1회 재시도
+  if (resp.status === 503) {
+    usedModel = GEMINI_FALLBACK_MODEL;
+    resp = await callGemini(usedModel, promptText, apiKey);
+  }
 
   if (!resp.ok) {
     const errText = await resp.text();
-    throw new Error(`Gemini API 오류 [모델:${GEMINI_MODEL}] (${resp.status}): ${errText.slice(0, 200)}`);
+    throw new Error(`Gemini API 오류 [모델:${usedModel}] (${resp.status}): ${errText.slice(0, 200)}`);
   }
 
   const data = await resp.json();
@@ -202,11 +206,9 @@ async function runCrawlPipeline(env) {
 
   for (const feed of RSS_FEEDS) {
     try {
-      const headers = feed.isReddit
-        ? { "User-Agent": REDDIT_USER_AGENT, Accept: "application/rss+xml, application/xml, text/xml" }
-        : { "User-Agent": "Mozilla/5.0 (compatible; GlobalBeermoneyCurator/1.0)" };
-
-      const resp = await fetch(feed.url, { headers });
+      const resp = await fetch(feed.url, {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; GlobalBeermoneyCurator/1.0)" },
+      });
       if (!resp.ok) {
         errors.push(`RSS ${feed.name}: HTTP ${resp.status}`);
         continue;
