@@ -191,7 +191,7 @@ async function runCrawlPipeline(env) {
   }
 
   const existingUrls = await fetchExistingUrlsSet(env);
-  const fetchedItems = [];
+  const feedBuckets = [];
   const errors = [];
 
   for (const feed of RSS_FEEDS) {
@@ -206,15 +206,28 @@ async function runCrawlPipeline(env) {
         continue;
       }
       const xml = await resp.text();
-      const parsed = parseRssXml(xml, feed.name);
-      for (const it of parsed) {
-        if (!existingUrls.has(it.link)) {
-          fetchedItems.push(it);
-        }
+      const parsed = parseRssXml(xml, feed.name).filter((it) => !existingUrls.has(it.link));
+      if (parsed.length > 0) {
+        feedBuckets.push(parsed);
       }
     } catch (err) {
       errors.push(`RSS ${feed.name}: ${err.message || String(err)}`);
     }
+  }
+
+  // 사이트별 1개씩 번갈아 담아(라운드 로빈) 특정 사이트에 쏠리지 않게 15개 구성
+  const fetchedItems = [];
+  let round = 0;
+  let added = true;
+  while (added) {
+    added = false;
+    for (const bucket of feedBuckets) {
+      if (round < bucket.length) {
+        fetchedItems.push(bucket[round]);
+        added = true;
+      }
+    }
+    round += 1;
   }
 
   const batch = fetchedItems.slice(0, 15);
