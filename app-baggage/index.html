@@ -25,6 +25,36 @@
 <link rel="alternate" hreflang="it" href="https://baggage.tapifykit.com/it/">
 <link rel="alternate" hreflang="tr" href="https://baggage.tapifykit.com/tr/">
 <link rel="alternate" hreflang="x-default" href="https://baggage.tapifykit.com/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "Airline Carry-On Baggage Size & Fee Checker",
+      "url": "https://baggage.tapifykit.com/",
+      "applicationCategory": "TravelApplication",
+      "operatingSystem": "All",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is the standard carry-on size?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Most US carriers allow 56 × 36 × 23 cm (22 × 14 × 9 in). International carriers in Europe and Asia typically enforce 55 × 40 × 20–23 cm with 7 kg to 10 kg limits." }
+        },
+        {
+          "@type": "Question",
+          "name": "Do budget airlines charge gate fees?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Low-cost carriers actively check bags at the boarding gate and often charge $45 to $95 if your bag exceeds allowance." }
+        }
+      ]
+    }
+  ]
+}
+</script>
 <style>
   :root {
     --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
@@ -75,10 +105,11 @@
   .stat-box .k { font-size: 0.78rem; color: var(--muted); }
   .stat-box .v { font-size: 0.98rem; font-weight: 800; margin-top: 2px; }
   .btn-copy { width: 100%; background: #fff; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
-  .cta-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 14px; margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .affiliate-container { display: none; margin-top: 14px; }
+  .cta-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 14px; display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .cta-box p { font-size: 0.88rem; font-weight: 700; color: #1e3a8a; }
   .cta-btn { background: #0f172a; color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
-  .next-step { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .next-step { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 10px; display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .next-step p { font-size: 0.88rem; font-weight: 700; color: var(--text); }
   .next-btn { background: var(--primary); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
   .faq h2 { font-size: 1.15rem; font-weight: 800; margin-bottom: 12px; }
@@ -128,6 +159,8 @@
 </header>
 
 <main>
+  <!-- AdSense Top Banner -->
+
   <section class="hero">
     <h1 data-i18n="hero_title">Carry-On Baggage Size & Fee Checker</h1>
     <p data-i18n="hero_sub">Instantly compare your bag against 2026 airline rules with visual sizing.</p>
@@ -211,14 +244,16 @@
 
     <button type="button" class="btn-copy" id="copyBtn" data-i18n="btn_copy">Copy Result Summary</button>
 
-    <div class="cta-box">
-      <p data-i18n="cta_affiliate">Need a compliant carry-on suitcase or luggage scale?</p>
-      <a class="cta-btn" id="affiliateLink" href="#" rel="nofollow noopener" data-i18n="btn_deals">View Deals</a>
-    </div>
+    <div class="affiliate-container" id="affiliateContainer" data-app-id="01_baggage">
+      <div class="cta-box" id="dealBox">
+        <p id="dealTitle" data-i18n="cta_affiliate">Need a compliant carry-on suitcase or luggage scale?</p>
+        <a class="cta-btn" id="dealLink" href="#" rel="nofollow sponsored noopener" data-i18n="btn_deals">View Deals</a>
+      </div>
 
-    <div class="next-step">
-      <p data-i18n="cta_next">Next Step: Explore more free travel & daily tools</p>
-      <a class="next-btn" id="nextStepLink" href="#" rel="nofollow noopener" data-i18n="btn_next">Next Step →</a>
+      <div class="next-step" id="nextBox">
+        <p id="nextTitle" data-i18n="cta_next">Next Step: Explore more free travel & daily tools</p>
+        <a class="next-btn" id="nextLink" href="#" rel="noopener" data-i18n="btn_next">Next Step →</a>
+      </div>
     </div>
   </section>
 
@@ -238,6 +273,8 @@
     </div>
     <p class="source-note" data-i18n="source_note">Sources: Official 2026 airline baggage policies compiled from Delta, United, American, Ryanair, easyJet, Lufthansa, Air France, KLM, British Airways, Korean Air, ANA, JAL, Emirates, Singapore Airlines, and LATAM. Always verify with your operating carrier before departure.</p>
   </section>
+
+  <!-- AdSense Bottom Banner -->
 </main>
 
 <footer>
@@ -440,6 +477,7 @@ const UI_STRINGS = {
 };
 
 let unit = 'metric';
+let AFFILIATE_DATA = null;
 const activeLang = document.body.dataset.activeLang || 'en';
 const t = UI_STRINGS[activeLang] || UI_STRINGS.en;
 
@@ -475,6 +513,68 @@ if (detectedLang && activeLang === 'en') {
   document.getElementById('suggestLink').href = `/${detectedLang}/`;
   bar.style.display = 'block';
   document.getElementById('suggestClose').onclick = () => bar.style.display = 'none';
+}
+
+function getAffText(field, lang) {
+  if (!field || typeof field !== 'object') return '';
+  if (field[lang] && String(field[lang]).trim()) return String(field[lang]).trim();
+  if (field.en && String(field.en).trim()) return String(field.en).trim();
+  return '';
+}
+
+function applyAffiliates() {
+  const container = document.getElementById('affiliateContainer');
+  if (!container || !AFFILIATE_DATA) return;
+  const appId = container.dataset.appId;
+  const cfg = AFFILIATE_DATA[appId];
+  if (!cfg) {
+    container.style.display = 'none';
+    return;
+  }
+
+  const lang = document.getElementById('langSelect')?.value || document.body.dataset.activeLang || 'en';
+  const dealBox = document.getElementById('dealBox');
+  const dealLink = document.getElementById('dealLink');
+  const nextBox = document.getElementById('nextBox');
+  const nextLink = document.getElementById('nextLink');
+
+  const dealUrl = typeof cfg.deal_url === 'string' ? cfg.deal_url.trim() : '';
+  const nextUrl = typeof cfg.next_url === 'string' ? cfg.next_url.trim() : '';
+
+  if (dealUrl) {
+    dealLink.href = dealUrl;
+    const dt = getAffText(cfg.deal_title, lang);
+    const db = getAffText(cfg.deal_btn, lang);
+    if (dt) document.getElementById('dealTitle').textContent = dt;
+    if (db) dealLink.textContent = db;
+    dealBox.style.display = 'flex';
+  } else {
+    dealBox.style.display = 'none';
+  }
+
+  if (nextUrl) {
+    nextLink.href = nextUrl;
+    const nt = getAffText(cfg.next_title, lang);
+    const nb = getAffText(cfg.next_btn, lang);
+    if (nt) document.getElementById('nextTitle').textContent = nt;
+    if (nb) nextLink.textContent = nb;
+    nextBox.style.display = 'flex';
+  } else {
+    nextBox.style.display = 'none';
+  }
+
+  container.style.display = (dealUrl || nextUrl) ? 'block' : 'none';
+}
+
+async function loadAffiliates() {
+  try {
+    const res = await fetch('https://link.tapifykit.com/affiliates.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    AFFILIATE_DATA = await res.json();
+    applyAffiliates();
+  } catch (e) {
+    console.warn('Affiliates load skipped:', e.message);
+  }
 }
 
 const sel = document.getElementById('airline');
@@ -605,6 +705,7 @@ document.getElementById('copyBtn').onclick = () => {
 };
 
 evaluate();
+loadAffiliates();
 </script>
 </body>
 </html>
