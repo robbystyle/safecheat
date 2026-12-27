@@ -12,7 +12,6 @@ const DEFAULT_WEBAPP_BASE_URL = "https://bonus.tapifykit.com";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const REDDIT_USER_AGENT = "CloudflareWorker:BeermoneyCurator:v1.0";
 
-// 해외 크롤링 소스 총 6개 RSS 피드
 const RSS_FEEDS = [
   { name: "r/beermoney", url: "https://www.reddit.com/r/beermoney/new/.rss", isReddit: true },
   { name: "r/SignUpsForPay", url: "https://www.reddit.com/r/SignUpsForPay/new/.rss", isReddit: true },
@@ -40,15 +39,6 @@ function sendJson(status, payload) {
   });
 }
 
-function escapeHtml(str) {
-  if (!str) return "";
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
 function decodeXmlEntities(str) {
   return String(str || "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
@@ -63,9 +53,6 @@ function decodeXmlEntities(str) {
     .trim();
 }
 
-/**
- * RSS 2.0 (<item>) 및 Atom (<entry>) 겸용 경량 파서
- */
 function parseRssXml(xmlText, sourceName) {
   const items = [];
   const itemRegex = /<(?:item|entry)\b[^>]*>([\s\S]*?)<\/(?:item|entry)>/gi;
@@ -76,7 +63,6 @@ function parseRssXml(xmlText, sourceName) {
     const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const title = decodeXmlEntities(titleMatch ? titleMatch[1] : "");
 
-    // Atom <link href="..."/> or RSS <link>...</link>
     let link = "";
     const atomLinkMatch = block.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
     const rssLinkMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
@@ -96,9 +82,6 @@ function parseRssXml(xmlText, sourceName) {
   return items;
 }
 
-/**
- * Supabase에서 기존 original_url 및 url 목록을 조회해 중복 방지 Set 생성
- */
 async function fetchExistingUrlsSet(env) {
   const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
   const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
@@ -119,9 +102,6 @@ async function fetchExistingUrlsSet(env) {
   return urlSet;
 }
 
-/**
- * Gemini 3.5 Flash Lite API를 이용한 한국인 운영자 기준 분류 및 한/영 이중 데이터 생성
- */
 async function analyzeItemWithGemini(item, env) {
   const apiKey = (env.GEMINI_API_KEY || "").trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY 환경변수가 없습니다.");
@@ -195,7 +175,7 @@ Return strictly valid JSON:
 
   if (!resp.ok) {
     const errText = await resp.text();
-    throw new Error(`Gemini API 오류 (${resp.status}): ${errText.slice(0, 200)}`);
+    throw new Error(`Gemini API 오류 [모델:${GEMINI_MODEL}] (${resp.status}): ${errText.slice(0, 200)}`);
   }
 
   const data = await resp.json();
@@ -203,9 +183,6 @@ Return strictly valid JSON:
   return JSON.parse(rawText);
 }
 
-/**
- * Cron 메인 파이프라인: 6개 RSS 수집 -> 중복 제거 -> 최신 15개만 Gemini 분석 -> Supabase pending 저장
- */
 async function runCrawlPipeline(env) {
   const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
   const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
@@ -215,6 +192,7 @@ async function runCrawlPipeline(env) {
 
   const existingUrls = await fetchExistingUrlsSet(env);
   const fetchedItems = [];
+  const errors = [];
 
   for (const feed of RSS_FEEDS) {
     try {
@@ -223,7 +201,10 @@ async function runCrawlPipeline(env) {
         : { "User-Agent": "Mozilla/5.0 (compatible; GlobalBeermoneyCurator/1.0)" };
 
       const resp = await fetch(feed.url, { headers });
-      if (!resp.ok) continue;
+      if (!resp.ok) {
+        errors.push(`RSS ${feed.name}: HTTP ${resp.status}`);
+        continue;
+      }
       const xml = await resp.text();
       const parsed = parseRssXml(xml, feed.name);
       for (const it of parsed) {
@@ -231,12 +212,11 @@ async function runCrawlPipeline(env) {
           fetchedItems.push(it);
         }
       }
-    } catch (_) {
-      // 개별 피드 일시 오류는 무시하고 다음 피드 진행
+    } catch (err) {
+      errors.push(`RSS ${feed.name}: ${err.message || String(err)}`);
     }
   }
 
-  // 진짜 새로 올라온 글 중 최신 15개만 선별하여 Gemini 호출
   const batch = fetchedItems.slice(0, 15);
   let savedCount = 0;
   let droppedCount = 0;
@@ -256,7 +236,6 @@ async function runCrawlPipeline(env) {
         summary: ai.summary || "",
         referral_code: null,
         end_date: ai.end_date || null,
-        // TIER_3_TRAFFIC은 공식 원문 URL 유지, 나머지는 관리자 링크 입력 대기
         url: ai.tier === "TIER_3_TRAFFIC" ? item.link : "",
         original_url: item.link,
         tier: ai.tier,
@@ -284,18 +263,28 @@ async function runCrawlPipeline(env) {
       if (insertResp.ok) {
         savedCount += 1;
         existingUrls.add(item.link);
+      } else {
+        const errBody = await insertResp.text();
+        console.error("Supabase insert failed:", insertResp.status, errBody);
+        errors.push(`DB 저장 실패 (${insertResp.status}): ${errBody.slice(0, 220)}`);
       }
-    } catch (_) {
-      // 개별 항목 파싱/저장 오류는 스킵
+    } catch (err) {
+      console.error("Item pipeline error:", err.message || String(err));
+      errors.push(`AI/Item 오류: ${err.message || String(err)}`);
     }
   }
 
-  return { ok: true, candidates: fetchedItems.length, processed: batch.length, saved: savedCount, dropped: droppedCount };
+  return {
+    ok: true,
+    model: GEMINI_MODEL,
+    candidates: fetchedItems.length,
+    processed: batch.length,
+    saved: savedCount,
+    dropped: droppedCount,
+    errors: errors.slice(0, 5),
+  };
 }
 
-/**
- * 크라우드 생존 투표 API (👍 Working / 👎 Expired)
- */
 async function handleVote(request, env) {
   if (request.method === "OPTIONS") return sendJson(204, {});
   if (request.method !== "POST") return sendJson(405, { ok: false, error: "Method Not Allowed" });
@@ -341,9 +330,6 @@ async function handleVote(request, env) {
   }
 }
 
-/**
- * SSR: 메인 페이지 초기 HTML에 활성 이벤트 카드를 주입
- */
 async function handleMainSsr(request, env) {
   const assetReq = new Request(new URL("/index.html", request.url).toString(), request);
   const assetResp = await env.ASSETS.fetch(assetReq);
