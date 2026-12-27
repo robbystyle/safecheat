@@ -1,1 +1,590 @@
-2tax
+
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="google" content="notranslate">
+<title>Global Creator Tax & Net Payout Calculator (2026)</title>
+<meta name="description" content="Calculate YouTube, AdSense, Twitch, and App Store creator net payouts after US W-8BEN withholding tax, platform fees, and local income tax estimates.">
+<meta property="og:title" content="Global Creator Tax & Net Payout Calculator (2026)">
+<meta property="og:description" content="Visual creator payout estimator for YouTube, AdSense, App Store & more.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://creator-tax.tapifykit.com/">
+<link rel="canonical" href="https://creator-tax.tapifykit.com/">
+<link rel="alternate" hreflang="en" href="https://creator-tax.tapifykit.com/">
+<link rel="alternate" hreflang="ko" href="https://creator-tax.tapifykit.com/ko/">
+<link rel="alternate" hreflang="es" href="https://creator-tax.tapifykit.com/es/">
+<link rel="alternate" hreflang="de" href="https://creator-tax.tapifykit.com/de/">
+<link rel="alternate" hreflang="ja" href="https://creator-tax.tapifykit.com/ja/">
+<link rel="alternate" hreflang="pt" href="https://creator-tax.tapifykit.com/pt/">
+<link rel="alternate" hreflang="fr" href="https://creator-tax.tapifykit.com/fr/">
+<link rel="alternate" hreflang="id" href="https://creator-tax.tapifykit.com/id/">
+<link rel="alternate" hreflang="hi" href="https://creator-tax.tapifykit.com/hi/">
+<link rel="alternate" hreflang="ar" href="https://creator-tax.tapifykit.com/ar/">
+<link rel="alternate" hreflang="it" href="https://creator-tax.tapifykit.com/it/">
+<link rel="alternate" hreflang="tr" href="https://creator-tax.tapifykit.com/tr/">
+<link rel="alternate" hreflang="x-default" href="https://creator-tax.tapifykit.com/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "Global Creator Tax & Net Payout Calculator",
+      "url": "https://creator-tax.tapifykit.com/",
+      "applicationCategory": "FinanceApplication",
+      "operatingSystem": "All",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is US W-8BEN withholding for non-US creators?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Non-US creators face up to 24% worldwide backup withholding if W-8BEN is not filed. Filing applies your country's tax treaty rate only to US-sourced revenue." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does platform fee apply before or after tax?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Platforms deduct their fee first before US withholding tax is applied." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+    --primary: #0f766e; --primary-dark: #115e59; --border: #e2e8f0;
+    --c-net: #10b981; --c-plat: #f59e0b; --c-us: #ef4444; --c-local: #6366f1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .suggest-bar { display: none; background: #1e293b; color: #fff; font-size: 0.85rem; padding: 10px 16px; text-align: center; }
+  .suggest-bar a { color: #93c5fd; font-weight: 700; text-decoration: underline; margin-left: 6px; }
+  .suggest-bar button { background: none; border: none; color: #94a3b8; margin-left: 12px; cursor: pointer; font-size: 1rem; }
+  header { background: #fff; border-bottom: 1px solid var(--border); padding: 12px 16px; position: sticky; top: 0; z-index: 20; }
+  .head-inner { max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { font-weight: 800; font-size: 1.05rem; color: var(--primary); text-decoration: none; line-height: 1.2; }
+  .lang-select { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; background: #fff; color: var(--text); cursor: pointer; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  .hero { text-align: center; margin-bottom: 20px; }
+  .hero h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .hero p { color: var(--muted); font-size: 0.95rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(15,23,42,0.03); margin-bottom: 18px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+  select, input[type="number"] { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.95rem; background: #fff; color: var(--text); }
+  select:focus, input:focus { outline: 2px solid #99f6e4; border-color: var(--primary); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 480px) { .grid-2 { grid-template-columns: 1fr; } }
+  .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; padding: 13px; border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 8px; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .net-hero { text-align: center; padding: 12px 0 18px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .net-label { font-size: 0.85rem; color: var(--muted); font-weight: 700; }
+  .net-value { font-size: 2.3rem; font-weight: 900; color: var(--primary); letter-spacing: -0.02em; margin: 4px 0; }
+  .net-sub { font-size: 0.88rem; color: #dc2626; font-weight: 700; }
+  .bar-track { display: flex; height: 18px; border-radius: 99px; overflow: hidden; background: #e2e8f0; margin: 12px 0 14px; }
+  .bar-seg { height: 100%; transition: width 0.35s ease; }
+  .legend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .leg-item { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; }
+  .leg-name { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .leg-val { font-size: 0.95rem; font-weight: 800; }
+  .btn-copy { width: 100%; background: #fff; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+  .affiliate-container { display: none; margin-top: 14px; }
+  .cta-box { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 14px; display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .cta-box p { font-size: 0.88rem; font-weight: 700; color: #115e59; }
+  .cta-btn { background: #0f172a; color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+  .next-step { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 10px; display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .next-step p { font-size: 0.88rem; font-weight: 700; color: var(--text); }
+  .next-btn { background: var(--primary); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+  .faq h2 { font-size: 1.15rem; font-weight: 800; margin-bottom: 12px; }
+  .faq-item { border-top: 1px solid var(--border); padding: 12px 0; }
+  .faq-item strong { display: block; font-size: 0.95rem; margin-bottom: 4px; }
+  .faq-item p { font-size: 0.88rem; color: var(--muted); }
+  .source-note { font-size: 0.78rem; color: var(--muted); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  footer { text-align: center; padding: 24px 16px; color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--border); background: #fff; }
+  footer .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 12px; }
+  footer button { color: var(--muted); text-decoration: none; background: none; border: none; font: inherit; cursor: pointer; }
+  footer button:hover { color: var(--primary); text-decoration: underline; }
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; padding: 16px; z-index: 9999; }
+  .modal-backdrop.open { display: flex; }
+  .modal-card { background: #fff; border-radius: 16px; max-width: 480px; width: 100%; padding: 24px; box-shadow: 0 12px 32px rgba(0,0,0,0.18); text-align: left; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .modal-head h3 { font-size: 1.15rem; font-weight: 800; }
+  .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--muted); line-height: 1; }
+  .modal-body { font-size: 0.92rem; color: #334155; line-height: 1.6; }
+</style>
+</head>
+<body data-active-lang="en" data-suggest-lang="" data-suggest-label="">
+
+<div class="suggest-bar" id="suggestBar">
+  <span id="suggestText"></span>
+  <a id="suggestLink" href="#">Switch</a>
+  <button id="suggestClose" aria-label="Close">×</button>
+</div>
+
+<header>
+  <div class="head-inner">
+    <a class="brand" href="https://creator-tax.tapifykit.com/">TapifyKit Creator Tax</a>
+    <select class="lang-select notranslate" translate="no" id="langSelect" aria-label="Language">
+      <option value="en">🌐 EN</option>
+      <option value="ko">🇰🇷 KO</option>
+      <option value="es">🇪🇸 ES</option>
+      <option value="de">🇩🇪 DE</option>
+      <option value="ja">🇯🇵 JA</option>
+      <option value="pt">🇧🇷 PT</option>
+      <option value="fr">🇫🇷 FR</option>
+      <option value="id">🇮🇩 ID</option>
+      <option value="hi">🇮🇳 HI</option>
+      <option value="ar">🇸🇦 AR</option>
+      <option value="it">🇮🇹 IT</option>
+      <option value="tr">🇹🇷 TR</option>
+    </select>
+  </div>
+</header>
+
+<main>
+  <!-- AdSense Top Banner -->
+
+  <section class="hero">
+    <h1 data-i18n="hero_title">Creator Tax & Net Payout Calculator</h1>
+    <p data-i18n="hero_sub">Estimate your real take-home pay after US W-8BEN withholding, platform fees, and local taxes (2026).</p>
+  </section>
+
+  <section class="card">
+    <div class="field">
+      <label for="platform" data-i18n="label_platform">Platform / Revenue Source</label>
+      <select id="platform">
+        <option value="adsense">YouTube / AdSense (0% extra fee after payout)</option>
+        <option value="yt_gross">YouTube Long-Form Gross (45% platform share)</option>
+        <option value="appstore_sm">Apple / Google Play Small Biz (15% fee)</option>
+        <option value="appstore_std">Apple / Google Play Standard (30% fee)</option>
+        <option value="twitch">Twitch / Sub Revenue (50% share)</option>
+        <option value="direct">Direct Sponsorship / Affiliate (0% fee)</option>
+      </select>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="country" data-i18n="label_country">Tax Residence Country</label>
+        <select id="country"></select>
+      </div>
+      <div class="field">
+        <label for="w8ben" data-i18n="label_w8ben">US Tax Treaty Claim (W-8BEN)</label>
+        <select id="w8ben">
+          <option value="yes" data-i18n="w8_yes">Submitted (Reduced Treaty Rate)</option>
+          <option value="no" data-i18n="w8_no">Not Submitted (Default 24%–30%)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="gross" data-i18n="label_gross">Gross Earnings (USD)</label>
+        <input type="number" id="gross" min="0" step="10" value="3000">
+      </div>
+      <div class="field">
+        <label for="usShare" data-i18n="label_us_share">US Audience / Sales Share (%)</label>
+        <input type="number" id="usShare" min="0" max="100" step="1" value="35">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="localTax" data-i18n="label_local_tax">Estimated Local Income Tax (%)</label>
+      <input type="number" id="localTax" min="0" max="60" step="0.5" value="15">
+    </div>
+
+    <button type="button" class="btn-primary" id="calcBtn" data-i18n="btn_calc">Calculate Net Payout</button>
+  </section>
+
+  <section class="card" id="resultCard">
+    <div class="net-hero">
+      <div class="net-label" data-i18n="label_net_payout">Estimated Net Take-Home Pay</div>
+      <div class="net-value" id="netValue">$0.00</div>
+      <div class="net-sub" id="effRate">—</div>
+    </div>
+
+    <div class="bar-track">
+      <div class="bar-seg" id="segNet" style="background:var(--c-net);width:0%;"></div>
+      <div class="bar-seg" id="segPlat" style="background:var(--c-plat);width:0%;"></div>
+      <div class="bar-seg" id="segUs" style="background:var(--c-us);width:0%;"></div>
+      <div class="bar-seg" id="segLocal" style="background:var(--c-local);width:0%;"></div>
+    </div>
+
+    <div class="legend-grid">
+      <div class="leg-item">
+        <span class="leg-name"><i class="dot" style="background:var(--c-plat)"></i><span data-i18n="lbl_platform_fee">Platform Fee</span></span>
+        <span class="leg-val" id="valPlat">$0</span>
+      </div>
+      <div class="leg-item">
+        <span class="leg-name"><i class="dot" style="background:var(--c-us)"></i><span data-i18n="lbl_us_tax">US Withholding Tax</span></span>
+        <span class="leg-val" id="valUs">$0</span>
+      </div>
+      <div class="leg-item">
+        <span class="leg-name"><i class="dot" style="background:var(--c-local)"></i><span data-i18n="lbl_local_tax_amt">Est. Local Tax</span></span>
+        <span class="leg-val" id="valLocal">$0</span>
+      </div>
+      <div class="leg-item">
+        <span class="leg-name"><i class="dot" style="background:var(--c-net)"></i><span data-i18n="lbl_net_amt">Net Take-Home</span></span>
+        <span class="leg-val" id="valNet">$0</span>
+      </div>
+    </div>
+
+    <button type="button" class="btn-copy" id="copyBtn" data-i18n="btn_copy">Copy Payout Summary</button>
+
+    <div class="affiliate-container" id="affiliateContainer" data-app-id="02_creator_tax">
+      <div class="cta-box" id="dealBox">
+        <p id="dealTitle" data-i18n="cta_affiliate">Receiving USD payouts from YouTube or AdSense? Save on FX fees.</p>
+        <a class="cta-btn" id="dealLink" href="#" rel="nofollow sponsored noopener" data-i18n="btn_deals">Compare USD Accounts</a>
+      </div>
+
+      <div class="next-step" id="nextBox">
+        <p id="nextTitle" data-i18n="cta_next">Next Step: Explore more free creator & travel tools</p>
+        <a class="next-btn" id="nextLink" href="#" rel="noopener" data-i18n="btn_next">Next Step →</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="card faq">
+    <h2 data-i18n="faq_title">2026 Creator Tax & W-8BEN Guide</h2>
+    <div class="faq-item">
+      <strong data-i18n="faq_q1">What is US W-8BEN withholding for non-US creators?</strong>
+      <p data-i18n="faq_a1">Non-US creators earning from US viewers on YouTube or AdSense face up to 24% worldwide backup withholding (or 30% on US-sourced income) if W-8BEN is not filed. Submitting a valid W-8BEN applies your country's tax treaty rate (0%–15%) only on US-sourced revenue.</p>
+    </div>
+    <div class="faq-item">
+      <strong data-i18n="faq_q2">Does platform fee apply before or after tax?</strong>
+      <p data-i18n="faq_a2">Platforms like YouTube (45% share on long-form ads) and App Stores (15%–30%) deduct their share first. You receive a gross payout before US withholding tax is applied.</p>
+    </div>
+    <div class="faq-item">
+      <strong data-i18n="faq_q3">Is this calculator legal tax advice?</strong>
+      <p data-i18n="faq_a3">No. Figures are estimates based on 2026 published US IRS tax treaty tables and standard platform rates. Consult a certified tax professional in your country.</p>
+    </div>
+    <p class="source-note" data-i18n="source_note">Sources: 2026 IRS Publication 515 (Tax Treaty Tables), Google AdSense/YouTube Tax Help, Apple & Google Play Developer Fee Schedules.</p>
+  </section>
+
+  <!-- AdSense Bottom Banner -->
+</main>
+
+<footer>
+  <div class="links">
+    <button type="button" id="btnPrivacy" data-i18n="foot_privacy">Privacy Policy</button>
+    <button type="button" id="btnTerms" data-i18n="foot_terms">Terms</button>
+    <button type="button" id="btnContact" data-i18n="foot_contact">Contact</button>
+  </div>
+  <p>© 2026 TapifyKit. All rights reserved.</p>
+</footer>
+
+<div class="modal-backdrop" id="infoModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="modalTitle">Title</h3>
+      <button type="button" class="modal-close" id="modalClose">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const COUNTRIES = [
+  { code: 'KR', name: 'South Korea (Treaty 10%)', treaty: 10, local: 15 },
+  { code: 'JP', name: 'Japan (Treaty 0%)', treaty: 0, local: 20 },
+  { code: 'GB', name: 'United Kingdom (Treaty 0%)', treaty: 0, local: 20 },
+  { code: 'DE', name: 'Germany (Treaty 0%)', treaty: 0, local: 25 },
+  { code: 'FR', name: 'France (Treaty 0%)', treaty: 0, local: 20 },
+  { code: 'ES', name: 'Spain (Treaty 0%)', treaty: 0, local: 19 },
+  { code: 'IT', name: 'Italy (Treaty 0%)', treaty: 0, local: 23 },
+  { code: 'CA', name: 'Canada (Treaty 0%)', treaty: 0, local: 20 },
+  { code: 'AU', name: 'Australia (Treaty 5%)', treaty: 5, local: 19 },
+  { code: 'IN', name: 'India (Treaty 15%)', treaty: 15, local: 15 },
+  { code: 'ID', name: 'Indonesia (Treaty 10%)', treaty: 10, local: 15 },
+  { code: 'TR', name: 'Turkey (Treaty 10%)', treaty: 10, local: 20 },
+  { code: 'MX', name: 'Mexico (Treaty 10%)', treaty: 10, local: 18 },
+  { code: 'BR', name: 'Brazil (No Treaty · 30% US)', treaty: 30, local: 15 },
+  { code: 'AE', name: 'UAE / Saudi Arabia (No Treaty · 30% US)', treaty: 30, local: 0 },
+  { code: 'US', name: 'United States (Domestic · 0% Withholding)', treaty: 0, local: 22 }
+];
+
+const PLAT_FEES = {
+  adsense: 0,
+  yt_gross: 45,
+  appstore_sm: 15,
+  appstore_std: 30,
+  twitch: 50,
+  direct: 0
+};
+
+const UI_STRINGS = {
+  en: {
+    deduction: 'Total Deduction', copied: 'Copied!',
+    m_privacy_t: 'Privacy Policy',
+    m_privacy_b: 'All calculations run locally in your browser. We do not collect or store your earnings or tax details.',
+    m_terms_t: 'Terms & Disclaimer',
+    m_terms_b: 'This tool provides 2026 estimates for reference only and does not constitute legal or tax advice.',
+    m_contact_t: 'About & Contact',
+    m_contact_b: 'TapifyKit Creator Tax is a free utility. Contact: tapifykit@gmail.com'
+  },
+  ko: {
+    deduction: '총 실효 공제율', copied: '복사되었습니다!',
+    m_privacy_t: '개인정보처리방침',
+    m_privacy_b: '모든 계산은 브라우저 안에서만 처리되며 수익이나 세금 정보를 서버에 저장하지 않습니다.',
+    m_terms_t: '이용약관 및 면책조항',
+    m_terms_b: '본 결과는 2026년 공개 자료 기반의 참고용 추정치이며 법적·세무적 자문을 대체하지 않습니다.',
+    m_contact_t: '소개 및 문의',
+    m_contact_b: 'TapifyKit Creator Tax 무료 유틸리티. 문의: tapifykit@gmail.com'
+  },
+  es: {
+    deduction: 'Deducción total', copied: '¡Copiado!',
+    m_privacy_t: 'Privacidad', m_privacy_b: 'Todo se calcula localmente en tu navegador sin almacenar datos.',
+    m_terms_t: 'Términos', m_terms_b: 'Estimación de referencia 2026; no es asesoría fiscal.',
+    m_contact_t: 'Contacto', m_contact_b: 'Contacto: tapifykit@gmail.com'
+  },
+  de: {
+    deduction: 'Gesamtabzug', copied: 'Kopiert!',
+    m_privacy_t: 'Datenschutz', m_privacy_b: 'Alle Berechnungen erfolgen lokal im Browser ohne Datenspeicherung.',
+    m_terms_t: 'AGB', m_terms_b: 'Nur Referenzwerte 2026, keine Steuerberatung.',
+    m_contact_t: 'Kontakt', m_contact_b: 'Kontakt: tapifykit@gmail.com'
+  },
+  ja: {
+    deduction: '実質控除率', copied: 'コピーしました！',
+    m_privacy_t: 'プライバシーポリシー', m_privacy_b: 'すべての計算はブラウザ内で完結し、サーバーに保存されません。',
+    m_terms_t: '利用規約', m_terms_b: '2026年基準の参考試算であり税務アドバイスではありません。',
+    m_contact_t: 'お問い合わせ', m_contact_b: 'お問い合わせ: tapifykit@gmail.com'
+  },
+  pt: {
+    deduction: 'Dedução total', copied: 'Copiado!',
+    m_privacy_t: 'Privacidade', m_privacy_b: 'Cálculo local no navegador sem armazenar dados.',
+    m_terms_t: 'Termos', m_terms_b: 'Estimativa 2026 apenas para referência.',
+    m_contact_t: 'Contato', m_contact_b: 'Contato: tapifykit@gmail.com'
+  },
+  fr: {
+    deduction: 'Déduction totale', copied: 'Copié !',
+    m_privacy_t: 'Confidentialité', m_privacy_b: 'Calcul local dans votre navigateur sans sauvegarde.',
+    m_terms_t: 'Conditions', m_terms_b: 'Estimation indicative 2026.',
+    m_contact_t: 'Contact', m_contact_b: 'Contact : tapifykit@gmail.com'
+  },
+  id: {
+    deduction: 'Total potongan', copied: 'Disalin!',
+    m_privacy_t: 'Privasi', m_privacy_b: 'Perhitungan dilakukan lokal di browser tanpa menyimpan data.',
+    m_terms_t: 'Ketentuan', m_terms_b: 'Estimasi referensi 2026.',
+    m_contact_t: 'Kontak', m_contact_b: 'Kontak: tapifykit@gmail.com'
+  },
+  hi: {
+    deduction: 'कुल कटौती', copied: 'कॉपी किया गया!',
+    m_privacy_t: 'गोपनीयता', m_privacy_b: 'सभी गणनाएं केवल आपके ब्राउज़र में होती हैं।',
+    m_terms_t: 'नियम', m_terms_b: 'यह केवल 2026 के अनुमान हैं।',
+    m_contact_t: 'संपर्क', m_contact_b: 'संपर्क: tapifykit@gmail.com'
+  },
+  ar: {
+    deduction: 'إجمالي الخصم', copied: 'تم النسخ!',
+    m_privacy_t: 'الخصوصية', m_privacy_b: 'تتم جميع الحسابات محليًا داخل متصفحك دون حفظ أي بيانات.',
+    m_terms_t: 'الشروط', m_terms_b: 'تقديرات مرجعية لعام 2026 فقط.',
+    m_contact_t: 'تواصل معنا', m_contact_b: 'للتواصل: tapifykit@gmail.com'
+  },
+  it: {
+    deduction: 'Deduzione totale', copied: 'Copiato!',
+    m_privacy_t: 'Privacy', m_privacy_b: 'Calcoli eseguiti localmente nel browser senza salvare dati.',
+    m_terms_t: 'Termini', m_terms_b: 'Stime indicative 2026.',
+    m_contact_t: 'Contatti', m_contact_b: 'Contatti: tapifykit@gmail.com'
+  },
+  tr: {
+    deduction: 'Toplam kesinti', copied: 'Kopyalandı!',
+    m_privacy_t: 'Gizlilik', m_privacy_b: 'Tüm hesaplamalar tarayıcınızda yerel olarak yapılır.',
+    m_terms_t: 'Koşullar', m_terms_b: 'Sadece 2026 referans tahminleridir.',
+    m_contact_t: 'İletişim', m_contact_b: 'İletişim: tapifykit@gmail.com'
+  }
+};
+
+let AFFILIATE_DATA = null;
+const activeLang = document.body.dataset.activeLang || 'en';
+const t = UI_STRINGS[activeLang] || UI_STRINGS.en;
+
+const langSelect = document.getElementById('langSelect');
+langSelect.value = activeLang;
+langSelect.addEventListener('change', () => {
+  const val = langSelect.value;
+  location.href = val === 'en' ? '/' : `/${val}/`;
+});
+
+const LANG_LABELS = {
+  ko: '한국어', es: 'Español', de: 'Deutsch', ja: '日本語',
+  pt: 'Português', fr: 'Français', id: 'Indonesia', hi: 'हिन्दी',
+  ar: 'العربية', it: 'Italiano', tr: 'Türkçe'
+};
+const SUPPORTED_LIST = Object.keys(LANG_LABELS);
+let detectedLang = document.body.dataset.suggestLang || '';
+if (!detectedLang && activeLang === 'en') {
+  const navLangs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  for (const nl of navLangs) {
+    const code = String(nl).toLowerCase().split('-')[0];
+    if (SUPPORTED_LIST.includes(code)) {
+      detectedLang = code;
+      break;
+    }
+  }
+}
+if (detectedLang && activeLang === 'en') {
+  const bar = document.getElementById('suggestBar');
+  const label = document.body.dataset.suggestLabel || LANG_LABELS[detectedLang] || detectedLang.toUpperCase();
+  document.getElementById('suggestText').textContent = `View this page in ${label}?`;
+  document.getElementById('suggestLink').href = `/${detectedLang}/`;
+  bar.style.display = 'block';
+  document.getElementById('suggestClose').onclick = () => bar.style.display = 'none';
+}
+
+function getAffText(field, lang) {
+  if (!field || typeof field !== 'object') return '';
+  if (field[lang] && String(field[lang]).trim()) return String(field[lang]).trim();
+  if (field.en && String(field.en).trim()) return String(field.en).trim();
+  return '';
+}
+
+function applyAffiliates() {
+  const container = document.getElementById('affiliateContainer');
+  if (!container || !AFFILIATE_DATA) return;
+  const appId = container.dataset.appId;
+  const cfg = AFFILIATE_DATA[appId];
+  if (!cfg) {
+    container.style.display = 'none';
+    return;
+  }
+
+  const lang = document.getElementById('langSelect')?.value || document.body.dataset.activeLang || 'en';
+  const dealBox = document.getElementById('dealBox');
+  const dealLink = document.getElementById('dealLink');
+  const nextBox = document.getElementById('nextBox');
+  const nextLink = document.getElementById('nextLink');
+
+  const dealUrl = typeof cfg.deal_url === 'string' ? cfg.deal_url.trim() : '';
+  const nextUrl = typeof cfg.next_url === 'string' ? cfg.next_url.trim() : '';
+
+  if (dealUrl) {
+    dealLink.href = dealUrl;
+    const dt = getAffText(cfg.deal_title, lang);
+    const db = getAffText(cfg.deal_btn, lang);
+    if (dt) document.getElementById('dealTitle').textContent = dt;
+    if (db) dealLink.textContent = db;
+    dealBox.style.display = 'flex';
+  } else {
+    dealBox.style.display = 'none';
+  }
+
+  if (nextUrl) {
+    nextLink.href = nextUrl;
+    const nt = getAffText(cfg.next_title, lang);
+    const nb = getAffText(cfg.next_btn, lang);
+    if (nt) document.getElementById('nextTitle').textContent = nt;
+    if (nb) nextLink.textContent = nb;
+    nextBox.style.display = 'flex';
+  } else {
+    nextBox.style.display = 'none';
+  }
+
+  container.style.display = (dealUrl || nextUrl) ? 'block' : 'none';
+}
+
+async function loadAffiliates() {
+  try {
+    const res = await fetch('https://link.tapifykit.com/affiliates.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    AFFILIATE_DATA = await res.json();
+    applyAffiliates();
+  } catch (e) {
+    console.warn('Affiliates load skipped:', e.message);
+  }
+}
+
+const cSel = document.getElementById('country');
+COUNTRIES.forEach(c => {
+  const opt = document.createElement('option');
+  opt.value = c.code;
+  opt.textContent = c.name;
+  cSel.appendChild(opt);
+});
+cSel.addEventListener('change', () => {
+  const found = COUNTRIES.find(x => x.code === cSel.value);
+  if (found) document.getElementById('localTax').value = found.local;
+  calc();
+});
+
+const modal = document.getElementById('infoModal');
+function openModal(title, body) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').textContent = body;
+  modal.classList.add('open');
+}
+document.getElementById('btnPrivacy').onclick = () => openModal(t.m_privacy_t, t.m_privacy_b);
+document.getElementById('btnTerms').onclick = () => openModal(t.m_terms_t, t.m_terms_b);
+document.getElementById('btnContact').onclick = () => openModal(t.m_contact_t, t.m_contact_b);
+document.getElementById('modalClose').onclick = () => modal.classList.remove('open');
+modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+function fmt(n) {
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function calc() {
+  const platKey = document.getElementById('platform').value;
+  const platFeePct = PLAT_FEES[platKey] || 0;
+  const country = COUNTRIES.find(x => x.code === cSel.value) || COUNTRIES[0];
+  const w8 = document.getElementById('w8ben').value === 'yes';
+  const gross = Math.max(0, parseFloat(document.getElementById('gross').value) || 0);
+  const usSharePct = Math.min(100, Math.max(0, parseFloat(document.getElementById('usShare').value) || 0));
+  const localTaxPct = Math.min(60, Math.max(0, parseFloat(document.getElementById('localTax').value) || 0));
+
+  const platAmt = gross * (platFeePct / 100);
+  const afterPlat = Math.max(0, gross - platAmt);
+
+  let usTaxAmt = 0;
+  if (country.code !== 'US') {
+    if (w8) {
+      usTaxAmt = afterPlat * (usSharePct / 100) * (country.treaty / 100);
+    } else {
+      usTaxAmt = afterPlat * 0.24;
+    }
+  }
+
+  const localTaxAmt = Math.max(0, afterPlat - usTaxAmt) * (localTaxPct / 100);
+  const netAmt = Math.max(0, afterPlat - usTaxAmt - localTaxAmt);
+  const effPct = gross > 0 ? ((gross - netAmt) / gross) * 100 : 0;
+
+  document.getElementById('netValue').textContent = fmt(netAmt);
+  document.getElementById('effRate').textContent = `${t.deduction}: ${effPct.toFixed(1)}%`;
+  document.getElementById('valPlat').textContent = fmt(platAmt);
+  document.getElementById('valUs').textContent = fmt(usTaxAmt);
+  document.getElementById('valLocal').textContent = fmt(localTaxAmt);
+  document.getElementById('valNet').textContent = fmt(netAmt);
+
+  const base = gross > 0 ? gross : 1;
+  document.getElementById('segNet').style.width = (netAmt / base * 100).toFixed(1) + '%';
+  document.getElementById('segPlat').style.width = (platAmt / base * 100).toFixed(1) + '%';
+  document.getElementById('segUs').style.width = (usTaxAmt / base * 100).toFixed(1) + '%';
+  document.getElementById('segLocal').style.width = (localTaxAmt / base * 100).toFixed(1) + '%';
+}
+
+document.getElementById('calcBtn').onclick = calc;
+['platform', 'country', 'w8ben', 'gross', 'usShare', 'localTax'].forEach(id => {
+  document.getElementById(id).addEventListener('input', calc);
+  document.getElementById(id).addEventListener('change', calc);
+});
+
+document.getElementById('copyBtn').onclick = () => {
+  const txt = `Net Payout: ${document.getElementById('netValue').textContent} | Platform: ${document.getElementById('valPlat').textContent} | US Tax: ${document.getElementById('valUs').textContent} | Local Tax: ${document.getElementById('valLocal').textContent}`;
+  navigator.clipboard.writeText(txt).then(() => {
+    const btn = document.getElementById('copyBtn');
+    const old = btn.textContent;
+    btn.textContent = t.copied;
+    setTimeout(() => btn.textContent = old, 1500);
+  });
+};
+
+calc();
+loadAffiliates();
+</script>
+</body>
+</html>
+
