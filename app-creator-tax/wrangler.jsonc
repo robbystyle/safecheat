@@ -1,7 +1,9 @@
 {
-  "name": "app-creator-tax",
-  "compatibility_date": "2026-12-26",
-  "assets": {
-    "directory": "./"
-  }
+"name": "app-creator-tax",
+"main": "worker.js",
+"compatibility_date": "2025-12-01",
+"assets": {
+"directory": "./",
+"binding": "ASSETS"
+}
 }
