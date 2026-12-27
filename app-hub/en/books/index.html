@@ -1,4 +1,136 @@
 
+<script>
+  /*
+   * ============================================================================
+   * [모바일 수정 전용 구역] 새 책 추가 · 5개 언어별 · 6개 서점 링크 관리
+   * - 아래 BOOKS 배열만 수정하면 5개 언어 전환, 표지 자동 매칭, 서점 버튼 숨김이 자동 작동합니다.
+   * - 표지 이미지 경로는 따로 적지 않아도 됩니다.
+   *   자동 규칙: ../../assets/covers/{id}_{lang}.jpg (로딩 실패 시 {id}_en.jpg 로 자동 대체)
+   * - URL이 빈 문자열("")인 서점 버튼은 화면에서 자동으로 숨겨집니다.
+   * ============================================================================
+   */
+  const BOOKS = [
+    {
+      id: "saltandsugarlie",
+      num: "#01",
+      type: "Full-Length Books",
+      topic: "Health & Physiology",
+      defaultLang: "en",
+      author: "InsightStudio",
+      asin: "B0HXM8Y2WQ",
+      editions: {
+        en: {
+          title: "The Salt & Sugar Lie",
+          subtitle: "Physiology-Backed Truths Behind Daily Hydration & Diet Myths",
+          summary: "Challenges the blanket advice behind low-sodium rules and hidden sugar traps through clear physiological mechanisms. A practical guide to reading your body's real signals and making smarter daily choices.",
+          formatMeta: "",
+          storeNote: "Smart links automatically route readers to their regional store.",
+          stores: {
+            amazon:     "https://mybook.to/SaltSugarLie-EN",
+            payhip:     "https://payhip.com/b/e3Mtd",
+            kobo:       "",
+            googlePlay: "",
+            gumroad:    "https://sunnythoughts.gumroad.com/l/salt-sugar-lie",
+            appleBooks: ""
+          }
+        },
+        es: {
+          title: "",
+          subtitle: "",
+          summary: "",
+          formatMeta: "",
+          storeNote: "",
+          stores: {
+            amazon:     "",
+            payhip:     "",
+            kobo:       "",
+            googlePlay: "",
+            gumroad:    "",
+            appleBooks: ""
+          }
+        },
+        de: {
+          title: "",
+          subtitle: "",
+          summary: "",
+          formatMeta: "",
+          storeNote: "",
+          stores: {
+            amazon:     "",
+            payhip:     "",
+            kobo:       "",
+            googlePlay: "",
+            gumroad:    "",
+            appleBooks: ""
+          }
+        },
+        fr: {
+          title: "",
+          subtitle: "",
+          summary: "",
+          formatMeta: "",
+          storeNote: "",
+          stores: {
+            amazon:     "",
+            payhip:     "",
+            kobo:       "",
+            googlePlay: "",
+            gumroad:    "",
+            appleBooks: ""
+          }
+        },
+        ja: {
+          title: "",
+          subtitle: "",
+          summary: "",
+          formatMeta: "",
+          storeNote: "",
+          stores: {
+            amazon:     "",
+            payhip:     "",
+            kobo:       "",
+            googlePlay: "",
+            gumroad:    "",
+            appleBooks: ""
+          }
+        }
+      }
+    }
+    /*
+    // [신간 추가용 빈 템플릿 — 아래 주석을 해제하고 값만 채우세요]
+    ,{
+      id: "newbookid",
+      num: "#02",
+      type: "Action Guides", // "Full-Length Books" 또는 "Action Guides"
+      topic: "Strategy",
+      defaultLang: "en",
+      author: "InsightStudio",
+      asin: "",
+      editions: {
+        en: {
+          title: "Book Title Here",
+          subtitle: "Subtitle Here",
+          summary: "Short summary here.",
+          formatMeta: "",
+          storeNote: "Smart links automatically route readers to their regional store.",
+          stores: {
+            amazon:     "",
+            payhip:     "",
+            kobo:       "",
+            googlePlay: "",
+            gumroad:    "",
+            appleBooks: ""
+          }
+        },
+        es: { title: "", subtitle: "", summary: "", formatMeta: "", storeNote: "", stores: { amazon: "", payhip: "", kobo: "", googlePlay: "", gumroad: "", appleBooks: "" } },
+        de: { title: "", subtitle: "", summary: "", formatMeta: "", storeNote: "", stores: { amazon: "", payhip: "", kobo: "", googlePlay: "", gumroad: "", appleBooks: "" } },
+        fr: { title: "", subtitle: "", summary: "", formatMeta: "", storeNote: "", stores: { amazon: "", payhip: "", kobo: "", googlePlay: "", gumroad: "", appleBooks: "" } },
+        ja: { title: "", subtitle: "", summary: "", formatMeta: "", storeNote: "", stores: { amazon: "", payhip: "", kobo: "", googlePlay: "", gumroad: "", appleBooks: "" } }
+      }
+    }
+    */
+  ];
+</script>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -433,6 +565,16 @@
 
     .store-note { margin-top: 10px; font-size: 0.72rem; color: var(--text-muted); line-height: 1.4; }
 
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-subtle);
+      border-radius: var(--radius-lg);
+      color: var(--text-muted);
+      font-size: 0.88rem;
+    }
+
     .ad-safe-container { margin: 28px 0 32px; padding-top: 4px; }
 
     .site-footer {
@@ -542,41 +684,24 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
-    const BOOKS_DATA = [
-      {
-        id: "salt-sugar-lie",
-        num: "#01",
-        type: "Full-Length Books",
-        topic: "Health & Physiology",
-        defaultLang: "en",
-        author: "InsightStudio",
-        asin: "B0HXM8Y2WQ",
-        editions: {
-          en: {
-            langLabel: "EN",
-            langNative: "English",
-            flag: "🌐",
-            title: "The Salt & Sugar Lie",
-            subtitle: "Physiology-Backed Truths Behind Daily Hydration & Diet Myths",
-            summary:
-              "Challenges the blanket advice behind low-sodium rules and hidden sugar traps through clear physiological mechanisms. A practical guide to reading your body's real signals and making smarter daily choices.",
-            coverUrl: "../../assets/covers/saltandsugarlie_en.jpg",
-            formatMeta: "",
-            storeNote: "Smart links automatically route readers to their regional store.",
-            stores: {
-              amazon: { label: "Amazon", url: "https://mybook.to/SaltSugarLie-EN" },
-              kobo: { label: "Rakuten Kobo", url: "" },
-              googlePlay: { label: "Google Play", url: "" },
-              appleBooks: { label: "Apple Books", url: "" },
-              payhip: { label: "Payhip (Direct)", url: "https://payhip.com/b/e3Mtd" },
-              gumroad: { label: "Gumroad (Direct)", url: "https://sunnythoughts.gumroad.com/l/salt-sugar-lie" }
-            }
-          }
-        }
-      }
-    ];
+    const LANG_ORDER = ["en", "es", "de", "fr", "ja"];
 
-    const LANG_ORDER = ["en", "ja", "es", "de", "fr"];
+    const LANG_META = {
+      en: { label: "EN", native: "English",  flag: "🌐" },
+      es: { label: "ES", native: "Español",  flag: "🇪🇸" },
+      de: { label: "DE", native: "Deutsch",  flag: "🇩🇪" },
+      fr: { label: "FR", native: "Français", flag: "🇫🇷" },
+      ja: { label: "JA", native: "日本語",    flag: "🇯🇵" }
+    };
+
+    const STORE_META = [
+      { key: "amazon",     label: "Amazon",           icon: "🛒", cls: "store-btn-primary" },
+      { key: "payhip",     label: "Payhip (Direct)",  icon: "💎", cls: "store-btn-secondary" },
+      { key: "kobo",       label: "Rakuten Kobo",     icon: "📘", cls: "store-btn-secondary" },
+      { key: "googlePlay", label: "Google Play",      icon: "▶️", cls: "store-btn-secondary" },
+      { key: "gumroad",    label: "Gumroad (Direct)", icon: "⚡", cls: "store-btn-secondary" },
+      { key: "appleBooks", label: "Apple Books",      icon: "🍎", cls: "store-btn-secondary" }
+    ];
 
     const state = {
       activeType: "All",
@@ -585,12 +710,26 @@
       selectedLangByBook: {}
     };
 
-    BOOKS_DATA.forEach((book) => {
-      const availableLangs = Object.keys(book.editions);
+    function getActiveEditionKeys(book) {
+      if (!book || !book.editions) return [];
+      return LANG_ORDER.filter((lk) => {
+        const ed = book.editions[lk];
+        if (!ed) return false;
+        const hasTitle = ed.title && ed.title.trim() !== "";
+        const hasAnyStore = ed.stores && Object.values(ed.stores).some((u) => {
+          const url = typeof u === "string" ? u : (u && u.url) || "";
+          return url.trim() !== "";
+        });
+        return hasTitle || hasAnyStore;
+      });
+    }
+
+    BOOKS.forEach((book) => {
+      const availableLangs = getActiveEditionKeys(book);
       state.selectedLangByBook[book.id] =
-        book.defaultLang && book.editions[book.defaultLang]
+        book.defaultLang && availableLangs.includes(book.defaultLang)
           ? book.defaultLang
-          : availableLangs[0];
+          : (availableLangs[0] || "en");
     });
 
     const filterBarEl = document.getElementById("categoryFilterBar");
@@ -609,7 +748,7 @@
 
     function getTopics() {
       const topics = new Set();
-      BOOKS_DATA.forEach((b) => {
+      BOOKS.forEach((b) => {
         if (b.topic && b.topic.trim()) topics.add(b.topic.trim());
       });
       return Array.from(topics);
@@ -689,22 +828,16 @@
       if (!stores) return "";
       const buttons = [];
 
-      const storeOrder = [
-        { key: "amazon", icon: "🛒", cls: "store-btn-primary" },
-        { key: "kobo", icon: "📘", cls: "store-btn-secondary" },
-        { key: "googlePlay", icon: "▶️", cls: "store-btn-secondary" },
-        { key: "appleBooks", icon: "🍎", cls: "store-btn-secondary" },
-        { key: "payhip", icon: "💎", cls: "store-btn-secondary" },
-        { key: "gumroad", icon: "⚡", cls: "store-btn-secondary" }
-      ];
+      STORE_META.forEach(({ key, label, icon, cls }) => {
+        const entry = stores[key];
+        const url = typeof entry === "string" ? entry : (entry && entry.url) || "";
+        const btnLabel = (typeof entry === "object" && entry && entry.label) ? entry.label : label;
 
-      storeOrder.forEach(({ key, icon, cls }) => {
-        const s = stores[key];
-        if (s && s.url && s.url.trim() !== "") {
+        if (url.trim() !== "") {
           buttons.push(`
-            <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" class="${cls}">
+            <a href="${escapeHtml(url.trim())}" target="_blank" rel="noopener noreferrer" class="${cls}">
               <span aria-hidden="true">${icon}</span>
-              <span>${escapeHtml(s.label)}</span>
+              <span>${escapeHtml(btnLabel)}</span>
             </a>
           `);
         }
@@ -713,32 +846,59 @@
       return buttons.length > 0 ? `<div class="stores-grid-2col">${buttons.join("")}</div>` : "";
     }
 
+    // 표지 자동 매칭: {id}_{lang}.jpg -> 실패 시 {id}_en.jpg -> 최종 실패 시 텍스트 폴백
+    window.handleCoverError = function (imgEl, bookId, safeTitle) {
+      const stage = imgEl.getAttribute("data-fallback-stage");
+      const fallbackEnUrl = `/assets/covers/${bookId}_en.jpg`;
+
+      if (!stage) {
+        imgEl.setAttribute("data-fallback-stage", "en");
+        if (!imgEl.src.endsWith(fallbackEnUrl)) {
+          imgEl.src = fallbackEnUrl;
+          return;
+        }
+      }
+      if (imgEl.parentElement) {
+        imgEl.parentElement.innerHTML =
+          `<div class="cover-fallback"><span class="fb-icon">📖</span><span class="fb-title">${safeTitle}</span></div>`;
+      }
+    };
+
     function renderBooks() {
       const q = state.searchQuery.trim().toLowerCase();
-      const filtered = BOOKS_DATA.filter((b) => {
+      const filtered = BOOKS.filter((b) => {
         const matchesType = state.activeType === "All" || b.type === state.activeType;
         const matchesTopic = state.activeTopic === "All" || b.topic === state.activeTopic;
         if (!matchesType || !matchesTopic) return false;
         if (!q) return true;
-        const activeLang = state.selectedLangByBook[b.id] || Object.keys(b.editions)[0];
-        const ed = b.editions[activeLang] || {};
+        const activeLang = state.selectedLangByBook[b.id] || "en";
+        const ed = (b.editions && b.editions[activeLang]) || {};
         const text = [b.num, b.type, b.topic, ed.title, ed.subtitle, ed.summary].join(" ").toLowerCase();
         return text.includes(q);
       });
 
+      if (filtered.length === 0) {
+        booksListEl.innerHTML = `<div class="empty-state">No books found matching your search or filter.</div>`;
+        return;
+      }
+
       booksListEl.innerHTML = filtered
         .map((book) => {
-          const langKeys = LANG_ORDER.filter((lk) => Boolean(book.editions[lk]));
-          const activeLang =
-            state.selectedLangByBook[book.id] && book.editions[state.selectedLangByBook[book.id]]
-              ? state.selectedLangByBook[book.id]
-              : langKeys[0];
-          const ed = book.editions[activeLang];
+          const langKeys = getActiveEditionKeys(book);
+          const activeLang = langKeys.includes(state.selectedLangByBook[book.id])
+            ? state.selectedLangByBook[book.id]
+            : (langKeys[0] || "en");
+          const ed = (book.editions && book.editions[activeLang]) || {};
+          const fallbackEn = (book.editions && book.editions.en) || {};
+
+          const displayTitle = ed.title || fallbackEn.title || book.id;
+          const displaySubtitle = ed.subtitle || "";
+          const displaySummary = ed.summary || fallbackEn.summary || "";
           const shareUrl = buildBookShareUrl(book.id, activeLang);
 
           const langTabsHtml = langKeys
             .map((lk) => {
-              const lEd = book.editions[lk];
+              const meta = LANG_META[lk] || { label: lk.toUpperCase(), native: "", flag: "🌐" };
               const isAct = lk === activeLang;
               return `
                 <button
@@ -748,22 +908,21 @@
                   data-lang-key="${escapeHtml(lk)}"
                   aria-pressed="${isAct}"
                 >
-                  <span><span aria-hidden="true">${escapeHtml(lEd.flag || "")}</span> ${escapeHtml(lEd.langLabel || lk.toUpperCase())}</span>
-                  ${lEd.langNative ? `<span class="lang-sub">${escapeHtml(lEd.langNative)}</span>` : ""}
+                  <span><span aria-hidden="true">${escapeHtml(meta.flag)}</span> ${escapeHtml(meta.label)}</span>
+                  ${meta.native ? `<span class="lang-sub">${escapeHtml(meta.native)}</span>` : ""}
                 </button>
               `;
             })
             .join("");
 
-          const safeTitle = escapeHtml(ed.title);
-          const coverHtml = ed.coverUrl
-            ? `<img
-                 src="${escapeHtml(ed.coverUrl)}"
-                 alt="${safeTitle} cover"
-                 loading="lazy"
-                 onerror="this.parentElement.innerHTML='<div class=&quot;cover-fallback&quot;><span class=&quot;fb-icon&quot;>📖</span><span class=&quot;fb-title&quot;>${safeTitle}</span></div>';"
-               />`
-            : `<div class="cover-fallback"><span class="fb-icon">📖</span><span class="fb-title">${safeTitle}</span></div>`;
+          const safeTitle = escapeHtml(displayTitle);
+          const autoCoverUrl = `/assets/covers/${encodeURIComponent(book.id)}_${encodeURIComponent(activeLang)}.jpg`;
+          const coverHtml = `<img
+            src="${escapeHtml(autoCoverUrl)}"
+            alt="${safeTitle} cover"
+            loading="lazy"
+            onerror="handleCoverError(this, '${escapeHtml(book.id)}', '${safeTitle}')"
+          />`;
 
           return `
             <article class="book-card" id="book-${escapeHtml(book.id)}" data-book-id="${escapeHtml(book.id)}">
@@ -794,8 +953,8 @@
                     <span class="badge-cat">${escapeHtml(book.topic)}</span>
                   </div>
                   <h2 class="book-title">${safeTitle}</h2>
-                  ${ed.subtitle ? `<p class="book-subtitle">${escapeHtml(ed.subtitle)}</p>` : ""}
-                  <p class="book-summary">${escapeHtml(ed.summary)}</p>
+                  ${displaySubtitle ? `<p class="book-subtitle">${escapeHtml(displaySubtitle)}</p>` : ""}
+                  <p class="book-summary">${escapeHtml(displaySummary)}</p>
                   ${ed.formatMeta ? `<span class="spec-pill">${escapeHtml(ed.formatMeta)}</span>` : ""}
                 </div>
               </div>
@@ -842,10 +1001,10 @@
         const langParam = params.get("lang");
         if (!bookId) return;
 
-        const targetBook = BOOKS_DATA.find((b) => b.id === bookId.trim());
+        const targetBook = BOOKS.find((b) => b.id === bookId.trim());
         if (!targetBook) return;
 
-        if (langParam && targetBook.editions[langParam.trim().toLowerCase()]) {
+        if (langParam && getActiveEditionKeys(targetBook).includes(langParam.trim().toLowerCase())) {
           state.selectedLangByBook[targetBook.id] = langParam.trim().toLowerCase();
           renderBooks();
         }
