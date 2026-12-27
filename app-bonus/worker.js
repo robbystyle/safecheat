@@ -19,6 +19,12 @@ const RSS_FEEDS = [
   { name: "Slickdeals", url: "https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1", isReddit: false },
   { name: "Doctor of Credit", url: "https://www.doctorofcredit.com/feed/", isReddit: false },
   { name: "DealNews Freebies", url: "https://www.dealnews.com/c142/Freebies/?rss=1", isReddit: false },
+  // TIER_1 / TIER_2 보강용 RSS (차단 없는 앱테크·보상·무료/캐시백 소스)
+  { name: "Swagbucks Blog", url: "https://www.swagbucks.com/blog/feed/", isReddit: false },
+  { name: "The Penny Hoarder", url: "https://www.thepennyhoarder.com/feed/", isReddit: false },
+  { name: "Hustler Money Blog", url: "https://hustlermoneyblog.com/feed/", isReddit: false },
+  { name: "Money Saving Mom", url: "https://moneysavingmom.com/feed/", isReddit: false },
+  { name: "Freebie Shark", url: "https://www.freebieshark.com/feed", isReddit: false },
 ];
 
 const TIER_BADGES = {
@@ -259,7 +265,8 @@ async function runCrawlPipeline(env) {
         reward_badge: ai.reward_badge || "",
         payout_method: ai.payout_method || "",
         no_id_needed: Boolean(ai.no_id_needed),
-        status: "pending",
+        // TIER_3(트래픽용)는 원문 링크 그대로 자동 게시, TIER_1/2만 관리자 검수 대기(pending)
+        status: ai.tier === "TIER_3_TRAFFIC" ? "active" : "pending",
       };
 
       const insertResp = await fetch(`${supabaseUrl}/rest/v1/events_global`, {
