@@ -94,6 +94,15 @@
   .leg-name { font-size: 0.8rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
   .leg-val { font-size: 0.95rem; font-weight: 800; }
+  .cmp-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 16px; }
+  .cmp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .cmp-title { font-size: 0.88rem; font-weight: 800; color: var(--text); }
+  .cmp-badge { background: #dcfce7; color: #166534; font-size: 0.78rem; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
+  .cmp-row { margin-bottom: 10px; }
+  .cmp-row:last-child { margin-bottom: 0; }
+  .cmp-meta { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; margin-bottom: 4px; color: #334155; }
+  .cmp-track { height: 14px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+  .cmp-fill { height: 100%; border-radius: 99px; transition: width 0.35s ease; }
   .btn-copy { width: 100%; background: #fff; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
   .affiliate-container { display: none; margin-top: 14px; }
   .cta-box { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 14px; display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -235,6 +244,31 @@
       </div>
     </div>
 
+    <div class="cmp-box" id="cmpBox">
+      <div class="cmp-head">
+        <span class="cmp-title" id="cmpTitle">W-8BEN Impact: Before (30%) vs After Treaty</span>
+        <span class="cmp-badge" id="cmpSave">+$0.00 saved</span>
+      </div>
+      <div class="cmp-row">
+        <div class="cmp-meta">
+          <span id="cmpBeforeLbl">Without W-8BEN (30% US tax)</span>
+          <span id="cmpBeforeVal">$0.00</span>
+        </div>
+        <div class="cmp-track">
+          <div class="cmp-fill" id="cmpBeforeBar" style="background:#ef4444;width:0%;"></div>
+        </div>
+      </div>
+      <div class="cmp-row">
+        <div class="cmp-meta">
+          <span id="cmpAfterLbl">With W-8BEN (Treaty rate)</span>
+          <span id="cmpAfterVal">$0.00</span>
+        </div>
+        <div class="cmp-track">
+          <div class="cmp-fill" id="cmpAfterBar" style="background:#10b981;width:0%;"></div>
+        </div>
+      </div>
+    </div>
+
     <button type="button" class="btn-copy" id="copyBtn" data-i18n="btn_copy">Copy Payout Summary</button>
 
     <div class="affiliate-container" id="affiliateContainer" data-app-id="02_creator_tax">
@@ -321,6 +355,10 @@ const PLAT_FEES = {
 const UI_STRINGS = {
   en: {
     deduction: 'Total Deduction', copied: 'Copied!',
+    cmp_title: 'W-8BEN Impact: Without (30%) vs With Treaty',
+    cmp_before: 'Without W-8BEN (30% US)',
+    cmp_after: 'With W-8BEN',
+    cmp_saved: 'saved',
     m_privacy_t: 'Privacy Policy',
     m_privacy_b: 'All calculations run locally in your browser. We do not collect or store your earnings or tax details.',
     m_terms_t: 'Terms & Disclaimer',
@@ -330,6 +368,10 @@ const UI_STRINGS = {
   },
   ko: {
     deduction: '총 실효 공제율', copied: '복사되었습니다!',
+    cmp_title: 'W-8BEN 제출 전(30%) vs 제출 후 실수령액 비교',
+    cmp_before: '미제출 (30% 원천징수)',
+    cmp_after: '제출 완료',
+    cmp_saved: '절약',
     m_privacy_t: '개인정보처리방침',
     m_privacy_b: '모든 계산은 브라우저 안에서만 처리되며 수익이나 세금 정보를 서버에 저장하지 않습니다.',
     m_terms_t: '이용약관 및 면책조항',
@@ -339,60 +381,100 @@ const UI_STRINGS = {
   },
   es: {
     deduction: 'Deducción total', copied: '¡Copiado!',
+    cmp_title: 'W-8BEN: Sin (30%) vs Con Tratado',
+    cmp_before: 'Sin W-8BEN (30% EE. UU.)',
+    cmp_after: 'Con W-8BEN',
+    cmp_saved: 'ahorrado',
     m_privacy_t: 'Privacidad', m_privacy_b: 'Todo se calcula localmente en tu navegador sin almacenar datos.',
     m_terms_t: 'Términos', m_terms_b: 'Estimación de referencia 2026; no es asesoría fiscal.',
     m_contact_t: 'Contacto', m_contact_b: 'Contacto: tapifykit@gmail.com'
   },
   de: {
     deduction: 'Gesamtabzug', copied: 'Kopiert!',
+    cmp_title: 'W-8BEN: Ohne (30%) vs Mit Abkommen',
+    cmp_before: 'Ohne W-8BEN (30% US)',
+    cmp_after: 'Mit W-8BEN',
+    cmp_saved: 'gespart',
     m_privacy_t: 'Datenschutz', m_privacy_b: 'Alle Berechnungen erfolgen lokal im Browser ohne Datenspeicherung.',
     m_terms_t: 'AGB', m_terms_b: 'Nur Referenzwerte 2026, keine Steuerberatung.',
     m_contact_t: 'Kontakt', m_contact_b: 'Kontakt: tapifykit@gmail.com'
   },
   ja: {
     deduction: '実質控除率', copied: 'コピーしました！',
+    cmp_title: 'W-8BEN 提出前(30%) vs 提出後 比較',
+    cmp_before: '未提出 (30% 源泉徴収)',
+    cmp_after: '提出済み',
+    cmp_saved: '節約',
     m_privacy_t: 'プライバシーポリシー', m_privacy_b: 'すべての計算はブラウザ内で完結し、サーバーに保存されません。',
     m_terms_t: '利用規約', m_terms_b: '2026年基準の参考試算であり税務アドバイスではありません。',
     m_contact_t: 'お問い合わせ', m_contact_b: 'お問い合わせ: tapifykit@gmail.com'
   },
   pt: {
     deduction: 'Dedução total', copied: 'Copiado!',
+    cmp_title: 'W-8BEN: Sem (30%) vs Com Tratado',
+    cmp_before: 'Sem W-8BEN (30% EUA)',
+    cmp_after: 'Com W-8BEN',
+    cmp_saved: 'economizado',
     m_privacy_t: 'Privacidade', m_privacy_b: 'Cálculo local no navegador sem armazenar dados.',
     m_terms_t: 'Termos', m_terms_b: 'Estimativa 2026 apenas para referência.',
     m_contact_t: 'Contato', m_contact_b: 'Contato: tapifykit@gmail.com'
   },
   fr: {
     deduction: 'Déduction totale', copied: 'Copié !',
+    cmp_title: 'W-8BEN : Sans (30%) vs Avec Convention',
+    cmp_before: 'Sans W-8BEN (30% US)',
+    cmp_after: 'Avec W-8BEN',
+    cmp_saved: 'économisé',
     m_privacy_t: 'Confidentialité', m_privacy_b: 'Calcul local dans votre navigateur sans sauvegarde.',
     m_terms_t: 'Conditions', m_terms_b: 'Estimation indicative 2026.',
     m_contact_t: 'Contact', m_contact_b: 'Contact : tapifykit@gmail.com'
   },
   id: {
     deduction: 'Total potongan', copied: 'Disalin!',
+    cmp_title: 'W-8BEN: Tanpa (30%) vs Dengan Perjanjian',
+    cmp_before: 'Tanpa W-8BEN (30% AS)',
+    cmp_after: 'Dengan W-8BEN',
+    cmp_saved: 'hemat',
     m_privacy_t: 'Privasi', m_privacy_b: 'Perhitungan dilakukan lokal di browser tanpa menyimpan data.',
     m_terms_t: 'Ketentuan', m_terms_b: 'Estimasi referensi 2026.',
     m_contact_t: 'Kontak', m_contact_b: 'Kontak: tapifykit@gmail.com'
   },
   hi: {
     deduction: 'कुल कटौती', copied: 'कॉपी किया गया!',
+    cmp_title: 'W-8BEN: बिना (30%) बनाम संधि के साथ',
+    cmp_before: 'W-8BEN बिना (30% US)',
+    cmp_after: 'W-8BEN के साथ',
+    cmp_saved: 'बचत',
     m_privacy_t: 'गोपनीयता', m_privacy_b: 'सभी गणनाएं केवल आपके ब्राउज़र में होती हैं।',
     m_terms_t: 'नियम', m_terms_b: 'यह केवल 2026 के अनुमान हैं।',
     m_contact_t: 'संपर्क', m_contact_b: 'संपर्क: tapifykit@gmail.com'
   },
   ar: {
     deduction: 'إجمالي الخصم', copied: 'تم النسخ!',
+    cmp_title: 'مقارنة W-8BEN: قبل (30%) مقابل بعد المعاهدة',
+    cmp_before: 'بدون W-8BEN (30%)',
+    cmp_after: 'مع W-8BEN',
+    cmp_saved: 'توفير',
     m_privacy_t: 'الخصوصية', m_privacy_b: 'تتم جميع الحسابات محليًا داخل متصفحك دون حفظ أي بيانات.',
     m_terms_t: 'الشروط', m_terms_b: 'تقديرات مرجعية لعام 2026 فقط.',
     m_contact_t: 'تواصل معنا', m_contact_b: 'للتواصل: tapifykit@gmail.com'
   },
   it: {
     deduction: 'Deduzione totale', copied: 'Copiato!',
+    cmp_title: 'W-8BEN: Senza (30%) vs Con Trattato',
+    cmp_before: 'Senza W-8BEN (30% USA)',
+    cmp_after: 'Con W-8BEN',
+    cmp_saved: 'risparmiato',
     m_privacy_t: 'Privacy', m_privacy_b: 'Calcoli eseguiti localmente nel browser senza salvare dati.',
     m_terms_t: 'Termini', m_terms_b: 'Stime indicative 2026.',
     m_contact_t: 'Contatti', m_contact_b: 'Contatti: tapifykit@gmail.com'
   },
   tr: {
     deduction: 'Toplam kesinti', copied: 'Kopyalandı!',
+    cmp_title: 'W-8BEN: Öncesi (%30) vs Anlaşma Sonrası',
+    cmp_before: 'W-8BEN olmadan (%30 ABD)',
+    cmp_after: 'W-8BEN ile',
+    cmp_saved: 'tasarruf',
     m_privacy_t: 'Gizlilik', m_privacy_b: 'Tüm hesaplamalar tarayıcınızda yerel olarak yapılır.',
     m_terms_t: 'Koşullar', m_terms_b: 'Sadece 2026 referans tahminleridir.',
     m_contact_t: 'İletişim', m_contact_b: 'İletişim: tapifykit@gmail.com'
@@ -564,6 +646,28 @@ function calc() {
   document.getElementById('segPlat').style.width = (platAmt / base * 100).toFixed(1) + '%';
   document.getElementById('segUs').style.width = (usTaxAmt / base * 100).toFixed(1) + '%';
   document.getElementById('segLocal').style.width = (localTaxAmt / base * 100).toFixed(1) + '%';
+
+  const cmpBox = document.getElementById('cmpBox');
+  if (country.code === 'US') {
+    cmpBox.style.display = 'none';
+  } else {
+    cmpBox.style.display = 'block';
+    const usNoW8 = afterPlat * 0.30;
+    const netBefore = Math.max(0, afterPlat - usNoW8) * (1 - localTaxPct / 100);
+    const usWithW8 = afterPlat * (usSharePct / 100) * (country.treaty / 100);
+    const netAfter = Math.max(0, afterPlat - usWithW8) * (1 - localTaxPct / 100);
+    const diff = Math.max(0, netAfter - netBefore);
+    const maxCmp = Math.max(netAfter, netBefore, 1);
+
+    document.getElementById('cmpTitle').textContent = t.cmp_title || UI_STRINGS.en.cmp_title;
+    document.getElementById('cmpBeforeLbl').textContent = t.cmp_before || UI_STRINGS.en.cmp_before;
+    document.getElementById('cmpAfterLbl').textContent = `${t.cmp_after || UI_STRINGS.en.cmp_after} (${country.treaty}%)`;
+    document.getElementById('cmpBeforeVal').textContent = fmt(netBefore);
+    document.getElementById('cmpAfterVal').textContent = fmt(netAfter);
+    document.getElementById('cmpSave').textContent = `+${fmt(diff)} ${t.cmp_saved || UI_STRINGS.en.cmp_saved}`;
+    document.getElementById('cmpBeforeBar').style.width = (netBefore / maxCmp * 100).toFixed(1) + '%';
+    document.getElementById('cmpAfterBar').style.width = (netAfter / maxCmp * 100).toFixed(1) + '%';
+  }
 }
 
 document.getElementById('calcBtn').onclick = calc;
@@ -587,4 +691,3 @@ loadAffiliates();
 </script>
 </body>
 </html>
-
