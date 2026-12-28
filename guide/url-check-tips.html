@@ -1,0 +1,79 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="naver-site-verification" content="55bac458a7c8ab6c4bdd13afb34095f9374654b2" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7077121241145427" crossorigin="anonymous"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>피싱 URL·가짜 도메인 3초 만에 판별하는 핵심 기술 | tapifykit.com</title>
+  <meta name="description" content="루트 도메인 읽기, 서브도메인 트릭, 하이픈(-) 및 오타 사칭, 도메인 개설일 확인 등 가짜 URL을 3초 만에 식별하는 방법을 소개합니다." />
+  <link rel="canonical" href="https://tapifykit.com/guide/url-check-tips.html" />
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.75; }
+    .nav { background: #fff; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; z-index: 50; }
+    .nav-in { max-width: 720px; margin: 0 auto; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; overflow-x: auto; }
+    .brand { font-weight: 800; font-size: 15px; color: #0f172a; text-decoration: none; white-space: nowrap; }
+    .nav-links { display: flex; gap: 14px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+    .nav-links a { color: #475569; text-decoration: none; }
+    .nav-links a:hover, .nav-links a.active { color: #2563eb; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; }
+    .card { background: #fff; padding: 30px 24px; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 2px 6px rgba(15,23,42,0.04); margin-bottom: 20px; }
+    .tag { display: inline-block; padding: 3px 10px; font-size: 12px; font-weight: 700; background: #dbeafe; color: #1d4ed8; border-radius: 999px; margin-bottom: 10px; }
+    h1 { font-size: 24px; font-weight: 800; color: #0f172a; margin-bottom: 12px; line-height: 1.35; }
+    h2 { font-size: 18px; font-weight: 800; color: #0f172a; margin: 24px 0 10px; }
+    p { font-size: 14.5px; color: #334155; margin-bottom: 12px; }
+    .code { font-family: monospace; background: #f1f5f9; padding: 12px 14px; border-radius: 10px; font-size: 13.5px; margin: 12px 0; }
+    .back-btn { display: inline-block; margin-top: 12px; padding: 10px 18px; background: #2563eb; color: #fff; font-weight: 700; font-size: 13.5px; border-radius: 9px; text-decoration: none; }
+    footer { text-align: center; font-size: 12.5px; color: #64748b; margin-top: 32px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
+    .f-links { display: flex; justify-content: center; gap: 16px; margin-bottom: 10px; flex-wrap: wrap; }
+    .f-links a { color: #475569; font-size: 12.5px; font-weight: 600; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-in">
+      <a href="/" class="brand">🛡️ 안전결제 판독기</a>
+      <div class="nav-links">
+        <a href="/guide/naver-pay.html" class="active">피싱 수법 백과</a>
+        <a href="/guide/account-freeze.html">피해 대처법</a>
+        <a href="/faq.html">자주 묻는 질문</a>
+        <a href="/about.html">소개·문의</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <article class="card">
+      <span class="tag">핵심 보안 기술</span>
+      <h1>피싱 URL·가짜 도메인 3초 만에 판별하는 핵심 기술</h1>
+      <p>복잡해 보이는 인터넷 주소(URL)도 읽는 규칙만 알면 3초 만에 진짜와 가짜를 구분할 수 있습니다.</p>
+
+      <h2>1. 뒤에서부터 첫 번째 슬래시(/) 앞을 보세요</h2>
+      <p>URL에서 가장 중요한 것은 <strong>루트 도메인</strong>입니다. 예를 들어 아래 두 주소를 비교해 보세요.</p>
+      <div class="code">
+        정상: https://order.pay.<strong style="color:#047857">naver.com</strong>/payments<br/>
+        가짜: https://pay.naver.com.<strong style="color:#dc2626">safe-order.net</strong>/payments
+      </div>
+      <p>가짜 주소는 앞부분에 <code>pay.naver.com</code>을 서브도메인처럼 끼워 넣어 공식 사이트로 착각하게 만들지만, 실제 소유주는 슬래시(/) 바로 앞의 <strong>safe-order.net</strong>입니다.</p>
+
+      <h2>2. 도메인 개설 경과일 확인하기</h2>
+      <p>피싱 사이트는 경찰의 차단과 신고를 피하기 위해 만들어졌다가 며칠 만에 폐쇄되는 경우가 많습니다. 대기업의 공식 결제 도메인은 수년~수십 년 전에 개설되었지만, 가짜 안전결제 링크는 대부분 최근 7일~30일 이내에 급조된 신생 도메인입니다.</p>
+
+      <a href="/" class="back-btn">← 메인 판독기로 직접 확인하기</a>
+    </article>
+
+    <footer>
+      <div class="f-links">
+        <a href="/about.html">사이트 소개 및 문의</a>
+        <a href="/privacy.html">개인정보처리방침</a>
+        <a href="/terms.html">이용약관 및 면책조항</a>
+        <a href="/faq.html">자주 묻는 질문</a>
+      </div>
+      <p>© 2026 tapifykit.com (안전결제 가짜 링크 판독기). All rights reserved.</p>
+    </footer>
+  </main>
+</body>
+</html>
