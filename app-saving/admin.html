@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>app-saving 관리자</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px 14px;
+    }
+    .wrap { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    h1 { font-size: 1.2rem; margin-bottom: 6px; }
+    p { font-size: 0.86rem; color: var(--muted); }
+    button {
+      margin-top: 12px;
+      width: 100%;
+      border: none;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 700;
+      padding: 11px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    pre {
+      margin-top: 12px;
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+    ul { padding-left: 18px; margin-top: 8px; font-size: 0.84rem; color: var(--muted); }
+    li { margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>app-saving 수동 수집 실행</h1>
+      <p>Cloudflare Worker의 네이버 API 허브 수집 및 RADAR 집계를 즉시 1회 실행합니다.</p>
+      <button id="runBtn">지금 수집 실행</button>
+      <pre id="resultBox">대기 중...</pre>
+    </div>
+
+    <div class="card">
+      <h1>배포 체크리스트</h1>
+      <ul>
+        <li><code>SUPABASE_URL</code> / <code>SUPABASE_SERVICE_ROLE_KEY</code> 설정</li>
+        <li><code>NAVER_API_HUB_URL</code> 또는 <code>NAVER_CLIENT_ID</code>·<code>NAVER_CLIENT_SECRET</code> 설정</li>
+        <li><code>TELEGRAM_BOT_TOKEN</code> / <code>TELEGRAM_CHAT_ID</code> / <code>RADAR_SITE_LABEL=KR</code> 설정</li>
+        <li><code>COUPANG_PARTNERS_SIMPLE_URL</code> 발급 링크 입력</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const runBtn = document.getElementById("runBtn");
+    const resultBox = document.getElementById("resultBox");
+
+    runBtn.addEventListener("click", async () => {
+      runBtn.disabled = true;
+      resultBox.textContent = "수집 실행 중...";
+      try {
+        const resp = await fetch("/api/run-crawl", { method: "POST" });
+        const data = await resp.json();
+        resultBox.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        resultBox.textContent = "오류: " + (err.message || String(err));
+      } finally {
+        runBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
