@@ -134,7 +134,12 @@ Classify the post into one of:
 Rules for fields (if NOT DROP):
 - Remove the original author's personal referral code/links completely.
 - title: Natural English starting with "[Global]" or "[US]".
-- category: One of "Top Sign-Up ($10+)", "1-Min Tasks", "100% Freebies", "PayPal / Instant".
+- category: MUST be strictly one of "Top Sign-Up ($10+)", "1-Min Tasks", "100% Freebies", "PayPal / Instant", "Hot Deals":
+  * "Hot Deals": Paid shopping discounts, price drops, coupons, clearance deals (e.g. "$32 OFF", Amazon/Best Buy deals requiring purchase).
+  * "100% Freebies": No-purchase-needed freebies, free samples, sweepstakes, giveaways, SNS events, free games.
+  * "Top Sign-Up ($10+)": ONLY for TIER_1_DIRECT or TIER_2_GPT sign-up bonuses with payout >= $10. NEVER use for TIER_3_TRAFFIC or freebies/sweepstakes.
+  * "1-Min Tasks": Quick tasks, surveys, or low-effort micro-bonuses.
+  * "PayPal / Instant": PayPal/instant-payout reward apps and cashback.
 - reward: Short English reward headline (e.g. "$10 Sign-Up Bonus" or "Free Game").
 - reward_value: Numeric USD estimate (e.g. 10.00, 0 if unknown/freebie).
 - reward_badge: Short badge text (e.g. "+$10.00 · 3 mins" or "FREE · 1 min").
@@ -250,8 +255,20 @@ async function runCrawlPipeline(env) {
         continue;
       }
 
+      // 카테고리 안전장치: TIER_3_TRAFFIC은 절대 Top Sign-Up ($10+)에 들어가지 않도록 차단
+      let safeCategory = ai.category || (ai.tier === "TIER_1_DIRECT" ? "Top Sign-Up ($10+)" : "1-Min Tasks");
+      const allowedCategories = ["Top Sign-Up ($10+)", "1-Min Tasks", "100% Freebies", "PayPal / Instant", "Hot Deals"];
+      if (!allowedCategories.includes(safeCategory)) {
+        safeCategory = ai.tier === "TIER_3_TRAFFIC" ? "100% Freebies" : "1-Min Tasks";
+      }
+      if (ai.tier === "TIER_3_TRAFFIC" && safeCategory === "Top Sign-Up ($10+)") {
+        const textHint = `${item.title || ""} ${ai.title || ""} ${ai.reward || ""} ${ai.reward_badge || ""}`.toLowerCase();
+        const isFreebieOrGiveaway = /(freebie|giveaway|sweepstakes|raffle|contest|sample|free game)/i.test(textHint);
+        safeCategory = isFreebieOrGiveaway ? "100% Freebies" : "Hot Deals";
+      }
+
       const payload = {
-        category: ai.category || (ai.tier === "TIER_1_DIRECT" ? "Top Sign-Up ($10+)" : "1-Min Tasks"),
+        category: safeCategory,
         title: ai.title || `[US] ${item.title}`,
         reward: ai.reward || ai.reward_badge || "Bonus",
         summary: ai.summary || "",
