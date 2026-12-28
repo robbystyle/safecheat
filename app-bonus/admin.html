@@ -205,6 +205,12 @@
       if (codeEl && code) codeEl.value = code;
     }
 
+    function togglePresetVisibility(eventId, categoryValue) {
+      const wrap = document.getElementById('preset-wrap-' + eventId);
+      if (!wrap) return;
+      wrap.style.display = categoryValue === 'Hot Deals' ? 'none' : 'block';
+    }
+
     function renderAdminPage() {
       const container = document.getElementById('admin-event-container');
       const totalPages = Math.max(1, Math.ceil(currentFiltered.length / ADMIN_PAGE_SIZE));
@@ -242,7 +248,7 @@
           </div>
 
           <label style="font-size:11px;font-weight:bold;color:#555;">카테고리</label>
-          <select id="edit-cat-${ev.id}" style="width:100%;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;">
+          <select id="edit-cat-${ev.id}" onchange="togglePresetVisibility('${ev.id}', this.value)" style="width:100%;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;">
             ${['Top Sign-Up ($10+)', '1-Min Tasks', '100% Freebies', 'PayPal / Instant', 'Hot Deals'].map((c) =>
               `<option value="${c}" ${ev.category === c ? 'selected' : ''}>${c === 'Hot Deals' ? '🏷️ Hot Deals' : c}</option>`
             ).join('')}
@@ -265,8 +271,10 @@
           <label style="font-size:11px;font-weight:bold;color:#555;">본문 (<code>---DETAILS---</code> 위: 3줄 요약 / 아래: Step 1~4 가이드)</label>
           <textarea id="edit-summary-${ev.id}" style="width:100%;height:120px;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;font-size:12px;">${escapeHtml(ev.summary || '')}</textarea>
 
-          <label style="font-size:11px;font-weight:bold;color:#555;">추천 링크 원클릭 프리셋</label>
-          <div class="preset-row">${presetButtons}</div>
+          <div id="preset-wrap-${ev.id}" style="display:${ev.category === 'Hot Deals' ? 'none' : 'block'};">
+            <label style="font-size:11px;font-weight:bold;color:#555;">추천 링크 원클릭 프리셋</label>
+            <div class="preset-row">${presetButtons}</div>
+          </div>
 
           <label style="font-size:11px;font-weight:bold;color:#555;">이동 링크 (URL)</label>
           <input type="text" id="edit-link-${ev.id}" value="${escapeHtml(ev.url || '')}" placeholder="https://..." style="width:100%;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
@@ -275,47 +283,59 @@
           <input type="text" id="edit-ref-${ev.id}" value="${escapeHtml(ev.referral_code || '')}" placeholder="없으면 비워두세요" style="width:100%;padding:8px;margin-bottom:12px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
 
           <div style="display:flex;gap:8px;">
-            <button onclick="publishEvent('${ev.id}')" style="flex:2;background:#16a34a;color:#fff;padding:10px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">🚀 승인 및 최종 게시</button>
-            <button onclick="deleteEvent('${ev.id}')" style="flex:1;background:#dc2626;color:#fff;padding:10px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">🗑️ 삭제</button>
+            <button type="button" onclick="publishEvent('${ev.id}')" style="flex:1;background:#16a34a;color:white;padding:10px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">승인 및 최종 게시</button>
+            <button type="button" onclick="deleteEvent('${ev.id}')" style="width:90px;background:#ef4444;color:white;padding:10px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">삭제</button>
           </div>
         `;
         container.appendChild(card);
       });
 
-      const pag = document.getElementById('admin-pagination');
-      pag.innerHTML = '';
+      const pagEl = document.getElementById('admin-pagination');
+      pagEl.innerHTML = '';
       if (totalPages > 1) {
         for (let p = 1; p <= totalPages; p++) {
-          pag.innerHTML += `<button type="button" class="admin-page-btn ${p === currentPage ? 'active' : ''}" onclick="currentPage=${p};renderAdminPage();window.scrollTo({top:0,behavior:'smooth'});">${p}</button>`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `admin-page-btn ${p === currentPage ? 'active' : ''}`;
+          btn.textContent = p;
+          btn.onclick = () => {
+            currentPage = p;
+            renderAdminPage();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          };
+          pagEl.appendChild(btn);
         }
       }
     }
 
-    async function publishEvent(id) {
-      const updateData = {
-        category: document.getElementById('edit-cat-' + id).value,
-        title: document.getElementById('edit-title-' + id).value.trim(),
-        reward_badge: document.getElementById('edit-badge-' + id).value.trim(),
-        reward_value: Number(document.getElementById('edit-val-' + id).value || 0),
-        summary: document.getElementById('edit-summary-' + id).value.trim(),
-        url: document.getElementById('edit-link-' + id).value.trim(),
-        referral_code: document.getElementById('edit-ref-' + id).value.trim() || null,
+    async function publishEvent(eventId) {
+      const payload = {
+        category: document.getElementById('edit-cat-' + eventId).value,
+        title: document.getElementById('edit-title-' + eventId).value.trim(),
+        reward_badge: document.getElementById('edit-badge-' + eventId).value.trim(),
+        reward_value: Number(document.getElementById('edit-val-' + eventId).value || 0),
+        summary: document.getElementById('edit-summary-' + eventId).value,
+        url: document.getElementById('edit-link-' + eventId).value.trim(),
+        referral_code: document.getElementById('edit-ref-' + eventId).value.trim() || null,
         status: 'active',
       };
-      const { error } = await db.from('events_global').update(updateData).eq('id', id);
+      const { error } = await db.from('events_global').update(payload).eq('id', eventId);
       if (error) {
-        alert('게시 실패: ' + error.message);
-      } else {
-        alert('승인 및 게시되었습니다!');
-        loadAdminEvents();
+        alert('게시 오류: ' + error.message);
+        return;
       }
+      alert('승인 및 게시 완료!');
+      loadAdminEvents();
     }
 
-    async function deleteEvent(id) {
-      if (!confirm('이 이벤트를 삭제하시겠습니까?')) return;
-      const { error } = await db.from('events_global').delete().eq('id', id);
-      if (error) alert('삭제 실패: ' + error.message);
-      else loadAdminEvents();
+    async function deleteEvent(eventId) {
+      if (!confirm('정말 삭제하시겠습니까?')) return;
+      const { error } = await db.from('events_global').delete().eq('id', eventId);
+      if (error) {
+        alert('삭제 오류: ' + error.message);
+        return;
+      }
+      loadAdminEvents();
     }
   </script>
 </body>
