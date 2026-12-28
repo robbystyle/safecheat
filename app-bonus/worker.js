@@ -12,6 +12,15 @@ const DEFAULT_WEBAPP_BASE_URL = "https://bonus.tapifykit.com";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash-lite";
 
+// 승인된 상점 도메인별 딥링크 규칙표 (나중에 승인된 도메인 규칙만 추가하세요)
+// 예: "walmart.com": (cleanUrl) => `https://...&u=${encodeURIComponent(cleanUrl)}`
+const AFFILIATE_RULES = {};
+
+const TRACKING_PARAMS = new Set([
+  "tag", "linkcode", "camp", "creative", "creativeasin",
+  "affid", "irclickid", "irgwc", "awc", "cjevent", "ref", "ref_",
+]);
+
 const RSS_FEEDS = [
   { name: "Slickdeals", url: "https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1", isReddit: false },
   { name: "Doctor of Credit", url: "https://www.doctorofcredit.com/feed/", isReddit: false },
@@ -82,6 +91,56 @@ function parseRssXml(xmlText, sourceName) {
     }
   }
   return items;
+}
+
+async function resolveFinalUrl(rawUrl) {
+  if (!rawUrl) return "";
+  try {
+    const resp = await fetch(rawUrl, {
+      method: "GET",
+      redirect: "follow",
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; GlobalBeermoneyCurator/1.0)" },
+    });
+    return resp.url || rawUrl;
+  } catch (_) {
+    return "";
+  }
+}
+
+function stripTrackingParams(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    const keysToDelete = [];
+    for (const key of parsed.searchParams.keys()) {
+      const lower = key.toLowerCase();
+      if (lower.startsWith("utm_") || TRACKING_PARAMS.has(lower)) {
+        keysToDelete.push(key);
+      }
+    }
+    keysToDelete.forEach((k) => parsed.searchParams.delete(k));
+    return parsed.toString();
+  } catch (_) {
+    return "";
+  }
+}
+
+function matchAffiliateDeepLink(cleanUrl) {
+  if (!cleanUrl) return null;
+  try {
+    const hostname = new URL(cleanUrl).hostname.toLowerCase().replace(/^www\./, "");
+    for (const [domain, rule] of Object.entries(AFFILIATE_RULES)) {
+      const normalizedDomain = domain.toLowerCase().replace(/^www\./, "");
+      if (hostname === normalizedDomain || hostname.endsWith(`.${normalizedDomain}`)) {
+        if (typeof rule === "function") {
+          const built = rule(cleanUrl);
+          if (built) return built;
+        } else if (typeof rule === "string" && rule.trim()) {
+          return rule.replace("{URL}", encodeURIComponent(cleanUrl));
+        }
+      }
+    }
+  } catch (_) {}
+  return null;
 }
 
 async function fetchExistingUrlsSet(env) {
@@ -267,6 +326,29 @@ async function runCrawlPipeline(env) {
         safeCategory = isFreebieOrGiveaway ? "100% Freebies" : "Hot Deals";
       }
 
+      let finalTier = ai.tier;
+      let finalUrl = ai.tier === "TIER_3_TRAFFIC" ? item.link : "";
+      let finalStatus = ai.tier === "TIER_3_TRAFFIC" ? "active" : "pending";
+
+      // Hot Deals 전용: 최종 상품 URL 추적 -> 추적 파라미터 제거 -> AFFILIATE_RULES 딥링크 변환
+      if (safeCategory === "Hot Deals") {
+        const resolvedUrl = await resolveFinalUrl(item.link);
+        const cleanUrl = stripTrackingParams(resolvedUrl);
+        const deepLink = matchAffiliateDeepLink(cleanUrl);
+
+        if (deepLink) {
+          // 승인 상점 딥링크 매칭 성공 시 TIER_3가 아닌 등급으로 즉시 자동 게시 (Save Extra 숨김)
+          finalTier = "TIER_2_GPT";
+          finalUrl = deepLink;
+          finalStatus = "active";
+        } else {
+          // 미승인 상점이거나 최종 URL 추출 실패 시 대기함(PENDING)으로 보내지 않고 TIER_3 자동 게시
+          finalTier = "TIER_3_TRAFFIC";
+          finalUrl = cleanUrl || item.link;
+          finalStatus = "active";
+        }
+      }
+
       const payload = {
         category: safeCategory,
         title: ai.title || `[US] ${item.title}`,
@@ -274,18 +356,19 @@ async function runCrawlPipeline(env) {
         summary: ai.summary || "",
         referral_code: null,
         end_date: ai.end_date || null,
-        url: ai.tier === "TIER_3_TRAFFIC" ? item.link : "",
+        url: finalUrl,
         original_url: item.link,
-        tier: ai.tier,
-        monetization_badge: ai.monetization_badge || TIER_BADGES[ai.tier] || TIER_BADGES.TIER_2_GPT,
+        tier: finalTier,
+        monetization_badge: finalTier !== ai.tier
+          ? (TIER_BADGES[finalTier] || TIER_BADGES.TIER_3_TRAFFIC)
+          : (ai.monetization_badge || TIER_BADGES[finalTier] || TIER_BADGES.TIER_2_GPT),
         korean_summary: ai.korean_summary || "",
         korean_operator_guide: ai.korean_operator_guide || "",
         reward_value: Number(ai.reward_value || 0) || 0,
         reward_badge: ai.reward_badge || "",
         payout_method: ai.payout_method || "",
         no_id_needed: Boolean(ai.no_id_needed),
-        // TIER_3(트래픽용)는 원문 링크 그대로 자동 게시, TIER_1/2만 관리자 검수 대기(pending)
-        status: ai.tier === "TIER_3_TRAFFIC" ? "active" : "pending",
+        status: finalStatus,
       };
 
       const insertResp = await fetch(`${supabaseUrl}/rest/v1/events_global`, {
