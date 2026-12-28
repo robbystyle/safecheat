@@ -266,6 +266,49 @@
     text-decoration: underline;
   }
 
+  /* 7-day expired Hot Deals notice badge */
+  .expired-notice {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #92400e;
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .expired-notice a {
+    color: #b45309;
+    font-weight: 800;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  .footer-links {
+    margin-top: 8px;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .footer-links button {
+    background: none;
+    border: none;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .local-note {
+    font-size: 11px;
+    color: #64748b;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    line-height: 1.4;
+  }
+
   /* Tier 3 -> Tier 1/2 Conversion Toast Banner */
   .upsell-toast {
     position: fixed;
@@ -320,7 +363,7 @@
 
   <div class="tracker-bar">
     <div class="tracker-info" id="trackerDisplay">
-      💰 My Tracked Rewards | Today: <span>$0.00</span> · Total: <span>$0.00</span>
+      Personal Tracker | Today: <span>$0.00</span> · Total: <span>$0.00</span>
     </div>
     <button type="button" class="btn-history" id="openHistoryBtn">📋 My History (0)</button>
   </div>
@@ -351,22 +394,41 @@
 </main>
 
 <footer class="site-footer">
-  Disclosure: This post may contain affiliate/referral links. We may earn a commission at no extra cost to you.
+  <div>Disclosure: This post may contain affiliate/referral links. We may earn a commission at no extra cost to you.</div>
+  <div class="footer-links">
+    <button type="button" data-info-modal="about">About</button>
+    <button type="button" data-info-modal="privacy">Privacy Policy</button>
+    <button type="button" data-info-modal="contact">Contact</button>
+  </div>
 </footer>
 
 <!-- Floating Upsell Toast -->
 <div class="upsell-toast" id="upsellToast" role="button" tabindex="0">
-  🎉 Deal tracked! Want to earn actual cash next? <span class="upsell-toast-link">View Top Sign-Up Offers ($10+) →</span>
+  Added to your personal log. Want to earn actual cash next? <span class="upsell-toast-link">View Top Sign-Up Offers ($10+) →</span>
+</div>
+
+<!-- Info Modal (About / Privacy / Contact) -->
+<div class="modal-overlay" id="infoModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span id="infoModalTitle">About PerkDrop</span>
+      <button type="button" class="modal-close" id="closeInfoBtn">✕</button>
+    </div>
+    <div class="modal-body" id="infoModalBody" style="font-size:13px;line-height:1.6;color:#334155;"></div>
+  </div>
 </div>
 
 <!-- History Modal -->
 <div class="modal-overlay" id="historyModal">
   <div class="modal-box">
     <div class="modal-header">
-      <span>📋 My Tracked History</span>
+      <span>📋 My History (Local Only)</span>
       <button type="button" class="modal-close" id="closeHistoryBtn">✕</button>
     </div>
-    <div class="modal-body" id="historyList"></div>
+    <div class="modal-body">
+      <div class="local-note">Stored locally in your browser to track your own sign-ups — PerkDrop does not issue payouts.</div>
+      <div id="historyList" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </div>
   </div>
 </div>
 
@@ -443,7 +505,7 @@
     const display = document.getElementById('trackerDisplay');
     const histBtn = document.getElementById('openHistoryBtn');
     if (display) {
-      display.innerHTML = `💰 My Tracked Rewards | Today: <span>$${todaySum.toFixed(2)}</span> · Total: <span>$${totalSum.toFixed(2)}</span>`;
+      display.innerHTML = `Personal Tracker | Today: <span>$${todaySum.toFixed(2)}</span> · Total: <span>$${totalSum.toFixed(2)}</span>`;
     }
     if (histBtn) {
       histBtn.textContent = `📋 My History (${history.length})`;
@@ -526,6 +588,11 @@
     }
 
     list.sort((a, b) => {
+      // is_pinned: true 상시 오퍼는 Top Tier와 Newest 정렬 모두에서 항상 최상단 고정
+      const aPinned = a.is_pinned ? 1 : 0;
+      const bPinned = b.is_pinned ? 1 : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
+
       if (sortMode === 'featured') {
         const aTop = a.tier === 'TIER_1_DIRECT' ? 1 : 0;
         const bTop = b.tier === 'TIER_1_DIRECT' ? 1 : 0;
@@ -551,11 +618,13 @@
       const cleanTitle = String(ev.title || '').replace(/^\[(Global|US)\]\s*/i, '');
       const rewardBadge = ev.reward_badge || (Number(ev.reward_value || 0) > 0 ? `+$${Number(ev.reward_value).toFixed(2)}` : ev.reward || 'Deal');
       const myVote = userVotes[idStr] || '';
+      const isOldHotDeal = !ev.is_pinned && ev.category === 'Hot Deals' && (Date.now() - (Date.parse(ev.created_at || 0) || Date.now()) > 7 * 24 * 60 * 60 * 1000);
 
       const card = document.createElement('article');
       card.className = `card ${isDone ? 'is-done' : ''}`;
       card.innerHTML = `
         <div class="badge-row">
+          ${ev.is_pinned ? '<span class="badge badge-top">📌 PINNED</span>' : ''}
           ${ev.tier === 'TIER_1_DIRECT' ? '<span class="badge badge-top">🔥 TOP PICK</span>' : ''}
           <span class="badge badge-region">${escapeHtml(regionBadge)}</span>
           <span class="badge badge-reward">${escapeHtml(rewardBadge)}</span>
@@ -563,6 +632,12 @@
           ${ev.no_id_needed ? '<span class="badge badge-noid">No ID Needed</span>' : ''}
         </div>
         <h2 class="title">${escapeHtml(cleanTitle)}</h2>
+        ${isOldHotDeal ? `
+          <div class="expired-notice">
+            ⏳ Posted over 7 days ago — price or stock may have changed. Check the latest deals below.
+            <a data-jump-hotdeals="1">View latest Hot Deals →</a>
+          </div>
+        ` : ''}
         ${tldr ? `<div class="tldr-box">${escapeHtml(tldr)}</div>` : ''}
         ${(ev.tier === 'TIER_3_TRAFFIC' && ev.category === 'Hot Deals') ? `
           <div class="cashback-tip">
@@ -742,7 +817,43 @@
       const voteBtn = e.target.closest('[data-vote-id]');
       if (voteBtn) {
         handleVoteClick(voteBtn.dataset.voteId, voteBtn.dataset.voteType);
+        return;
       }
+
+      if (e.target.closest('[data-jump-hotdeals]')) {
+        selectCategory('Hot Deals');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    // Footer Info Modal (About / Privacy Policy / Contact)
+    const INFO_CONTENT = {
+      about: {
+        title: 'About PerkDrop',
+        body: '<p>PerkDrop curates daily sign-up bonuses, reward app promotions, official freebies, and hot shopping deals for global users. We do not directly issue cash payouts; all rewards are fulfilled by the respective third-party platforms.</p>',
+      },
+      privacy: {
+        title: 'Privacy Policy',
+        body: '<p>PerkDrop does not require account registration or store your personal reward log on our servers. Your completed checklist and tracked totals are saved locally in your browser via <code>localStorage</code>. External merchant links may use affiliate tracking cookies.</p>',
+      },
+      contact: {
+        title: 'Contact Us',
+        body: '<p>For partnership inquiries, deal corrections, or removal requests, please email us at:<br><strong>contact@tapifykit.com</strong></p>',
+      },
+    };
+    const infoModal = document.getElementById('infoModal');
+    document.querySelectorAll('[data-info-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const entry = INFO_CONTENT[btn.dataset.infoModal];
+        if (!entry) return;
+        document.getElementById('infoModalTitle').textContent = entry.title;
+        document.getElementById('infoModalBody').innerHTML = entry.body;
+        infoModal.classList.add('open');
+      });
+    });
+    document.getElementById('closeInfoBtn').addEventListener('click', () => infoModal.classList.remove('open'));
+    infoModal.addEventListener('click', (e) => {
+      if (e.target === infoModal) infoModal.classList.remove('open');
     });
   });
 </script>
