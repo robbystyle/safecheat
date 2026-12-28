@@ -168,6 +168,162 @@ function escapeHtmlServer(str) {
     .replace(/>/g, "&gt;");
 }
 
+// 타인 추천 코드/링크 포함 여부 감지
+const REFERRAL_KEYWORD_REGEX = /(추천인|추천코드|초대코드|referral\s*code|invite\s*code|referral\s*link|invite\s*link)/i;
+
+function hasExternalReferral(item) {
+  const combined = `${item.title || ""} ${item.description || ""} ${item.link || ""}`;
+  return REFERRAL_KEYWORD_REGEX.test(combined);
+}
+
+function normalizeServiceFromItem(item) {
+  try {
+    const host = new URL(item.link).hostname.toLowerCase().replace(/^www\./, "");
+    const parts = host.split(".");
+    const baseName = parts.length >= 2 ? parts[parts.length - 2] : host;
+    const isAggregator = /(slickdeals|dealnews|doctorofcredit|freebieshark|moneysavingmom|thepennyhoarder|reddit)/i.test(baseName);
+    if (!isAggregator && baseName) {
+      return { key: baseName, name: baseName.charAt(0).toUpperCase() + baseName.slice(1) };
+    }
+  } catch (_) {}
+
+  const cleaned = String(item.title || "")
+    .replace(/^\[(Global|US)\]\s*/i, "")
+    .replace(/[^\w\s]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .join(" ");
+  const key = (cleaned || "unknown").toLowerCase().replace(/\s+/g, "-");
+  return { key, name: cleaned || "Unknown Service" };
+}
+
+async function sendTelegramRadarAlert(env, siteLabel, serviceName, hitCount, sampleUrl) {
+  const token = (env.TELEGRAM_BOT_TOKEN || "").trim();
+  const chatId = (env.TELEGRAM_CHAT_ID || "").trim();
+  if (!token || !chatId) return false;
+
+  const text = `[${siteLabel} RADAR] ${serviceName} | 최근 14일 ${hitCount}건 감지 | ${sampleUrl || ""}`.trim();
+  try {
+    const resp = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
+    });
+    return resp.ok;
+  } catch (_) {
+    return false;
+  }
+}
+
+async function cleanupOldRadarEntries(supabaseUrl, serviceKey) {
+  const cutoffIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  await fetch(`${supabaseUrl}/rest/v1/radar_global?last_seen_at=lt.${encodeURIComponent(cutoffIso)}`, {
+    method: "DELETE",
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  }).catch(() => {});
+}
+
+async function fetchUpperTierKeywords(supabaseUrl, serviceKey) {
+  const keywords = new Set();
+  try {
+    const resp = await fetch(
+      `${supabaseUrl}/rest/v1/events_global?select=title,url&tier=in.(TIER_1_DIRECT,TIER_2_GPT)&limit=500`,
+      { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
+    );
+    if (!resp.ok) return keywords;
+    const rows = await resp.json();
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (row.title) keywords.add(String(row.title).toLowerCase());
+      if (row.url) {
+        try {
+          const host = new URL(row.url).hostname.toLowerCase().replace(/^www\./, "");
+          keywords.add(host);
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+  return keywords;
+}
+
+async function recordRadarHit(env, supabaseUrl, serviceKey, item, upperTierKeywords) {
+  const { key, name } = normalizeServiceFromItem(item);
+  // 이미 상위 티어(TIER_1/TIER_2)에 등록된 서비스는 집계에서 자동 제외
+  for (const kw of upperTierKeywords) {
+    if (kw.includes(key)) return;
+  }
+
+  const siteLabel = (env.RADAR_SITE_LABEL || "GLOBAL").trim().toUpperCase();
+  const nowIso = new Date().toISOString();
+
+  const existingResp = await fetch(
+    `${supabaseUrl}/rest/v1/radar_global?service_key=eq.${encodeURIComponent(key)}&limit=1`,
+    { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
+  );
+  const existingRows = existingResp.ok ? await existingResp.json() : [];
+  const existing = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0] : null;
+
+  let nextCount = 1;
+  let lastNotifiedAt = null;
+  let shouldNotify = false;
+
+  if (existing) {
+    const isWithin14Days = existing.last_seen_at && !isOlderThanDays(existing.last_seen_at, 14);
+    nextCount = isWithin14Days ? Number(existing.hit_count || 0) + 1 : 1;
+    lastNotifiedAt = existing.last_notified_at || null;
+    const notifyExpired = !lastNotifiedAt || isOlderThanDays(lastNotifiedAt, 14);
+    shouldNotify = nextCount >= 3 && notifyExpired;
+
+    await fetch(`${supabaseUrl}/rest/v1/radar_global?id=eq.${encodeURIComponent(existing.id)}`, {
+      method: "PATCH",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        hit_count: nextCount,
+        last_seen_at: nowIso,
+        sample_url: item.link,
+        site_label: siteLabel,
+      }),
+    });
+
+    if (shouldNotify) {
+      const sent = await sendTelegramRadarAlert(env, siteLabel, existing.service_name || name, nextCount, item.link);
+      if (sent) {
+        await fetch(`${supabaseUrl}/rest/v1/radar_global?id=eq.${encodeURIComponent(existing.id)}`, {
+          method: "PATCH",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ last_notified_at: nowIso }),
+        });
+      }
+    }
+  } else {
+    await fetch(`${supabaseUrl}/rest/v1/radar_global`, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        service_key: key,
+        service_name: name,
+        site_label: siteLabel,
+        hit_count: 1,
+        last_seen_at: nowIso,
+        sample_url: item.link,
+      }),
+    });
+  }
+}
+
 async function fetchTodayHotDealsCount(env) {
   const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
   const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
@@ -307,6 +463,8 @@ async function runCrawlPipeline(env) {
   }
 
   const existingUrls = await fetchExistingUrlsSet(env);
+  await cleanupOldRadarEntries(supabaseUrl, serviceKey);
+  const upperTierKeywords = await fetchUpperTierKeywords(supabaseUrl, serviceKey);
   const feedBuckets = [];
   const errors = [];
 
@@ -347,6 +505,7 @@ async function runCrawlPipeline(env) {
   const batch = fetchedItems.slice(0, 15);
   let savedCount = 0;
   let droppedCount = 0;
+  let radarCount = 0;
   const existingHotDealsToday = await fetchTodayHotDealsCount(env);
   let remainingHotDealsQuota = Math.max(0, MAX_DAILY_HOT_DEALS - existingHotDealsToday);
   const hotDealCandidates = [];
@@ -354,6 +513,13 @@ async function runCrawlPipeline(env) {
 
   for (const item of batch) {
     try {
+      // 타인 추천 코드·링크 포함 글은 공개 목록/사이트맵/일일 상한에서 제외하고 비공개 RADAR로 집계
+      if (hasExternalReferral(item)) {
+        await recordRadarHit(env, supabaseUrl, serviceKey, item, upperTierKeywords);
+        radarCount += 1;
+        continue;
+      }
+
       const ai = await analyzeItemWithGemini(item, env);
       if (!ai || ai.tier === "DROP") {
         droppedCount += 1;
@@ -475,6 +641,7 @@ async function runCrawlPipeline(env) {
     processed: batch.length,
     saved: savedCount,
     dropped: droppedCount,
+    radar: radarCount,
     errors: errors.slice(0, 5),
   };
 }
@@ -525,6 +692,8 @@ async function handleVote(request, env) {
 }
 
 async function handleMainSsr(request, env) {
+  const reqUrl = new URL(request.url);
+  const dealId = reqUrl.searchParams.get("deal");
   const assetReq = new Request(new URL("/index.html", request.url).toString(), request);
   const assetResp = await env.ASSETS.fetch(assetReq);
   let html = await assetResp.text();
@@ -533,6 +702,25 @@ async function handleMainSsr(request, env) {
   try {
     const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
     const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+
+    // 개별 딜(?deal=...)이 is_pinned가 아닌 7일 경과 Hot Deals인 경우 색인 제외(noindex,follow)
+    if (dealId) {
+      const dealResp = await fetch(
+        `${supabaseUrl}/rest/v1/events_global?id=eq.${encodeURIComponent(dealId)}&select=category,is_pinned,created_at&limit=1`,
+        { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } }
+      );
+      if (dealResp.ok) {
+        const dealRows = await dealResp.json();
+        const target = Array.isArray(dealRows) ? dealRows[0] : null;
+        if (target && !target.is_pinned && target.category === "Hot Deals" && isOlderThanDays(target.created_at, 7)) {
+          html = html.replace(
+            '<meta name="robots" content="index, follow">',
+            '<meta name="robots" content="noindex,follow">'
+          );
+        }
+      }
+    }
+
     const resp = await fetch(
       `${supabaseUrl}/rest/v1/events_global?select=id,title,summary,reward_badge,category,url,original_url,tier,is_pinned,created_at&status=in.(active,published)&order=is_pinned.desc.nullslast,created_at.desc&limit=6`,
       { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } }
