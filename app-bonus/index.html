@@ -250,6 +250,57 @@
   .history-meta a { color: var(--primary); font-weight: 700; text-decoration: none; }
   .btn-del-history { border: none; background: #fee2e2; color: #b91c1c; padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
 
+  /* Hot Deals Cashback Tip */
+  .cashback-tip {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: #1e3a8a;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .cashback-tip a {
+    color: #1d4ed8;
+    font-weight: 800;
+    text-decoration: underline;
+  }
+
+  /* Tier 3 -> Tier 1/2 Conversion Toast Banner */
+  .upsell-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translate(-50%, 16px);
+    width: calc(100% - 32px);
+    max-width: 480px;
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35);
+    z-index: 400;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    cursor: pointer;
+    text-align: center;
+  }
+  .upsell-toast.show {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, 0);
+  }
+  .upsell-toast-link {
+    color: #fde047;
+    font-weight: 800;
+    text-decoration: underline;
+  }
+
   @media (min-width: 768px) {
     body { max-width: 1120px; padding: 0 20px 80px; }
     .feed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
@@ -280,6 +331,7 @@
     <button class="tab" data-cat="1-Min Tasks">⚡ 1-Min Tasks</button>
     <button class="tab" data-cat="100% Freebies">🎁 100% Freebies</button>
     <button class="tab" data-cat="PayPal / Instant">💸 PayPal / Instant</button>
+    <button class="tab" data-cat="Hot Deals">🏷️ Hot Deals</button>
   </div>
 </div>
 
@@ -302,6 +354,11 @@
   Disclosure: This post may contain affiliate/referral links. We may earn a commission at no extra cost to you.
 </footer>
 
+<!-- Floating Upsell Toast -->
+<div class="upsell-toast" id="upsellToast" role="button" tabindex="0">
+  🎉 Deal tracked! Want to earn actual cash next? <span class="upsell-toast-link">View Top Sign-Up Offers ($10+) →</span>
+</div>
+
 <!-- History Modal -->
 <div class="modal-overlay" id="historyModal">
   <div class="modal-box">
@@ -318,6 +375,12 @@
   const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
   const VOTE_API_URL = '/api/vote';
 
+  // 중앙 제휴 링크 설정 (본인 실제 추천 링크로 교체하세요)
+  const AFFILIATE_LINKS = {
+    rakuten: 'https://www.rakuten.com/r/YOUR_RAKUTEN_ID',
+    topcashback: 'https://www.topcashback.com/ref/YOUR_TOPCASHBACK_ID',
+  };
+
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   const HISTORY_KEY = 'perkdrop_completed_history_v1';
@@ -327,10 +390,16 @@
   let selectedCat = 'All';
   let sortMode = 'featured';
   let hideCompleted = false;
+  let toastTimer = null;
 
-  function escapeHtml(str) {
-    if (!str) return '';
-    return String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function showUpsellToast() {
+    const toast = document.getElementById('upsellToast');
+    if (!toast) return;
+    toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+    }, 6000);
   }
 
   function getTodayKey() {
@@ -378,6 +447,7 @@
     const history = loadHistory();
     const idStr = String(ev.id);
     const idx = history.findIndex((h) => String(h.id) === idStr);
+    const isNowDone = idx < 0;
     if (idx >= 0) {
       history.splice(idx, 1);
     } else {
@@ -389,6 +459,15 @@
         date: getTodayKey(),
       });
     }
+    saveHistory(history);
+    renderFeed();
+
+    // 티어 3(100% Freebies / Hot Deals) 완료 체크 시 티어 1·2 유도 토스트 노출
+    const isTier3 = ev.tier === 'TIER_3_TRAFFIC' && (ev.category === '100% Freebies' || ev.category === 'Hot Deals');
+    if (isNowDone && isTier3) {
+      showUpsellToast();
+    }
+  }
     saveHistory(history);
     renderFeed();
   }
@@ -432,7 +511,8 @@
     if (selectedCat !== 'All') {
       list = list.filter((ev) => {
         if (selectedCat === 'Top Sign-Up ($10+)') {
-          return ev.tier === 'TIER_1_DIRECT' || ev.category === 'Top Sign-Up ($10+)' || Number(ev.reward_value || 0) >= 10;
+          const isTier1Or2 = ev.tier === 'TIER_1_DIRECT' || ev.tier === 'TIER_2_GPT';
+          return isTier1Or2 && Number(ev.reward_value || 0) >= 10;
         }
         return (ev.category || '') === selectedCat;
       });
@@ -480,6 +560,11 @@
         </div>
         <h2 class="title">${escapeHtml(cleanTitle)}</h2>
         ${tldr ? `<div class="tldr-box">${escapeHtml(tldr)}</div>` : ''}
+        ${(ev.tier === 'TIER_3_TRAFFIC' && ev.category === 'Hot Deals') ? `
+          <div class="cashback-tip">
+            💡 Save Extra: Check <a href="${escapeHtml(AFFILIATE_LINKS.rakuten)}" target="_blank" rel="noopener noreferrer">Rakuten</a> or <a href="${escapeHtml(AFFILIATE_LINKS.topcashback)}" target="_blank" rel="noopener noreferrer">TopCashback</a> before checkout to claim a welcome bonus &amp; extra cashback.
+          </div>
+        ` : ''}
         ${details ? `
           <button type="button" class="guide-toggle" data-guide-id="${escapeHtml(idStr)}">
             <span>▼ Step-by-Step Guide</span>
@@ -632,6 +717,18 @@
     saveHistory(next);
     renderHistoryModal();
     renderFeed();
+  });
+
+  document.getElementById('upsellToast').addEventListener('click', () => {
+    const toast = document.getElementById('upsellToast');
+    toast.classList.remove('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    selectedCat = 'Top Sign-Up ($10+)';
+    document.querySelectorAll('.tab').forEach((t) => {
+      t.classList.toggle('active', t.dataset.cat === selectedCat);
+    });
+    renderFeed();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
   updateTrackerUI();
