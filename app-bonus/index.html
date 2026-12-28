@@ -392,6 +392,15 @@
   let hideCompleted = false;
   let toastTimer = null;
 
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
   function showUpsellToast() {
     const toast = document.getElementById('upsellToast');
     if (!toast) return;
@@ -467,9 +476,6 @@
     if (isNowDone && isTier3) {
       showUpsellToast();
     }
-  }
-    saveHistory(history);
-    renderFeed();
   }
 
   function renderHistoryModal() {
