@@ -280,7 +280,12 @@
           <input type="text" id="edit-link-${ev.id}" value="${escapeHtml(ev.url || '')}" placeholder="https://..." style="width:100%;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
 
           <label style="font-size:11px;font-weight:bold;color:#555;">추천 코드 (입력 시 [Copy Code & Claim ↗] 통합 버튼 생성)</label>
-          <input type="text" id="edit-ref-${ev.id}" value="${escapeHtml(ev.referral_code || '')}" placeholder="없으면 비워두세요" style="width:100%;padding:8px;margin-bottom:12px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
+          <input type="text" id="edit-ref-${ev.id}" value="${escapeHtml(ev.referral_code || '')}" placeholder="없으면 비워두세요" style="width:100%;padding:8px;margin-bottom:8px;border:1px solid #ccc;border-radius:4px;box-sizing:border-box;">
+
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:bold;color:#1e293b;margin-bottom:12px;cursor:pointer;">
+            <input type="checkbox" id="edit-pin-${ev.id}" ${ev.is_pinned ? 'checked' : ''}>
+            📌 상단 고정 (isPinned) — 정렬 무관 최상단 유지 & 크롤러 중복·정리 제외
+          </label>
 
           <div style="display:flex;gap:8px;">
             <button type="button" onclick="publishEvent('${ev.id}')" style="flex:1;background:#16a34a;color:white;padding:10px;border:none;border-radius:6px;font-weight:bold;cursor:pointer;">승인 및 최종 게시</button>
@@ -317,6 +322,7 @@
         summary: document.getElementById('edit-summary-' + eventId).value,
         url: document.getElementById('edit-link-' + eventId).value.trim(),
         referral_code: document.getElementById('edit-ref-' + eventId).value.trim() || null,
+        is_pinned: Boolean(document.getElementById('edit-pin-' + eventId)?.checked),
         status: 'active',
       };
       const { error } = await db.from('events_global').update(payload).eq('id', eventId);
