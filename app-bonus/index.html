@@ -570,4 +570,181 @@
           </div>
         ` : ''}
         ${details ? `
-<!-- ... existing code ...
+          <button type="button" class="guide-toggle" data-guide-toggle="${escapeHtml(idStr)}">
+            <span>▼ Step-by-Step Guide</span>
+            <span style="font-size:11px;color:#64748b;">Tap to expand</span>
+          </button>
+          <div class="guide-content" id="guide-${escapeHtml(idStr)}">${escapeHtml(details)}</div>
+        ` : ''}
+        <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="btn-claim" data-claim-id="${escapeHtml(idStr)}" data-ref-code="${escapeHtml(refCode)}">
+          ${refCode ? `Copy Code &amp; Claim ↗` : `Claim Offer ↗`}
+        </a>
+        <div class="card-footer-row">
+          <button type="button" class="btn-done ${isDone ? 'active' : ''}" data-done-id="${escapeHtml(idStr)}">
+            ${isDone ? '✓ Done' : '✓ Mark Done'}
+          </button>
+          <div class="vote-group">
+            <button type="button" class="btn-vote ${myVote === 'working' ? 'voted' : ''}" data-vote-id="${escapeHtml(idStr)}" data-vote-type="working">
+              👍 ${Number(ev.votes_working || 0)}
+            </button>
+            <button type="button" class="btn-vote ${myVote === 'expired' ? 'voted' : ''}" data-vote-id="${escapeHtml(idStr)}" data-vote-type="expired">
+              👎 ${Number(ev.votes_expired || 0)}
+            </button>
+          </div>
+        </div>
+      `;
+      feed.appendChild(card);
+    });
+  }
+
+  async function handleVoteClick(eventId, voteType) {
+    const userVotes = loadVotes();
+    if (userVotes[eventId]) return;
+
+    try {
+      const resp = await fetch(VOTE_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event_id: eventId, vote: voteType }),
+      });
+      const data = await resp.json();
+      if (data.ok) {
+        userVotes[eventId] = voteType;
+        saveVotes(userVotes);
+        const ev = eventsData.find((item) => String(item.id) === String(eventId));
+        if (ev) {
+          ev.votes_working = data.votes_working;
+          ev.votes_expired = data.votes_expired;
+        }
+        renderFeed();
+      }
+    } catch (_) {}
+  }
+
+  async function loadEvents() {
+    const feed = document.getElementById('feed');
+    try {
+      const { data, error } = await db
+        .from('events_global')
+        .select('*')
+        .in('status', ['active', 'published'])
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        feed.innerHTML = `<div class="empty">Failed to load deals: ${escapeHtml(error.message)}</div>`;
+        return;
+      }
+      eventsData = data || [];
+      renderFeed();
+    } catch (err) {
+      feed.innerHTML = `<div class="empty">Network error while loading deals.</div>`;
+    }
+  }
+
+  function selectCategory(cat) {
+    selectedCat = cat;
+    document.querySelectorAll('#categoryTabs .tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.cat === cat);
+    });
+    renderFeed();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    updateTrackerUI();
+    loadEvents();
+
+    // Category tabs
+    document.getElementById('categoryTabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.tab');
+      if (!btn) return;
+      selectCategory(btn.dataset.cat);
+    });
+
+    // Hide completed checkbox
+    document.getElementById('hideCompletedChk').addEventListener('change', (e) => {
+      hideCompleted = e.target.checked;
+      renderFeed();
+    });
+
+    // Sort buttons
+    const sortFeaturedBtn = document.getElementById('sortFeaturedBtn');
+    const sortLatestBtn = document.getElementById('sortLatestBtn');
+    sortFeaturedBtn.addEventListener('click', () => {
+      sortMode = 'featured';
+      sortFeaturedBtn.classList.add('active');
+      sortLatestBtn.classList.remove('active');
+      renderFeed();
+    });
+    sortLatestBtn.addEventListener('click', () => {
+      sortMode = 'latest';
+      sortLatestBtn.classList.add('active');
+      sortFeaturedBtn.classList.remove('active');
+      renderFeed();
+    });
+
+    // History modal
+    const modal = document.getElementById('historyModal');
+    document.getElementById('openHistoryBtn').addEventListener('click', () => {
+      renderHistoryModal();
+      modal.classList.add('open');
+    });
+    document.getElementById('closeHistoryBtn').addEventListener('click', () => modal.classList.remove('open'));
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.classList.remove('open');
+    });
+    document.getElementById('historyList').addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-del-id]');
+      if (!delBtn) return;
+      const delId = delBtn.dataset.delId;
+      const next = loadHistory().filter((h) => String(h.id) !== String(delId));
+      saveHistory(next);
+      renderHistoryModal();
+      renderFeed();
+    });
+
+    // Upsell toast click -> switch to Top Sign-Up ($10+) & scroll top
+    const upsellToast = document.getElementById('upsellToast');
+    upsellToast.addEventListener('click', () => {
+      upsellToast.classList.remove('show');
+      selectCategory('Top Sign-Up ($10+)');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // Feed delegated interactions
+    document.getElementById('feed').addEventListener('click', (e) => {
+      const guideBtn = e.target.closest('[data-guide-toggle]');
+      if (guideBtn) {
+        const content = document.getElementById('guide-' + guideBtn.dataset.guideToggle);
+        if (content) content.classList.toggle('open');
+        return;
+      }
+
+      const claimBtn = e.target.closest('[data-claim-id]');
+      if (claimBtn && claimBtn.dataset.refCode) {
+        navigator.clipboard?.writeText(claimBtn.dataset.refCode).catch(() => {});
+        const origText = claimBtn.innerHTML;
+        claimBtn.classList.add('copied');
+        claimBtn.innerHTML = '✓ Code Copied! Opening...';
+        setTimeout(() => {
+          claimBtn.classList.remove('copied');
+          claimBtn.innerHTML = origText;
+        }, 1800);
+        return;
+      }
+
+      const doneBtn = e.target.closest('[data-done-id]');
+      if (doneBtn) {
+        const ev = eventsData.find((item) => String(item.id) === String(doneBtn.dataset.doneId));
+        if (ev) toggleDone(ev);
+        return;
+      }
+
+      const voteBtn = e.target.closest('[data-vote-id]');
+      if (voteBtn) {
+        handleVoteClick(voteBtn.dataset.voteId, voteBtn.dataset.voteType);
+      }
+    });
+  });
+</script>
+</body>
+</html>
