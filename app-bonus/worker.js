@@ -11,6 +11,7 @@ const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRK
 const DEFAULT_WEBAPP_BASE_URL = "https://bonus.tapifykit.com";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash-lite";
+const MAX_DAILY_HOT_DEALS = 8; // 하루 자동 게시 Hot Deals 상한 (5~10건)
 
 // 승인된 상점 도메인별 딥링크 규칙표 (나중에 승인된 도메인 규칙만 추가하세요)
 // 예: "walmart.com": (cleanUrl) => `https://...&u=${encodeURIComponent(cleanUrl)}`
@@ -143,11 +144,51 @@ function matchAffiliateDeepLink(cleanUrl) {
   return null;
 }
 
+function extractDiscountScore(title, rewardText) {
+  const text = `${title || ""} ${rewardText || ""}`;
+  const pctMatch = text.match(/(\d+(?:\.\d+)?)\s*%\s*off/i);
+  const dollarMatch = text.match(/\$\s*(\d+(?:\.\d+)?)\s*off/i);
+  const pct = pctMatch ? Number(pctMatch[1]) : 0;
+  const dollar = dollarMatch ? Number(dollarMatch[1]) : 0;
+  return pct * 2 + dollar;
+}
+
+function isOlderThanDays(dateStr, days) {
+  if (!dateStr) return false;
+  const ts = Date.parse(dateStr);
+  if (!Number.isFinite(ts)) return false;
+  return Date.now() - ts > days * 24 * 60 * 60 * 1000;
+}
+
+function escapeHtmlServer(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+async function fetchTodayHotDealsCount(env) {
+  const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+  const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+  const startOfDayIso = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
+  const endpoint = `${supabaseUrl}/rest/v1/events_global?select=id&category=eq.${encodeURIComponent("Hot Deals")}&status=eq.active&created_at=gte.${encodeURIComponent(startOfDayIso)}`;
+  try {
+    const resp = await fetch(endpoint, { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } });
+    if (!resp.ok) return 0;
+    const rows = await resp.json();
+    return Array.isArray(rows) ? rows.length : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
 async function fetchExistingUrlsSet(env) {
   const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
   const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
 
-  const endpoint = `${supabaseUrl}/rest/v1/events_global?select=original_url,url&order=created_at.desc&limit=1000`;
+  // is_pinned=true 글은 중복 제거·자동 정리 대상에서 제외
+  const endpoint = `${supabaseUrl}/rest/v1/events_global?select=original_url,url,is_pinned&order=created_at.desc&limit=1000`;
   const resp = await fetch(endpoint, {
     headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` },
   });
@@ -157,6 +198,7 @@ async function fetchExistingUrlsSet(env) {
 
   const rows = await resp.json();
   for (const row of Array.isArray(rows) ? rows : []) {
+    if (row.is_pinned) continue;
     if (row.original_url) urlSet.add(String(row.original_url).trim());
     if (row.url) urlSet.add(String(row.url).trim());
   }
@@ -305,6 +347,10 @@ async function runCrawlPipeline(env) {
   const batch = fetchedItems.slice(0, 15);
   let savedCount = 0;
   let droppedCount = 0;
+  const existingHotDealsToday = await fetchTodayHotDealsCount(env);
+  let remainingHotDealsQuota = Math.max(0, MAX_DAILY_HOT_DEALS - existingHotDealsToday);
+  const hotDealCandidates = [];
+  const otherPayloads = [];
 
   for (const item of batch) {
     try {
@@ -329,18 +375,22 @@ async function runCrawlPipeline(env) {
       let finalTier = ai.tier;
       let finalUrl = ai.tier === "TIER_3_TRAFFIC" ? item.link : "";
       let finalStatus = ai.tier === "TIER_3_TRAFFIC" ? "active" : "pending";
+      let isApprovedHotDeal = false;
+      let discountScore = 0;
 
       // Hot Deals 전용: 최종 상품 URL 추적 -> 추적 파라미터 제거 -> AFFILIATE_RULES 딥링크 변환
       if (safeCategory === "Hot Deals") {
         const resolvedUrl = await resolveFinalUrl(item.link);
         const cleanUrl = stripTrackingParams(resolvedUrl);
         const deepLink = matchAffiliateDeepLink(cleanUrl);
+        discountScore = extractDiscountScore(ai.title || item.title, ai.reward || ai.reward_badge);
 
         if (deepLink) {
           // 승인 상점 딥링크 매칭 성공 시 TIER_3가 아닌 등급으로 즉시 자동 게시 (Save Extra 숨김)
           finalTier = "TIER_2_GPT";
           finalUrl = deepLink;
           finalStatus = "active";
+          isApprovedHotDeal = true;
         } else {
           // 미승인 상점이거나 최종 URL 추출 실패 시 대기함(PENDING)으로 보내지 않고 TIER_3 자동 게시
           finalTier = "TIER_3_TRAFFIC";
@@ -368,9 +418,32 @@ async function runCrawlPipeline(env) {
         reward_badge: ai.reward_badge || "",
         payout_method: ai.payout_method || "",
         no_id_needed: Boolean(ai.no_id_needed),
+        is_pinned: false,
         status: finalStatus,
       };
 
+      if (safeCategory === "Hot Deals") {
+        hotDealCandidates.push({ payload, originalLink: item.link, isApprovedHotDeal, discountScore });
+      } else {
+        otherPayloads.push({ payload, originalLink: item.link });
+      }
+    } catch (err) {
+      console.error("Item pipeline error:", err.message || String(err));
+      errors.push(`AI/Item 오류: ${err.message || String(err)}`);
+    }
+  }
+
+  // Hot Deals 우선순위 정렬: 승인 상점(AFFILIATE_RULES) 우선 -> 할인 폭이 큰 TIER_3 딜 순
+  hotDealCandidates.sort((a, b) => {
+    if (a.isApprovedHotDeal !== b.isApprovedHotDeal) return a.isApprovedHotDeal ? -1 : 1;
+    return b.discountScore - a.discountScore;
+  });
+  const selectedHotDeals = hotDealCandidates.slice(0, remainingHotDealsQuota);
+  droppedCount += Math.max(0, hotDealCandidates.length - selectedHotDeals.length);
+
+  const toInsert = [...otherPayloads, ...selectedHotDeals];
+  for (const entry of toInsert) {
+    try {
       const insertResp = await fetch(`${supabaseUrl}/rest/v1/events_global`, {
         method: "POST",
         headers: {
@@ -379,20 +452,19 @@ async function runCrawlPipeline(env) {
           "Content-Type": "application/json",
           Prefer: "return=minimal",
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(entry.payload),
       });
 
       if (insertResp.ok) {
         savedCount += 1;
-        existingUrls.add(item.link);
+        existingUrls.add(entry.originalLink);
       } else {
         const errBody = await insertResp.text();
         console.error("Supabase insert failed:", insertResp.status, errBody);
         errors.push(`DB 저장 실패 (${insertResp.status}): ${errBody.slice(0, 220)}`);
       }
     } catch (err) {
-      console.error("Item pipeline error:", err.message || String(err));
-      errors.push(`AI/Item 오류: ${err.message || String(err)}`);
+      errors.push(`DB 저장 오류: ${err.message || String(err)}`);
     }
   }
 
@@ -455,7 +527,32 @@ async function handleVote(request, env) {
 async function handleMainSsr(request, env) {
   const assetReq = new Request(new URL("/index.html", request.url).toString(), request);
   const assetResp = await env.ASSETS.fetch(assetReq);
-  const html = await assetResp.text();
+  let html = await assetResp.text();
+
+  // JS 미실행 수집·심사 봇을 위해 최신 게시 글 최대 6건을 초기 HTML에 기본 포함
+  try {
+    const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+    const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+    const resp = await fetch(
+      `${supabaseUrl}/rest/v1/events_global?select=id,title,summary,reward_badge,category,url,original_url,tier,is_pinned,created_at&status=in.(active,published)&order=is_pinned.desc.nullslast,created_at.desc&limit=6`,
+      { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } }
+    );
+    if (resp.ok) {
+      const rows = await resp.json();
+      if (Array.isArray(rows) && rows.length > 0) {
+        const ssrCards = rows.map((ev) => {
+          const cleanTitle = escapeHtmlServer(String(ev.title || "").replace(/^\[(Global|US)\]\s*/i, ""));
+          const tldr = escapeHtmlServer(String(ev.summary || "").split("---DETAILS---")[0].trim());
+          const href = escapeHtmlServer(ev.url || ev.original_url || "#");
+          return `<article class="card"><div class="badge-row"><span class="badge badge-reward">${escapeHtmlServer(ev.reward_badge || ev.category || "Deal")}</span></div><h2 class="title">${cleanTitle}</h2>${tldr ? `<div class="tldr-box">${tldr}</div>` : ""}<a href="${href}" target="_blank" rel="noopener noreferrer" class="btn-claim">Claim Offer ↗</a></article>`;
+        }).join("");
+        html = html.replace(
+          '<div class="empty">Loading today\'s verified deals...</div>',
+          ssrCards
+        );
+      }
+    }
+  } catch (_) {}
 
   return new Response(html, {
     status: 200,
@@ -463,6 +560,35 @@ async function handleMainSsr(request, env) {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, max-age=30, s-maxage=60",
     },
+  });
+}
+
+async function handleSitemap(env) {
+  const baseUrl = (env.WEBAPP_BASE_URL || DEFAULT_WEBAPP_BASE_URL).replace(/\/$/, "");
+  const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+  const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+
+  const urls = [`<url><loc>${escapeHtmlServer(baseUrl)}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>`];
+  try {
+    const resp = await fetch(
+      `${supabaseUrl}/rest/v1/events_global?select=id,category,is_pinned,created_at&status=in.(active,published)&order=created_at.desc&limit=200`,
+      { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } }
+    );
+    if (resp.ok) {
+      const rows = await resp.json();
+      for (const row of Array.isArray(rows) ? rows : []) {
+        // is_pinned가 아닌 Hot Deals 중 7일 경과 글은 사이트맵에서 제외
+        if (!row.is_pinned && row.category === "Hot Deals" && isOlderThanDays(row.created_at, 7)) continue;
+        const lastmod = row.created_at ? String(row.created_at).slice(0, 10) : "";
+        urls.push(`<url><loc>${escapeHtmlServer(baseUrl)}/?deal=${encodeURIComponent(row.id)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`);
+      }
+    }
+  } catch (_) {}
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>`;
+  return new Response(xml, {
+    status: 200,
+    headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300" },
   });
 }
 
@@ -481,6 +607,10 @@ export default {
     if (url.pathname === "/api/run-crawl" && request.method === "POST") {
       const result = await runCrawlPipeline(env);
       return sendJson(result.ok ? 200 : 500, result);
+    }
+
+    if (url.pathname === "/sitemap.xml") {
+      return handleSitemap(env);
     }
 
     if (url.pathname === "/" || url.pathname === "/index.html") {
