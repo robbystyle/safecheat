@@ -32,11 +32,121 @@ const DEFAULT_WEB_QUERIES = [
   "온라인 최저가 핫딜 쿠폰",
 ];
 
+// 구글 알리미 RSS 피드 4종
+const RSS_FEEDS = [
+  "https://www.google.co.kr/alerts/feeds/17390609245377393968/6885984544429780094",
+  "https://www.google.co.kr/alerts/feeds/17390609245377393968/16829544193820314883",
+  "https://www.google.co.kr/alerts/feeds/17390609245377393968/17379097286232271912",
+  "https://www.google.co.kr/alerts/feeds/17390609245377393968/6885984544429778479",
+];
+
 // 구체적 혜택(숫자·보상) 존재 여부 검증 정규식 (맹탕 글 제외용)
 const CONCRETE_BENEFIT_REGEX = /(\d[\d,.]*\s*(원|%|퍼센트|포인트|P|캐시|만원|천원|배|장)|할인권|기프티콘|커피|치킨|상품권|적립금\s*\d)/i;
 
 // 제휴 도메인 치환 규칙 (1순위: URL 호스트네임 기준)
-const AFFILIATE_RULES = {};
+// - 중복 머천트 16곳은 커미션 우위 기준 애드픽(bitl.bz/...) 우선 적용
+// - 링크프라이스 딥링크 지원 머천트는 tu={URL} 치환 패턴 적용
+// - 링크프라이스 미지원(&l=0000) 및 애드픽은 해당 제휴 URL 그대로 반환
+const AFFILIATE_RULES = {
+  // ===== 애드픽 우선 적용 (중복 16곳 + 단독 머천트) =====
+  "gmarket.co.kr": "https://bitl.bz/Shx7yR",
+  "11st.co.kr": "https://bitl.bz/4J5n0I",
+  "yes24.com": "https://bitl.bz/YZu3Be",
+  "kyobobook.co.kr": "https://bitl.bz/uaq0lj",
+  "ssg.com": "https://bitl.bz/RJmxC5",
+  "traveloka.com": "https://bitl.bz/wzbt2G",
+  "kkday.com": "https://bitl.bz/T92poZ",
+  "boribori.co.kr": "https://bitl.bz/9V6813",
+  "shein.com": "https://bitl.bz/kAfiVM",
+  "cjonstyle.com": "https://bitl.bz/q5Eld6",
+  "inflearn.com": "https://bitl.bz/9DV16n",
+  "kmong.com": "https://bitl.bz/DA5X7I",
+  "ybtour.co.kr": "https://bitl.bz/dwXMOc",
+  "cescomall.co.kr": "https://bitl.bz/oSaFNI",
+  "feelway.com": "https://bitl.bz/0bGwoH",
+  "dealpang.com": "https://bitl.bz/cga2DE",
+  "lge.co.kr": "https://bitl.bz/JpOB5H",
+  "gsshop.com": "https://bitl.bz/EsCmJj",
+  "adidas.co.kr": "https://bitl.bz/URJPeb",
+  "kr.hotels.com": "https://bitl.bz/k5VzXO",
+  "hotels.com": "https://bitl.bz/k5VzXO",
+  "trip.com": "https://bitl.bz/uKS5oZ",
+  "aliexpress.com": "https://bitl.bz/fPVo2Z",
+  "alibaba.com": "https://bitl.bz/9HR1rM",
+  "e-himart.co.kr": "https://bitl.bz/YQhOES",
+  "hmall.com": "https://bitl.bz/HEPS07",
+  "hfashionmall.com": "https://bitl.bz/uWOGJt",
+  "refurlab.co.kr": "https://bitl.bz/t8LCE0",
+  "gyobokmall.co.kr": "https://bitl.bz/J9LBgo",
+
+  // ===== 링크프라이스 딥링크 지원 (tu={URL}) =====
+  "usimsa.com": "https://bestmore.net/click.php?m=usimsa&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "klook.com": "https://lpweb.kr/click.php?m=klook&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "cjthemarket.com": "https://lase.kr/click.php?m=cjbrand&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "sharelink.toss.im": "https://bestmore.net/click.php?m=tossshop&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "agoda.com": "https://bestmore.net/click.php?m=agoda&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "nol.yanolja.com": "https://lpweb.kr/click.php?m=yanolja&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "yanolja.com": "https://lpweb.kr/click.php?m=yanolja&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "lotteon.com": "https://bestmore.net/click.php?m=lotteon&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "wconcept.co.kr": "https://bestmore.net/click.php?m=wconcept&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "auction.co.kr": "https://newtip.net/click.php?m=auction&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "soomgo.com": "https://newtip.net/click.php?m=soomgo&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "myrealtrip.com": "https://linkmoa.kr/click.php?m=myrealtrip&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "wellife.co.kr": "https://linkmoa.kr/click.php?m=dswellife&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "emart.ssg.com": "https://lpweb.kr/click.php?m=emart&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "halfclub.com": "https://lase.kr/click.php?m=halfclub1&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "nsmall.com": "https://bestmore.net/click.php?m=nsseshop&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "posty.kr": "https://newtip.net/click.php?m=posty&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "lenovo.com": "https://newtip.net/click.php?m=lenovo&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "travel.rakuten.com": "https://newtip.net/click.php?m=rakutentr&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "lotteimall.com": "https://linkmoa.kr/click.php?m=woori&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "shop.pulmuone.co.kr": "https://linkmoa.kr/click.php?m=pulmuone&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "kr.iherb.com": "https://newtip.net/click.php?m=iherb&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "iherb.com": "https://newtip.net/click.php?m=iherb&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "gongyoungshop.kr": "https://linkmoa.kr/click.php?m=gongyoung&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "thirtymall.com": "https://bestmore.net/click.php?m=thirtymall&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "tstation.com": "https://lase.kr/click.php?m=tstation&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "hotelscombined.co.kr": "https://newtip.net/click.php?m=hcombine2&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "eyoumall.co.kr": "https://lpweb.kr/click.php?m=eyoumall&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "dosirakesim.com": "https://linkmoa.kr/click.php?m=dosirak1&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "shoemarker.co.kr": "https://lpweb.kr/click.php?m=smk&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "credit.co.kr": "https://lpweb.kr/click.php?m=mycredit1&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "farfetch.com": "https://lpweb.kr/click.php?m=farfetch&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "expressvpn.com": "https://lpweb.kr/click.php?m=exvpn&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "clubclio.co.kr": "https://lase.kr/click.php?m=clubclio&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "benettonmall.com": "https://linkmoa.kr/click.php?m=benetton1&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "surfshark.com": "https://linkmoa.kr/click.php?m=surfshark&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "ypbooks.co.kr": "https://bestmore.net/click.php?m=ypbooks&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "c.appstory.co.kr": "https://newtip.net/click.php?m=cappstory&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "appstory.co.kr": "https://newtip.net/click.php?m=cappstory&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "signgate.com": "https://bestmore.net/click.php?m=signgate&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "stories.com": "https://linkmoa.kr/click.php?m=stories&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "lensbank.com": "https://newtip.net/click.php?m=lensbank&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "charleskeith.com": "https://bestmore.net/click.php?m=charlesnk&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "woot.com": "https://linkmoa.kr/click.php?m=woot&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "airalo.com": "https://bestmore.net/click.php?m=airalo&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "finishline.com": "https://bestmore.net/click.php?m=finishline&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "marshallheadphones.com": "https://linkmoa.kr/click.php?m=marshall&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "qtoon.co.kr": "https://linkmoa.kr/click.php?m=qtoon&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "babybjorn.kr": "https://bestmore.net/click.php?m=babybjorn&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "gocity.com": "https://lpweb.kr/click.php?m=gocity&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "60saju.com": "https://lpweb.kr/click.php?m=60saju&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "modaoperandi.com": "https://linkmoa.kr/click.php?m=operandi&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "fanatical.com": "https://lpweb.kr/click.php?m=fanatical&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "mustit.co.kr": "https://lase.kr/click.php?m=mustit&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "stockx.com": "https://newtip.net/click.php?m=stockx&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+  "wingeat.com": "https://newtip.net/click.php?m=wingeat&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
+
+  // ===== 링크프라이스 딥링크 미지원 (&l=0000) =====
+  "hbx.com": "https://lpweb.kr/click.php?m=hbx&a=A100713383&l=0000",
+  "jestina.co.kr": "https://newtip.net/click.php?m=jestina&a=A100713383&l=0000",
+  "ashford.com": "https://bestmore.net/click.php?m=ashford1&a=A100713383&l=0000",
+  "barobill.co.kr": "https://bestmore.net/click.php?m=barobill&a=A100713383&l=0000",
+  "naturerepublic.com": "https://linkmoa.kr/click.php?m=naturerep&a=A100713383&l=0000",
+  "allcredit.co.kr": "https://linkmoa.kr/click.php?m=allcredit&a=A100713383&l=0000",
+  "raileurope.com": "https://linkmoa.kr/click.php?m=re4akor&a=A100713383&l=0000",
+  "antonioli.eu": "https://bestmore.net/click.php?m=antonioli&a=A100713383&l=0000",
+};
 
 // 제휴 쇼핑몰명 치환 규칙 (2순위: mallName 기준)
 const AFFILIATE_MALL_RULES = {};
@@ -179,9 +289,24 @@ function getSupabaseUrl(env) {
 
 function normalizeUrl(rawUrl) {
   try {
-    const u = new URL(String(rawUrl || "").trim());
+    let target = String(rawUrl || "").trim();
+    const u0 = new URL(target);
+    // 구글 알리미 리다이렉트(google.com/url?...&url=실제URL)에서 원본 URL 추출
+    if (u0.hostname.includes("google.") && u0.pathname === "/url") {
+      const extracted = u0.searchParams.get("url") || u0.searchParams.get("q");
+      if (extracted) {
+        target = extracted;
+      }
+    }
+    const u = new URL(target);
     if (u.protocol !== "http:" && u.protocol !== "https:") return "";
     u.hash = "";
+    // 추적 파라미터(utm_* 등) 제거
+    for (const key of [...u.searchParams.keys()]) {
+      if (/^(utm_|fbclid|gclid|igshid|ref_src)/i.test(key)) {
+        u.searchParams.delete(key);
+      }
+    }
     return u.toString();
   } catch (_) {
     return "";
@@ -195,8 +320,15 @@ function matchAffiliateLink(cleanUrl, mallName = "") {
       for (const [domain, builder] of Object.entries(AFFILIATE_RULES)) {
         const d = domain.replace(/^www\./, "").toLowerCase();
         if (host === d || host.endsWith(`.${d}`)) {
-          const built = typeof builder === "function" ? builder(cleanUrl) : builder;
-          if (built) return built;
+          if (typeof builder === "function") {
+            const built = builder(cleanUrl);
+            if (built) return built;
+          } else if (typeof builder === "string") {
+            if (builder.includes("{URL}")) {
+              return builder.replace("{URL}", encodeURIComponent(cleanUrl));
+            }
+            return builder;
+          }
         }
       }
     } catch (_) {}
@@ -213,87 +345,61 @@ function matchAffiliateLink(cleanUrl, mallName = "") {
 }
 
 // =========================================================
-// 네이버 API 허브 병행 수집 (블로그 + 웹문서)
+// 구글 알리미 RSS 피드 수집 (<entry> / <item> XML 파싱)
 // =========================================================
-async function fetchNaverHubItems(env, errors) {
+function extractXmlTag(block, tagName) {
+  const re = new RegExp(`<${tagName}[^>]*>([\\s\\S]*?)<\\/${tagName}>`, "i");
+  const m = String(block || "").match(re);
+  if (!m) return "";
+  return m[1].replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/i, "$1").trim();
+}
+
+function extractXmlLink(block) {
+  const hrefMatch = String(block || "").match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
+  if (hrefMatch && hrefMatch[1]) {
+    return hrefMatch[1].replace(/&amp;/g, "&").trim();
+  }
+  const tagVal = extractXmlTag(block, "link");
+  return tagVal.replace(/&amp;/g, "&").trim();
+}
+
+async function fetchRssFeedItems(errors) {
   const results = [];
 
-  if (env.NAVER_API_HUB_URL) {
+  for (const feedUrl of RSS_FEEDS) {
     try {
-      const resp = await fetch(env.NAVER_API_HUB_URL, {
-        headers: { Accept: "application/json" },
+      const resp = await fetch(feedUrl, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; AppSavingBot/1.0)",
+          Accept: "application/atom+xml,application/rss+xml,application/xml,text/xml",
+        },
       });
       if (!resp.ok) {
-        errors.push(`NAVER_API_HUB_URL 실패 (${resp.status})`);
-        return results;
+        errors.push(`RSS 피드 조회 실패 (${resp.status}): ${feedUrl}`);
+        continue;
       }
-      const data = await resp.json();
-      const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
-      for (const it of items) {
+      const xml = await resp.text();
+      const blocks = xml.match(/<(entry|item)\b[\s\S]*?<\/\1>/gi) || [];
+      for (const block of blocks) {
+        const title = extractXmlTag(block, "title");
+        const content = extractXmlTag(block, "content") || extractXmlTag(block, "description") || extractXmlTag(block, "summary");
+        const link = extractXmlLink(block);
+        const pubDate = extractXmlTag(block, "published") || extractXmlTag(block, "updated") || extractXmlTag(block, "pubDate");
+        if (!title || !link) continue;
         results.push({
-          title: it.title || "",
-          description: it.description || "",
-          link: it.originallink || it.link || "",
-          pubDate: it.pubDate || it.postdate || "",
-          mallName: it.mallName || "",
-          lprice: it.lprice || "",
-          _sourceType: it._sourceType || "blog",
+          title,
+          description: content,
+          link,
+          pubDate,
+          mallName: "",
+          lprice: "",
+          _sourceType: "rss",
         });
       }
-      return results;
     } catch (err) {
-      errors.push(`NAVER_API_HUB_URL 예외: ${err.message || String(err)}`);
-      return results;
+      errors.push(`RSS 피드 예외 (${feedUrl}): ${err.message || String(err)}`);
     }
   }
-
-  if (!env.NAVER_CLIENT_ID || !env.NAVER_CLIENT_SECRET) {
-    errors.push("NAVER_API_HUB_URL 또는 NAVER_CLIENT_ID/NAVER_CLIENT_SECRET 환경변수가 설정되지 않았습니다.");
-    return results;
-  }
-
-  const headers = {
-    "x-ncp-apigw-api-key-id": env.NAVER_CLIENT_ID,
-    "x-ncp-apigw-api-key": env.NAVER_CLIENT_SECRET,
-    Accept: "application/json",
-  };
-
-  const fetchBatch = async (endpoint, queries, sourceType, extraParams = {}) => {
-    for (const q of queries) {
-      try {
-        const params = new URLSearchParams({
-          query: q,
-          display: "10",
-          ...extraParams,
-        });
-        const resp = await fetch(`${endpoint}?${params.toString()}`, { headers });
-        if (!resp.ok) {
-          errors.push(`네이버 ${sourceType} 조회 실패 (${resp.status}): ${q}`);
-          continue;
-        }
-        const data = await resp.json();
-        const items = Array.isArray(data?.items) ? data.items : [];
-        for (const it of items) {
-          results.push({
-            title: it.title || "",
-            description: it.description || "",
-            link: it.link || it.originallink || "",
-            pubDate: it.postdate || it.pubDate || "",
-            mallName: it.mallName || "",
-            lprice: it.lprice || "",
-            _sourceType: sourceType,
-          });
-        }
-      } catch (err) {
-        errors.push(`네이버 ${sourceType} 예외 (${q}): ${err.message || String(err)}`);
-      }
-    }
-  };
-
-  await fetchBatch("https://naverapihub.apigw.ntruss.com/search/v1/blog", DEFAULT_NAVER_QUERIES, "blog", {
-    sort: "date",
-  });
-  await fetchBatch("https://naverapihub.apigw.ntruss.com/search/v1/webkr", DEFAULT_WEB_QUERIES, "web");
 
   return results;
 }
@@ -567,7 +673,7 @@ async function runCrawlPipeline(env) {
   const todayCount = await getTodayAutoPostCount(env);
   let remainingQuota = Math.max(0, MAX_DAILY_AUTO_POSTS - todayCount);
 
-  const rawItems = await fetchNaverHubItems(env, errors);
+  const rawItems = await fetchRssFeedItems(errors);
   const seenUrls = new Set();
   const mallBatchCounter = new Map();
 
