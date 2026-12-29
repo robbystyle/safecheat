@@ -141,10 +141,12 @@
     <!-- 로그인 카드 -->
     <section class="card" id="loginCard">
       <h1>🔒 app-saving 관리자 로그인</h1>
-      <p>Cloudflare Worker 환경변수 <code>ADMIN_TOKEN</code>을 입력해 로그인하세요. (미설정 시 바로 입장됩니다.)</p>
-      <label for="tokenInput">관리자 토큰 (ADMIN_TOKEN)</label>
-      <input type="password" id="tokenInput" placeholder="토큰 입력 (미설정 시 비워두고 로그인)" />
-      <button class="btn-block" id="loginBtn">관리자 페이지 들어가기</button>
+      <p>Cloudflare Worker 환경변수 <code>ADMIN_EMAIL</code> / <code>ADMIN_PASSWORD</code>로 로그인하세요. (미설정 시 바로 입장됩니다.)</p>
+      <label for="emailInput">이메일</label>
+      <input type="email" id="emailInput" placeholder="admin@example.com" autocomplete="username" />
+      <label for="passwordInput">비밀번호</label>
+      <input type="password" id="passwordInput" placeholder="비밀번호 입력" autocomplete="current-password" />
+      <button class="btn-block" id="loginBtn">로그인</button>
       <div class="msg" id="loginMsg"></div>
     </section>
 
@@ -229,7 +231,8 @@
     const TOKEN_KEY = "app_saving_admin_token";
     const loginCard = document.getElementById("loginCard");
     const dashboard = document.getElementById("dashboard");
-    const tokenInput = document.getElementById("tokenInput");
+    const emailInput = document.getElementById("emailInput");
+    const passwordInput = document.getElementById("passwordInput");
     const loginMsg = document.getElementById("loginMsg");
     const runBtn = document.getElementById("runBtn");
     const resultBox = document.getElementById("resultBox");
@@ -330,20 +333,21 @@
     }
 
     document.getElementById("loginBtn").addEventListener("click", async () => {
-      const token = tokenInput.value.trim();
+      const email = emailInput.value.trim();
+      const password = passwordInput.value.trim();
       loginMsg.textContent = "";
       try {
         const resp = await fetch("/api/admin/login", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
+          body: JSON.stringify({ email, password }),
         });
         const data = await resp.json();
         if (!resp.ok || !data.ok) {
           loginMsg.textContent = data.error || "로그인에 실패했습니다.";
           return;
         }
-        if (token) sessionStorage.setItem(TOKEN_KEY, token);
+        if (data.sessionToken) sessionStorage.setItem(TOKEN_KEY, data.sessionToken);
         showDashboard();
       } catch (err) {
         loginMsg.textContent = "오류: " + (err.message || String(err));
@@ -352,7 +356,8 @@
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
       sessionStorage.removeItem(TOKEN_KEY);
-      tokenInput.value = "";
+      emailInput.value = "";
+      passwordInput.value = "";
       showLogin();
     });
 
