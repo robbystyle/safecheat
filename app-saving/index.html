@@ -538,6 +538,10 @@
     let benefitTipUrl1 = "#";
     let contactEmail = "";
 
+    // 추후 여행 제휴 팁 링크 연결용 예약 상수
+    const TRAVEL_TIP_URL = "";
+    const TRAVEL_KEYWORD_REGEX = /(객실|호텔|리조트|펜션|항공|숙박|여행|투어|오션뷰)/;
+
     function loadHistory() {
       try {
         const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
@@ -613,25 +617,25 @@
     function buildSummaryLines(ev) {
       const desc = String(ev.description || "").trim();
       const cat = String(ev.category || "");
-      const benefit = cat === "특가 핫딜"
-        ? "원문 요약 기준 할인·특가 조건 확인 가능"
-        : (cat === "추첨 이벤트" ? "원문 요약 기준 경품·당첨 응모 안내" : "원문 요약 기준 포인트·쿠폰 혜택 안내");
-      const how = desc ? desc.slice(0, 140) : "원문 페이지에서 참여 방법과 대상 조건을 확인하세요.";
+      const benefit = desc || "원문 페이지에서 상세 혜택과 참여 조건을 확인하세요.";
       const caution = cat === "특가 핫딜"
         ? "재고·가격·할인율이 수시로 변동될 수 있습니다."
         : "선착순 마감 및 계정·기기별 참여 제한이 있을 수 있습니다.";
-      return { benefit, how, caution };
+      return { benefit, caution };
     }
 
     function buildStepDetails(ev) {
       const cat = String(ev.category || "");
-      const title = String(ev.title || "해당 이벤트");
+      const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
+      const step1 = isTier1
+        ? "아래 이동 버튼으로 제휴 쇼핑몰·여행사 공식 혜택 페이지에 접속해 해당 특가 상품을 확인합니다."
+        : `아래 이동 버튼으로 「${String(ev.title || "해당 이벤트")}」 원문 안내 페이지 또는 이벤트 페이지에 접속합니다.`;
       const step3 = cat === "특가 핫딜"
         ? "안내된 조건에 따라 이벤트 참여, 쿠폰 적용 또는 결제를 진행합니다. (장바구니·할인코드 적용 여부 재확인)"
         : "안내된 조건에 따라 이벤트 참여, 쿠폰 적용 또는 결제를 진행합니다. (로그인·필수 동의 항목 확인)";
 
       return [
-        { num: "1단계", text: `아래 이동 버튼으로 「${title}」 원문 안내 페이지 또는 이벤트 페이지에 접속합니다.` },
+        { num: "1단계", text: step1 },
         { num: "2단계", text: "참여 대상, 진행 기간, 선착순·재고·결제 조건 등 세부 유의사항을 확인합니다." },
         { num: "3단계", text: step3 },
         { num: "4단계", text: "참여를 마쳤다면 카드 하단 완료 표시를 눌러 내 참여 기록에 날짜와 내역을 남겨 둡니다." },
@@ -711,7 +715,11 @@
         const dateLabel = ev.published_at ? String(ev.published_at).slice(0, 10) : "";
         const sum = buildSummaryLines(ev);
         const steps = buildStepDetails(ev);
-        const showCoupangTip = ev.tier === "TIER_2" && ev.category === "특가 핫딜";
+        const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
+        const isTravelPost = TRAVEL_KEYWORD_REGEX.test(`${ev.title || ""} ${ev.description || ""}`);
+        const showCoupangTip = ev.tier === "TIER_2" && ev.category === "특가 핫딜" && !isTravelPost;
+        const showTravelTip = isTravelPost && Boolean(TRAVEL_TIP_URL);
+        const ctaLabel = isTier1 ? "제휴몰 특가 바로가기 ↗" : "원문 혜택 확인하기 ↗";
 
         return `
           <article class="card ${isDone ? "done" : ""}">
@@ -723,14 +731,13 @@
             ` : ""}
             <div class="badge-row">
               ${ev.is_pinned ? `<span class="badge">📌 고정</span>` : ""}
-              ${ev.tier === "TIER_1" ? `<span class="badge badge-tier1">제휴 혜택</span>` : ""}
+              ${isTier1 ? `<span class="badge badge-tier1">제휴 혜택</span>` : ""}
               <span class="badge">${escapeHtml(ev.category)}</span>
               <span style="font-size:0.72rem;color:var(--muted);margin-left:auto;">${dateLabel}</span>
             </div>
             <h2>${escapeHtml(ev.title)}</h2>
             <div class="summary-box">
               <div class="summary-line"><span class="summary-label">혜택 요약:</span>${escapeHtml(sum.benefit)}</div>
-              <div class="summary-line"><span class="summary-label">참여 방법:</span>${escapeHtml(sum.how)}</div>
               <div class="summary-line"><span class="summary-label">유의사항:</span>${escapeHtml(sum.caution)}</div>
             </div>
             ${showCoupangTip ? `
@@ -740,6 +747,13 @@
                 <a class="tip-card-btn" href="${escapeHtml(benefitTipUrl1)}" target="_blank" rel="noopener noreferrer">쿠팡 오늘의 특가·로켓배송 보기 ↗</a>
               </div>
             ` : ""}
+            ${showTravelTip ? `
+              <div class="tip-card">
+                <div class="tip-card-title">✈️ 여행 제휴 팁</div>
+                <div class="tip-card-desc">예약 전 항공·숙소 최저가와 카드 할인 혜택을 먼저 비교해 보세요.</div>
+                <a class="tip-card-btn" href="${escapeHtml(TRAVEL_TIP_URL)}" target="_blank" rel="noopener noreferrer">여행 특가 비교하기 ↗</a>
+              </div>
+            ` : ""}
             <details class="step-guide">
               <summary><span>▼ 단계별 참여 방법</span><span class="hint">눌러서 펼치기</span></summary>
               <div class="step-detail-list">
@@ -747,7 +761,7 @@
               </div>
             </details>
             <a class="btn-link" href="${href}" target="_blank" rel="noopener noreferrer">
-              혜택 확인하기 ↗
+              ${ctaLabel}
             </a>
             <div class="card-footer">
               <button class="btn-sub ${isDone ? "done-active" : ""}" data-done-id="${escapeHtml(ev.id)}">
