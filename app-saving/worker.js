@@ -326,7 +326,7 @@ async function fetchExistingKeys(supabaseUrl, serviceKey) {
   return { urls, titles };
 }
 
-// 네이버 API 허브 호출 (환경변수 NAVER_API_HUB_URL 또는 기본 네이버 검색 API)
+// NCP NAVER API HUB 호출 (환경변수 NAVER_API_HUB_URL 또는 기본 NCP API Gateway 검색 API)
 async function fetchNaverHubItems(env, errors = []) {
   const hubUrl = (env.NAVER_API_HUB_URL || "").trim();
   const clientId = (env.NAVER_CLIENT_ID || "").trim();
@@ -360,17 +360,17 @@ async function fetchNaverHubItems(env, errors = []) {
   }
 
   for (const q of DEFAULT_NAVER_QUERIES) {
-    const apiUrl = `https://openapi.naver.com/v1/search/blog.json?query=${encodeURIComponent(q)}&display=10&sort=date`;
+    const apiUrl = `https://naveropenapi.apigw.ntruss.com/v1/search/blog.json?query=${encodeURIComponent(q)}&display=10&sort=date`;
     try {
       const resp = await fetch(apiUrl, {
         headers: {
-          "X-Naver-Client-Id": clientId,
-          "X-Naver-Client-Secret": clientSecret,
+          "X-NCP-APIGW-API-KEY-ID": clientId,
+          "X-NCP-APIGW-API-KEY": clientSecret,
         },
       });
       if (!resp.ok) {
         const text = await resp.text();
-        errors.push(`네이버 검색 API 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
+        errors.push(`NCP 네이버 검색 API 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
         continue;
       }
       const data = await resp.json();
@@ -378,7 +378,7 @@ async function fetchNaverHubItems(env, errors = []) {
         results.push(...data.items);
       }
     } catch (err) {
-      errors.push(`네이버 검색 API 예외 [${q}]: ${err.message || String(err)}`);
+      errors.push(`NCP 네이버 검색 API 예외 [${q}]: ${err.message || String(err)}`);
     }
   }
 
