@@ -711,6 +711,7 @@
         const dateLabel = ev.published_at ? String(ev.published_at).slice(0, 10) : "";
         const sum = buildSummaryLines(ev);
         const steps = buildStepDetails(ev);
+        const showCoupangTip = ev.tier === "TIER_2" && ev.category === "특가 핫딜";
 
         return `
           <article class="card ${isDone ? "done" : ""}">
@@ -732,7 +733,7 @@
               <div class="summary-line"><span class="summary-label">참여 방법:</span>${escapeHtml(sum.how)}</div>
               <div class="summary-line"><span class="summary-label">유의사항:</span>${escapeHtml(sum.caution)}</div>
             </div>
-            ${ev.tier === "TIER_2" ? `
+            ${showCoupangTip ? `
               <div class="tip-card">
                 <div class="tip-card-title">💡 추가 혜택 팁</div>
                 <div class="tip-card-desc">원문 확인 전, 생필품·할인 상품 가격을 쿠팡에서 먼저 비교해 보세요.</div>
