@@ -1,10 +1,13 @@
 /**
  * app-saving (KR) 2-Tier Curation & RADAR Worker
- * - 네이버 API 허브 전용 (외부 HTML 크롤링·리다이렉트 추적 없음)
+ * - 네이버 API 허브 전용: 블로그(search/v1/blog) + 웹문서(search/v1/webkr) + 쇼핑(search/v1/shop) 병행 수집
  * - Supabase 테이블: saving_posts (공개 읽기), saving_radar (비공개, Service Role 전용)
- * - 1~13번 규칙 반영: TIER_1 / TIER_2 자동 분기, isPinned 고정, 하루 게시 상한(8건),
+ * - 1~13번 규칙 유지:
+ *   TIER_1 / TIER_2 자동 분기, is_pinned 고정글 보호, 하루 게시 상한(8건),
  *   7일 경과 noindex,follow 및 사이트맵 제외, RADAR 14일/30일 집계 및 텔레그램 1회 알림,
- *   쿠팡 파트너스 간편 링크 상수 분리
+ *   쿠팡 파트너스 간편 링크 상수 분리, 2단계 선택적 Gemini 요약
+ * - 추가: 쇼핑 API mallName 기반 AFFILIATE_MALL_RULES 2순위 매칭, 동일 mallName 배치 내 최대 2건 제한,
+ *   관리자 페이지(admin.html) 로그인 및 내부 관리 API
  */
 
 const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
@@ -14,14 +17,21 @@ const DEFAULT_WEBAPP_BASE_URL = "https://jubjub.tapifykit.com";
 // 하루 자동 게시 상한 (5~10건)
 const MAX_DAILY_AUTO_POSTS = 8;
 
+// 한 번의 수집 배치에서 동일 mallName 상품 최대 허용 건수 (특정 쇼핑몰 도배 방지)
+const MAX_PER_MALL_PER_BATCH = 2;
+
 // 상시 추천·제휴 링크 분리 상수 (나중에 발급받은 URL 1~2줄만 교체하면 전체 TIER_2 특가 핫딜 글에 일괄 반영)
 const COUPANG_PARTNERS_SIMPLE_URL = "https://link.coupang.com/a/REPLACE_ME";
 const BENEFIT_TIP_URL_1 = COUPANG_PARTNERS_SIMPLE_URL;
 const BENEFIT_TIP_URL_2 = "";
 
-// 국내 제휴 규칙표 (실제 발급된 국내 제휴 링크 규칙만 나중에 추가)
+// 국내 제휴 도메인 규칙표 (1순위: cleanUrl 호스트네임 매칭)
 // 예: "example.co.kr": (cleanUrl) => `https://partner.example.co.kr/?url=${encodeURIComponent(cleanUrl)}`
 const AFFILIATE_RULES = {};
+
+// 국내 쇼핑몰 이름(mallName) 기준 제휴 규칙표 (2순위: 네이버 쇼핑 리다이렉트 URL 대응)
+// 예: "11번가": (cleanUrl) => `https://partner.example.co.kr/?url=${encodeURIComponent(cleanUrl)}`
+const AFFILIATE_MALL_RULES = {};
 
 const TRACKING_PARAMS = new Set([
   "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
@@ -41,12 +51,20 @@ const ALLOWED_CATEGORIES = [
   "특가 핫딜",
 ];
 
-// 네이버 API 허브 기본 검색 키워드 (저단가 퀴즈·단순 포인트 제외, 쇼핑·핫딜·여행·고단가 금융 이벤트 중심)
+// 블로그·웹문서 검색 기본 키워드 (저단가 퀴즈·단순 포인트 제외, 쇼핑·핫딜·여행·고단가 금융 이벤트 중심)
 const DEFAULT_NAVER_QUERIES = [
   "특가 핫딜 할인",
   "쇼핑 기획전 특가",
   "여행 항공 숙소 특가",
   "계좌개설 카드 이벤트 상품권",
+];
+
+// 쇼핑 검색 API 전용 핫딜 키워드
+const DEFAULT_SHOP_QUERIES = [
+  "특가 할인",
+  "타임딜",
+  "원데이 특가",
+  "골드박스",
 ];
 
 function sendJson(status, payload) {
@@ -55,7 +73,7 @@ function sendJson(status, payload) {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
     },
   });
@@ -112,23 +130,43 @@ function stripTrackingParams(rawUrl) {
   }
 }
 
-// AFFILIATE_RULES 도메인 매칭
-function matchAffiliateLink(cleanUrl) {
-  if (!cleanUrl) return null;
-  try {
-    const hostname = new URL(cleanUrl).hostname.toLowerCase().replace(/^www\./, "");
-    for (const [domain, rule] of Object.entries(AFFILIATE_RULES)) {
-      const normalized = domain.toLowerCase().replace(/^www\./, "");
-      if (hostname === normalized || hostname.endsWith(`.${normalized}`)) {
+// 제휴 링크 매칭 고도화:
+// 1순위: cleanUrl 호스트네임이 AFFILIATE_RULES 도메인과 일치하는지 검사
+// 2순위: 네이버 쇼핑 API 리다이렉트 URL 대응을 위해 mallName 기준 AFFILIATE_MALL_RULES 검사
+function matchAffiliateLink(cleanUrl, mallName = "") {
+  if (cleanUrl) {
+    try {
+      const hostname = new URL(cleanUrl).hostname.toLowerCase().replace(/^www\./, "");
+      for (const [domain, rule] of Object.entries(AFFILIATE_RULES)) {
+        const normalized = domain.toLowerCase().replace(/^www\./, "");
+        if (hostname === normalized || hostname.endsWith(`.${normalized}`)) {
+          if (typeof rule === "function") {
+            const built = rule(cleanUrl);
+            if (built) return built;
+          } else if (typeof rule === "string" && rule.trim()) {
+            return rule.replace("{URL}", encodeURIComponent(cleanUrl));
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  const normalizedMall = String(mallName || "").trim().toLowerCase();
+  if (normalizedMall) {
+    for (const [mallKey, rule] of Object.entries(AFFILIATE_MALL_RULES)) {
+      const targetKey = String(mallKey || "").trim().toLowerCase();
+      if (!targetKey) continue;
+      if (normalizedMall === targetKey || normalizedMall.includes(targetKey)) {
         if (typeof rule === "function") {
           const built = rule(cleanUrl);
           if (built) return built;
         } else if (typeof rule === "string" && rule.trim()) {
-          return rule.replace("{URL}", encodeURIComponent(cleanUrl));
+          return rule.replace("{URL}", encodeURIComponent(cleanUrl || ""));
         }
       }
     }
-  } catch (_) {}
+  }
+
   return null;
 }
 
@@ -150,9 +188,10 @@ function isLowValueItem(item) {
 }
 
 // 네이버 API 허브 텍스트 기반 카테고리 분류
-function classifyCategory(title, description) {
+function classifyCategory(title, description, sourceType = "") {
+  if (sourceType === "shop") return "특가 핫딜";
   const text = `${title} ${description}`.toLowerCase();
-  if (/(특가|핫딜|할인|최저가|로켓배송|골드박스|세일|원딜|기획전|항공|숙소|호텔|여행)/.test(text)) {
+  if (/(특가|핫딜|할인|최저가|로켓배송|골드박스|세일|원딜|기획전|항공|숙소|호텔|여행|타임딜)/.test(text)) {
     return "특가 핫딜";
   }
   if (/(추첨|응모|경품|당첨|래플|기프티콘 증정)/.test(text)) {
@@ -384,7 +423,9 @@ async function fetchExistingKeys(supabaseUrl, serviceKey) {
   return { urls, titles };
 }
 
-// NCP NAVER API HUB 호출 (환경변수 NAVER_API_HUB_URL 또는 기본 naverapihub.apigw.ntruss.com)
+// NCP NAVER API HUB 호출 확장:
+// - NAVER_API_HUB_URL이 있으면 기존 분기 그대로 유지
+// - NAVER_CLIENT_ID / NAVER_CLIENT_SECRET 사용 시 블로그(blog) + 웹문서(webkr) + 쇼핑(shop) 3종 병행 수집
 async function fetchNaverHubItems(env, errors = []) {
   const hubUrl = (env.NAVER_API_HUB_URL || "").trim();
   const clientId = (env.NAVER_CLIENT_ID || "").trim();
@@ -400,7 +441,12 @@ async function fetchNaverHubItems(env, errors = []) {
         const data = await resp.json();
         const items = Array.isArray(data) ? data : (data.items || []);
         for (const it of items) {
-          results.push(it);
+          results.push({
+            ...it,
+            _sourceType: it._sourceType || "blog",
+            mallName: it.mallName || "",
+            lprice: it.lprice || "",
+          });
         }
       } else {
         const text = await resp.text();
@@ -417,26 +463,76 @@ async function fetchNaverHubItems(env, errors = []) {
     return results;
   }
 
+  const ncpHeaders = {
+    "X-NCP-APIGW-API-KEY-ID": clientId,
+    "X-NCP-APIGW-API-KEY": clientSecret,
+  };
+
+  // 1) 블로그 검색 (search/v1/blog): 신규 앱테크/추천인 RADAR 포착 및 TIER_2 일반 혜택용
   for (const q of DEFAULT_NAVER_QUERIES) {
     const apiUrl = `https://naverapihub.apigw.ntruss.com/search/v1/blog?query=${encodeURIComponent(q)}&display=10&sort=date`;
     try {
-      const resp = await fetch(apiUrl, {
-        headers: {
-          "X-NCP-APIGW-API-KEY-ID": clientId,
-          "X-NCP-APIGW-API-KEY": clientSecret,
-        },
-      });
+      const resp = await fetch(apiUrl, { headers: ncpHeaders });
       if (!resp.ok) {
         const text = await resp.text();
-        errors.push(`NCP 네이버 검색 API 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
+        errors.push(`NCP 블로그 검색 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
         continue;
       }
       const data = await resp.json();
       if (Array.isArray(data.items)) {
-        results.push(...data.items);
+        for (const it of data.items) {
+          results.push({ ...it, _sourceType: "blog", mallName: "", lprice: "" });
+        }
       }
     } catch (err) {
-      errors.push(`NCP 네이버 검색 API 예외 [${q}]: ${err.message || String(err)}`);
+      errors.push(`NCP 블로그 검색 예외 [${q}]: ${err.message || String(err)}`);
+    }
+  }
+
+  // 2) 웹문서 검색 (search/v1/webkr): 공식 이벤트 페이지 및 쇼핑몰 기획전 직링크 확보용
+  for (const q of DEFAULT_NAVER_QUERIES) {
+    const apiUrl = `https://naverapihub.apigw.ntruss.com/search/v1/webkr?query=${encodeURIComponent(q)}&display=10`;
+    try {
+      const resp = await fetch(apiUrl, { headers: ncpHeaders });
+      if (!resp.ok) {
+        const text = await resp.text();
+        errors.push(`NCP 웹문서 검색 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
+        continue;
+      }
+      const data = await resp.json();
+      if (Array.isArray(data.items)) {
+        for (const it of data.items) {
+          results.push({ ...it, _sourceType: "web", mallName: "", lprice: "" });
+        }
+      }
+    } catch (err) {
+      errors.push(`NCP 웹문서 검색 예외 [${q}]: ${err.message || String(err)}`);
+    }
+  }
+
+  // 3) 쇼핑 검색 (search/v1/shop): 특가/핫딜 상품 및 mallName 기반 제휴 치환용
+  for (const q of DEFAULT_SHOP_QUERIES) {
+    const apiUrl = `https://naverapihub.apigw.ntruss.com/search/v1/shop?query=${encodeURIComponent(q)}&display=10&sort=date`;
+    try {
+      const resp = await fetch(apiUrl, { headers: ncpHeaders });
+      if (!resp.ok) {
+        const text = await resp.text();
+        errors.push(`NCP 쇼핑 검색 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
+        continue;
+      }
+      const data = await resp.json();
+      if (Array.isArray(data.items)) {
+        for (const it of data.items) {
+          results.push({
+            ...it,
+            _sourceType: "shop",
+            mallName: String(it.mallName || "").trim(),
+            lprice: it.lprice || "",
+          });
+        }
+      }
+    } catch (err) {
+      errors.push(`NCP 쇼핑 검색 예외 [${q}]: ${err.message || String(err)}`);
     }
   }
 
@@ -461,20 +557,46 @@ async function runCrawlPipeline(env) {
   const rawItems = await fetchNaverHubItems(env, errors);
   const seenBatchUrls = new Set();
   const seenBatchTitles = new Set();
+  const mallBatchCount = new Map();
 
   const tier1Candidates = [];
   const tier2Candidates = [];
   let radarCount = 0;
 
   for (const raw of rawItems) {
-    const title = cleanText(raw.title || "");
-    const description = cleanText(raw.description || "");
+    const sourceType = raw._sourceType || "blog";
+    const mallName = cleanText(raw.mallName || "");
+    const rawLprice = Number(String(raw.lprice || "").replace(/[^\d]/g, ""));
+    const hasValidPrice = Number.isFinite(rawLprice) && rawLprice > 0;
+
+    let title = cleanText(raw.title || "");
+    let description = cleanText(raw.description || "");
+
+    // 쇼핑 API 항목 1차 정제: 제목 앞에 [mallName], 설명에 최저가 정보 포함
+    if (sourceType === "shop") {
+      if (mallName && !title.startsWith(`[${mallName}]`)) {
+        title = `[${mallName}] ${title}`;
+      }
+      const priceText = hasValidPrice ? `최저가 ${rawLprice.toLocaleString()}원` : "특가 할인 상품";
+      const extraMeta = [raw.brand, raw.category3, raw.category2].map((v) => cleanText(v)).filter(Boolean).join(" · ");
+      description = cleanText(
+        [priceText, extraMeta, description].filter(Boolean).join(" | ")
+      );
+    }
+
     const originalRawUrl = String(raw.originallink || raw.link || "").trim();
     const cleanUrl = stripTrackingParams(originalRawUrl);
     if (!title || !cleanUrl) continue;
 
     // 저단가 퀴즈·출석·소액 포인트 제외
     if (isLowValueItem({ title, description })) continue;
+
+    // 한 번의 수집 배치에서 동일 mallName 상품은 최대 2건까지만 후보에 포함 (도배 방지)
+    if (sourceType === "shop" && mallName) {
+      const mallKey = mallName.toLowerCase();
+      const prevCount = mallBatchCount.get(mallKey) || 0;
+      if (prevCount >= MAX_PER_MALL_PER_BATCH) continue;
+    }
 
     const titleKey = title.toLowerCase();
     if (
@@ -496,9 +618,14 @@ async function runCrawlPipeline(env) {
       continue;
     }
 
-    // AFFILIATE_RULES 매칭 여부로 TIER_1 / TIER_2 즉시 분기
-    const affiliateUrl = matchAffiliateLink(cleanUrl);
-    const category = classifyCategory(title, description);
+    if (sourceType === "shop" && mallName) {
+      const mallKey = mallName.toLowerCase();
+      mallBatchCount.set(mallKey, (mallBatchCount.get(mallKey) || 0) + 1);
+    }
+
+    // 1순위: cleanUrl 도메인(AFFILIATE_RULES), 2순위: mallName(AFFILIATE_MALL_RULES)
+    const affiliateUrl = matchAffiliateLink(cleanUrl, mallName);
+    const category = classifyCategory(title, description, sourceType);
     const publishedAt = raw.pubDate && Number.isFinite(Date.parse(raw.pubDate))
       ? new Date(raw.pubDate).toISOString()
       : new Date().toISOString();
@@ -558,6 +685,23 @@ async function runCrawlPipeline(env) {
     remainingQuota,
     errors: errors.slice(0, 5),
   };
+}
+
+// 관리자 인증 확인 (환경변수 ADMIN_TOKEN 사용)
+// - ADMIN_TOKEN이 설정되어 있으면 Authorization: Bearer <token> 일치 여부 검증
+// - 미설정 시 기존 수동 실행 호환을 위해 통과시키되, 응답에 authConfigured 플래그 안내
+function verifyAdminAuth(request, env) {
+  const configuredToken = (env.ADMIN_TOKEN || "").trim();
+  if (!configuredToken) {
+    return { ok: true, authConfigured: false };
+  }
+  const authHeader = request.headers.get("Authorization") || "";
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const provided = match ? match[1].trim() : "";
+  if (provided && provided === configuredToken) {
+    return { ok: true, authConfigured: true };
+  }
+  return { ok: false, authConfigured: true };
 }
 
 // 초기 HTML SSR (자바스크립트 미실행 봇 대응 + 7일 경과 noindex,follow)
@@ -660,13 +804,164 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (request.method === "OPTIONS") {
+      return sendJson(200, { ok: true });
+    }
+
     if (url.pathname === "/api/config") {
       return handlePublicConfig(env);
     }
 
+    // 관리자 로그인 확인 API
+    if (url.pathname === "/api/admin/login" && request.method === "POST") {
+      const configuredToken = (env.ADMIN_TOKEN || "").trim();
+      if (!configuredToken) {
+        return sendJson(200, { ok: true, authConfigured: false });
+      }
+      try {
+        const body = await request.json();
+        if (String(body.token || "").trim() === configuredToken) {
+          return sendJson(200, { ok: true, authConfigured: true });
+        }
+        return sendJson(401, { ok: false, error: "관리자 토큰이 일치하지 않습니다." });
+      } catch (_) {
+        return sendJson(400, { ok: false, error: "잘못된 요청 형식입니다." });
+      }
+    }
+
+    // 수동 수집 실행 API
     if (url.pathname === "/api/run-crawl" && request.method === "POST") {
+      const auth = verifyAdminAuth(request, env);
+      if (!auth.ok) return sendJson(401, { ok: false, error: "관리자 인증이 필요합니다." });
       const result = await runCrawlPipeline(env);
       return sendJson(result.ok ? 200 : 500, result);
+    }
+
+    // 관리자 대시보드 조회 API (최근 게시물 + 비공개 RADAR)
+    if (url.pathname === "/api/admin/overview" && request.method === "GET") {
+      const auth = verifyAdminAuth(request, env);
+      if (!auth.ok) return sendJson(401, { ok: false, error: "관리자 인증이 필요합니다." });
+
+      const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+      const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+      if (!serviceKey) return sendJson(500, { ok: false, error: "SUPABASE_SERVICE_ROLE_KEY 환경변수가 필요합니다." });
+
+      try {
+        const [postsResp, radarResp, todayCount] = await Promise.all([
+          fetch(`${supabaseUrl}/rest/v1/saving_posts?select=id,title,description,origin_url,affiliate_url,tier,category,is_pinned,published_at,created_at&order=is_pinned.desc,published_at.desc&limit=50`, {
+            headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+          }),
+          fetch(`${supabaseUrl}/rest/v1/saving_radar?select=id,service_key,service_name,site_label,hit_count,sample_url,last_seen_at,last_notified_at&order=hit_count.desc,last_seen_at.desc&limit=30`, {
+            headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+          }),
+          fetchTodayAutoPostCount(supabaseUrl, serviceKey),
+        ]);
+
+        const posts = postsResp.ok ? await postsResp.json() : [];
+        const radar = radarResp.ok ? await radarResp.json() : [];
+        return sendJson(200, {
+          ok: true,
+          authConfigured: auth.authConfigured,
+          todayCount,
+          remainingQuota: Math.max(0, MAX_DAILY_AUTO_POSTS - todayCount),
+          maxDaily: MAX_DAILY_AUTO_POSTS,
+          posts: Array.isArray(posts) ? posts : [],
+          radar: Array.isArray(radar) ? radar : [],
+        });
+      } catch (err) {
+        return sendJson(500, { ok: false, error: err.message || String(err) });
+      }
+    }
+
+    // 관리자 수동 글 등록 (고정 TIER_1 등)
+    if (url.pathname === "/api/admin/posts" && request.method === "POST") {
+      const auth = verifyAdminAuth(request, env);
+      if (!auth.ok) return sendJson(401, { ok: false, error: "관리자 인증이 필요합니다." });
+
+      const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+      const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+      if (!serviceKey) return sendJson(500, { ok: false, error: "SUPABASE_SERVICE_ROLE_KEY 환경변수가 필요합니다." });
+
+      try {
+        const body = await request.json();
+        const title = cleanText(body.title || "");
+        const description = cleanText(body.description || "");
+        const originUrl = stripTrackingParams(body.origin_url || body.affiliate_url || "");
+        const affiliateUrl = String(body.affiliate_url || "").trim() || null;
+        const category = ALLOWED_CATEGORIES.includes(body.category) ? body.category : "즉시 지급(포인트·쿠폰)";
+        const tier = body.tier === "TIER_1" || affiliateUrl ? "TIER_1" : "TIER_2";
+        const isPinned = Boolean(body.is_pinned);
+
+        if (!title || !originUrl) {
+          return sendJson(400, { ok: false, error: "제목과 링크 URL은 필수입니다." });
+        }
+
+        const resp = await fetch(`${supabaseUrl}/rest/v1/saving_posts`, {
+          method: "POST",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=representation",
+          },
+          body: JSON.stringify({
+            title,
+            description,
+            origin_url: originUrl,
+            affiliate_url: affiliateUrl,
+            tier,
+            category,
+            is_pinned: isPinned,
+            published_at: new Date().toISOString(),
+          }),
+        });
+        if (!resp.ok) {
+          const text = await resp.text();
+          return sendJson(resp.status, { ok: false, error: text.slice(0, 200) });
+        }
+        const created = await resp.json();
+        return sendJson(201, { ok: true, post: Array.isArray(created) ? created[0] : created });
+      } catch (err) {
+        return sendJson(500, { ok: false, error: err.message || String(err) });
+      }
+    }
+
+    // 관리자 글 고정 토글 / 삭제
+    if (url.pathname.startsWith("/api/admin/posts/")) {
+      const auth = verifyAdminAuth(request, env);
+      if (!auth.ok) return sendJson(401, { ok: false, error: "관리자 인증이 필요합니다." });
+
+      const id = decodeURIComponent(url.pathname.replace("/api/admin/posts/", "").trim());
+      if (!id) return sendJson(400, { ok: false, error: "게시글 ID가 없습니다." });
+
+      const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+      const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+      if (!serviceKey) return sendJson(500, { ok: false, error: "SUPABASE_SERVICE_ROLE_KEY 환경변수가 필요합니다." });
+
+      if (request.method === "PATCH") {
+        const body = await request.json();
+        const resp = await fetch(`${supabaseUrl}/rest/v1/saving_posts?id=eq.${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ is_pinned: Boolean(body.is_pinned) }),
+        });
+        return sendJson(resp.ok ? 200 : resp.status, { ok: resp.ok });
+      }
+
+      if (request.method === "DELETE") {
+        const resp = await fetch(`${supabaseUrl}/rest/v1/saving_posts?id=eq.${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+          },
+        });
+        return sendJson(resp.ok ? 200 : resp.status, { ok: resp.ok });
+      }
     }
 
     if (url.pathname === "/sitemap.xml") {
