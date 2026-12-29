@@ -180,7 +180,6 @@ function cleanText(str) {
   return stripHtml(str)
     .replace(/https?:\/\/\S+/gi, " ")
     .replace(/%[0-9A-Fa-f]{2}/g, " ")
-    .replace(/%[0-9A-Fa-f]?/g, " ")
     .replace(/""|''/g, " ")
     .replace(/#\S+/g, " ")
     .replace(/[★☆※■□◆◇▶▷◀◁●○◎]+/g, " ")
@@ -216,10 +215,13 @@ function truncateBySentence(str, maxLen = 100) {
 function classifyCategory(title, description, sourceType = "blog") {
   if (sourceType === "shop") return "특가 핫딜";
   const text = `${title || ""} ${description || ""}`;
+  if (/(특가|핫딜|타임딜|최저가|세일|원데이)/i.test(text)) {
+    return "특가 핫딜";
+  }
   if (/(예측|응모|당첨|추첨|래플|경품|1\/N)/i.test(text)) {
     return "추첨 이벤트";
   }
-  if (/(특가|핫딜|타임딜|원데이|골드박스|세일|할인|최저가|항공권|숙소|프로모션)/i.test(text)) {
+  if (/(골드박스|할인|항공권|숙소|프로모션)/i.test(text)) {
     return "특가 핫딜";
   }
   return "즉시 지급(포인트·쿠폰)";
