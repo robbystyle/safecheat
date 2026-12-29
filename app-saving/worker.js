@@ -42,13 +42,13 @@ const AFFILIATE_RULES = {};
 const AFFILIATE_MALL_RULES = {};
 
 // 타인 추천인 코드 감지 정규식 (공개 게시 금지 -> saving_radar 비공개 적재)
-const REFERRAL_KEYWORD_REGEX = /(추천인\s*코드|초대\s*코드|추천\s*링크|초대\s*링크|친구\s*초대|레퍼럴|referral)/i;
+const REFERRAL_KEYWORD_REGEX = /(추천인\s*코드|초대\s*코드|추천\s*링크|초대링크|초대\s*링크|초대이벤트|초대\s*이벤트|친구초대|친구\s*초대|레퍼럴|referral)/i;
 
 // 저단가(퀴즈·출석체크·소액 포인트) 제외 필터
 const LOW_VALUE_REGEX = /(퀴즈|정답|출석\s*체크|출첵|1원|10원|50원|100원\s*지급|만보기\s*걷기)/i;
 
-// 후기·가이드성 정보성 잡글 수집 단계 제외 필터
-const EXCLUDE_REGEX = /(단점|사는\s*법|후기|내돈내산|솔직|비교정리|총정리)/i;
+// 후기·가이드성 정보성 잡글 및 일반 예적금·금융상품 광고 제외 필터
+const EXCLUDE_REGEX = /(단점|사는\s*법|후기|내돈내산|솔직|비교정리|총정리|정기예금|적금|예금|파킹통장|금리|대출|보험)/i;
 
 // =========================================================
 // 유틸리티: HTML 제거, 1차 정제, 길이 절단, JSON 파싱
@@ -106,11 +106,11 @@ function truncateBySentence(str, maxLen = 100) {
 function classifyCategory(title, description, sourceType = "blog") {
   if (sourceType === "shop") return "특가 핫딜";
   const text = `${title || ""} ${description || ""}`;
+  if (/(예측|응모|당첨|추첨|래플|경품|1\/N)/i.test(text)) {
+    return "추첨 이벤트";
+  }
   if (/(특가|핫딜|타임딜|원데이|골드박스|세일|할인|최저가|항공권|숙소|프로모션)/i.test(text)) {
     return "특가 핫딜";
-  }
-  if (/(추첨|응모|당첨|경품|기프티콘\s*추첨)/i.test(text)) {
-    return "추첨 이벤트";
   }
   return "즉시 지급(포인트·쿠폰)";
 }
@@ -308,6 +308,7 @@ function stripMarkdownCodeFence(text) {
 }
 
 function buildGeminiPrompt(item, tier) {
+  const todayKst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const tierRule = tier === "TIER_1"
     ? `- 이 글은 TIER_1(제휴 링크 치환 완료)입니다.
   * steps의 1단계는 반드시 "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다." 로 시작하세요.
@@ -325,7 +326,8 @@ function buildGeminiPrompt(item, tier) {
 2. 해시태그(#), URL, 과도한 특수기호, 말줄임표(...)를 절대 포함하지 마세요.
 3. 퍼센트는 '퍼센트' 대신 '%' 기호를 사용하세요.
 4. 만약 원문에서 구체적인 혜택 규모(금액, 할인율, 경품 등)가 불명확하거나 이미 종료된 과거 이벤트로 판단되면 반드시 null 만 출력하세요.
-5. 각 필드 규칙:
+5. 현재 날짜(${todayKst}, 오늘 기준)보다 이미 종료된 과거 시즌 이벤트(예: 12월 말 기준 크리스마스·블랙프라이데이·추석 등 이미 지난 행사)이거나 기간이 만료된 글이면 반드시 null을 반환할 것.
+6. 각 필드 규칙:
    - title: 공백 포함 25자 이내의 깔끔한 핵심 혜택 제목 (단어 중간 잘림 금지)
    - benefit_badge: 핵심 할인율·혜택 금액을 10자 이내로 압축한 짧은 강조 태그 (예: "최대 40% 할인", "3,000P 지급", "특가 프로모션")
    - benefit_summary: 핵심 할인율·가격·혜택 금액을 요약한 객관적 1문장
