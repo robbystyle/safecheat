@@ -10,7 +10,31 @@
 
 const MAX_DAILY_AUTO_POSTS = 8;
 const MAX_PER_MALL_PER_BATCH = 2;
+const MAX_RADAR_HITS_PER_RUN = 5;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+
+// Cloudflare 변수 초기화 시에도 DB 연결을 보호하기 위한 기본 URL 폴백
+const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
+
+// 네이버 API 허브 기본 검색어 (블로그 3개: subrequest 50회 제한 준수)
+const DEFAULT_NAVER_QUERIES = [
+  "신규가입 이벤트 포인트 지급",
+  "앱테크 추천인 초대 이벤트",
+  "계좌개설 카드 발급 이벤트 현금",
+];
+
+// 네이버 웹문서 검색 전용 쇼핑·여행 기획전 쿼리 (웹문서 4개: 블로그 3 + 웹 4 = 총 7회)
+const DEFAULT_WEB_QUERIES = [
+  "오늘의 특가 타임딜 기획전",
+  "항공권 숙소 특가 프로모션 할인",
+  "브랜드데이 원데이 특가 세일",
+  "온라인 최저가 핫딜 쿠폰",
+];
+
+// 구체적 혜택(숫자·보상) 존재 여부 검증 정규식 (맹탕 글 제외용)
+const CONCRETE_BENEFIT_REGEX = /(\d[\d,.]*\s*(원|%|퍼센트|포인트|P|캐시|만원|천원|배|장)|할인권|기프티콘|커피|치킨|상품권|적립금\s*\d)/i;
+
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 
 // 네이버 API 허브 기본 검색어 (블로그용: 앱테크/추천인 RADAR 및 일반 혜택)
@@ -135,16 +159,30 @@ function isReferralPost(title, description) {
   return REFERRAL_KEYWORD_REGEX.test(combined);
 }
 
-function classifyCategory(title, description, sourceType = "blog") {
-  if (sourceType === "shop") return "특가 핫딜";
-  const text = `${title || ""} ${description || ""}`;
-  if (/(특가|핫딜|타임딜|원데이|세일|할인|기획전|최저가|골드박스|브랜드데이|항공|숙소|호텔|리조트|여행)/.test(text)) {
-    return "특가 핫딜";
+function hasConcreteBenefit(title, description) {
+  const combined = `${title || ""} ${description || ""}`;
+  return CONCRETE_BENEFIT_REGEX.test(combined);
+}
+
+function isOlderThanSevenDays(pubDateStr) {
+  const raw = String(pubDateStr || "").trim();
+  if (!raw) return false;
+  // 네이버 블로그 YYYYMMDD 형식 처리
+  let ts = NaN;
+  if (/^\d{8}$/.test(raw)) {
+    const yyyy = raw.slice(0, 4);
+    const mm = raw.slice(4, 6);
+    const dd = raw.slice(6, 8);
+    ts = Date.parse(`${yyyy}-${mm}-${dd}T00:00:00+09:00`);
+  } else {
+    ts = Date.parse(raw);
   }
-  if (/(추첨|응모|당첨|래플|경품)/.test(text)) {
-    return "추첨 이벤트";
-  }
-  return "즉시 지급(포인트·쿠폰)";
+  if (!Number.isFinite(ts)) return false;
+  return Date.now() - ts > SEVEN_DAYS_MS;
+}
+
+function getSupabaseUrl(env) {
+  return String(env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/+$/, "");
 }
 
 function normalizeUrl(rawUrl) {
@@ -265,7 +303,8 @@ async function fetchNaverHubItems(env, errors) {
   await fetchBatch("https://naverapihub.apigw.ntruss.com/search/v1/blog", DEFAULT_NAVER_QUERIES, "blog", {
     sort: "date",
   });
-  await fetchBatch("https://naverapihub.apigw.ntruss.com/search/v1/webkr", [...DEFAULT_NAVER_QUERIES, ...DEFAULT_WEB_QUERIES], "web");
+  // subrequest 50회 제한을 위해 웹문서는 전용 4개 쿼리만 호출 (블로그 3 + 웹 4 = 총 7회)
+  await fetchBatch("https://naverapihub.apigw.ntruss.com/search/v1/webkr", DEFAULT_WEB_QUERIES, "web");
 
   return results;
 }
@@ -296,7 +335,8 @@ function buildGeminiPrompt(item, tier) {
 1. 원문 블로거/광고주 홍보 말투("~만나보세요", "~서둘러 구매하세요", "추천해요" 등)를 절대 그대로 베끼지 말고, 객관적이고 건조한 큐레이션 안내체로 100% 재작성하세요.
 2. 해시태그(#), URL, 과도한 특수기호, 말줄임표(...)를 절대 포함하지 마세요.
 3. 퍼센트는 '퍼센트' 대신 '%' 기호를 사용하세요.
-4. 각 필드 규칙:
+4. 만약 원문에서 구체적인 혜택 규모(금액, 할인율, 경품 등)가 불명확하거나 이미 종료된 과거 이벤트로 판단되면 반드시 null 만 출력하세요.
+5. 각 필드 규칙:
    - title: 공백 포함 25자 이내의 깔끔한 핵심 혜택 제목 (단어 중간 잘림 금지)
    - benefit_badge: 핵심 할인율·혜택 금액을 10자 이내로 압축한 짧은 강조 태그 (예: "최대 40% 할인", "3,000P 지급", "특가 프로모션")
    - benefit_summary: 핵심 할인율·가격·혜택 금액을 요약한 객관적 1문장
@@ -429,17 +469,30 @@ function supabaseHeaders(env, extra = {}) {
 async function getTodayAutoPostCount(env) {
   const startOfUtcDay = new Date();
   startOfUtcDay.setUTCHours(0, 0, 0, 0);
-  const url = `${env.SUPABASE_URL}/rest/v1/saving_posts?select=id&is_pinned=eq.false&published_at=gte.${encodeURIComponent(startOfUtcDay.toISOString())}`;
+  const url = `${getSupabaseUrl(env)}/rest/v1/saving_posts?select=id&is_pinned=eq.false&published_at=gte.${encodeURIComponent(startOfUtcDay.toISOString())}`;
   const resp = await fetch(url, { headers: supabaseHeaders(env) });
   if (!resp.ok) return 0;
   const rows = await resp.json();
   return Array.isArray(rows) ? rows.length : 0;
 }
 
+async function cleanupOldRadar(env, errors) {
+  try {
+    const cutoffIso = new Date(Date.now() - FOURTEEN_DAYS_MS * 2).toISOString();
+    await fetch(`${getSupabaseUrl(env)}/rest/v1/saving_radar?last_seen_at=lt.${encodeURIComponent(cutoffIso)}`, {
+      method: "DELETE",
+      headers: supabaseHeaders(env),
+    });
+  } catch (err) {
+    errors.push(`RADAR 정리 예외: ${err.message || String(err)}`);
+  }
+}
+
 async function recordRadarHit(env, serviceName, sampleUrl, errors) {
   try {
+    const baseUrl = getSupabaseUrl(env);
     const cleanName = truncateByWord(cleanText(serviceName || "미분류 추천인 이벤트"), 40);
-    const searchUrl = `${env.SUPABASE_URL}/rest/v1/saving_radar?select=id,hit_count,first_seen_at,last_seen_at,alerted_at&service_name=eq.${encodeURIComponent(cleanName)}&limit=1`;
+    const searchUrl = `${baseUrl}/rest/v1/saving_radar?select=id,hit_count,first_seen_at,last_seen_at,alerted_at&service_name=eq.${encodeURIComponent(cleanName)}&limit=1`;
     const getResp = await fetch(searchUrl, { headers: supabaseHeaders(env) });
     const existing = getResp.ok ? await getResp.json() : [];
     const nowIso = new Date().toISOString();
@@ -450,7 +503,7 @@ async function recordRadarHit(env, serviceName, sampleUrl, errors) {
       const nextCount = within14d ? Number(row.hit_count || 1) + 1 : 1;
       const nextFirst = within14d ? row.first_seen_at : nowIso;
 
-      await fetch(`${env.SUPABASE_URL}/rest/v1/saving_radar?id=eq.${encodeURIComponent(row.id)}`, {
+      await fetch(`${baseUrl}/rest/v1/saving_radar?id=eq.${encodeURIComponent(row.id)}`, {
         method: "PATCH",
         headers: supabaseHeaders(env),
         body: JSON.stringify({
@@ -463,7 +516,7 @@ async function recordRadarHit(env, serviceName, sampleUrl, errors) {
 
       if (nextCount >= 3 && !row.alerted_at) {
         await sendTelegramRadarAlert(env, cleanName, nextCount, sampleUrl);
-        await fetch(`${env.SUPABASE_URL}/rest/v1/saving_radar?id=eq.${encodeURIComponent(row.id)}`, {
+        await fetch(`${baseUrl}/rest/v1/saving_radar?id=eq.${encodeURIComponent(row.id)}`, {
           method: "PATCH",
           headers: supabaseHeaders(env),
           body: JSON.stringify({ alerted_at: nowIso }),
@@ -472,7 +525,7 @@ async function recordRadarHit(env, serviceName, sampleUrl, errors) {
       return true;
     }
 
-    await fetch(`${env.SUPABASE_URL}/rest/v1/saving_radar`, {
+    await fetch(`${baseUrl}/rest/v1/saving_radar`, {
       method: "POST",
       headers: supabaseHeaders(env),
       body: JSON.stringify({
@@ -512,8 +565,14 @@ async function sendTelegramRadarAlert(env, serviceName, hitCount, sampleUrl) {
 // =========================================================
 async function runCrawlPipeline(env) {
   const errors = [];
-  if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+  const supabaseUrl = getSupabaseUrl(env);
+  if (!supabaseUrl || !env.SUPABASE_SERVICE_ROLE_KEY) {
     return { ok: false, rawCount: 0, saved: 0, radar: 0, remainingQuota: 0, errors: ["Supabase 환경변수 누락"] };
+  }
+
+  // subrequest 절약을 위해 cleanupOldRadar는 약 20% 확률로만 실행
+  if (Math.random() < 0.2) {
+    await cleanupOldRadar(env, errors);
   }
 
   const todayCount = await getTodayAutoPostCount(env);
@@ -532,6 +591,11 @@ async function runCrawlPipeline(env) {
     if (!cleanUrl || seenUrls.has(cleanUrl)) continue;
     seenUrls.add(cleanUrl);
 
+    // 0) 7일 이상 지난 오래된 블로그 글 수집 단계 즉시 제외
+    if (raw._sourceType === "blog" && isOlderThanSevenDays(raw.pubDate)) {
+      continue;
+    }
+
     let title = cleanText(raw.title);
     let description = cleanText(raw.description);
     if (raw._sourceType === "shop" && raw.mallName) {
@@ -542,10 +606,21 @@ async function runCrawlPipeline(env) {
     }
     if (!title) continue;
 
-    // 1) 타인 추천인 코드 감지 -> 비공개 RADAR 적재
+    // 1) 타인 추천인 코드 감지 -> 비공개 RADAR 적재 (1회 실행당 최대 5건)
     if (isReferralPost(title, description)) {
-      const ok = await recordRadarHit(env, title, cleanUrl, errors);
-      if (ok) radarCount++;
+      if (radarCount < MAX_RADAR_HITS_PER_RUN) {
+        const ok = await recordRadarHit(env, title, cleanUrl, errors);
+        if (ok) radarCount++;
+      }
+      continue;
+    }
+
+    // 2) 후기·가이드성 잡글, 저단가 필터, 구체적 숫자 혜택 없는 맹탕 글 제외
+    if (
+      isExcludedItem(title, description) ||
+      isLowValueItem(title, description) ||
+      !hasConcreteBenefit(title, description)
+    ) {
       continue;
     }
 
@@ -583,19 +658,23 @@ async function runCrawlPipeline(env) {
   // TIER_1 최우선 배정 -> 잔여 슬롯 TIER_2 후보 순서
   const orderedCandidates = [...tier1Candidates, ...tier2Candidates];
   let savedCount = 0;
+  // subrequest 50회 제한을 위해 Gemini 요약 및 DB 저장 시도 상한을 (remainingQuota + 3)개로 제한
+  const maxAttempts = remainingQuota + 3;
+  let attempts = 0;
 
   if (remainingQuota > 0) {
     for (const candidate of orderedCandidates) {
-      if (remainingQuota <= 0) break;
+      if (remainingQuota <= 0 || attempts >= maxAttempts) break;
+      attempts++;
 
-      // Gemini 구조화 JSON 요약 (1·2차 실패 또는 검증 실패 시 건너뛰고 다음 후보 승계)
+      // Gemini 구조화 JSON 요약 (1·2차 실패 또는 불명확/종료 이벤트 null 반환 시 건너뛰기)
       const refined = await refineWithGemini(candidate, candidate.tier, env, errors);
       if (!refined) {
         continue;
       }
 
       try {
-        const resp = await fetch(`${env.SUPABASE_URL}/rest/v1/saving_posts`, {
+        const resp = await fetch(`${supabaseUrl}/rest/v1/saving_posts`, {
           method: "POST",
           headers: supabaseHeaders(env, { Prefer: "return=minimal,resolution=ignore-duplicates" }),
           body: JSON.stringify({
@@ -667,7 +746,7 @@ async function handleMainSsr(request, env) {
   let html = await assetResp.text();
 
   try {
-    const url = `${env.SUPABASE_URL}/rest/v1/saving_posts?select=id,title,description,origin_url,affiliate_url,tier,category,is_pinned,published_at&order=is_pinned.desc,published_at.desc&limit=30`;
+    const url = `${getSupabaseUrl(env)}/rest/v1/saving_posts?select=id,title,description,origin_url,affiliate_url,tier,category,is_pinned,published_at&order=is_pinned.desc,published_at.desc&limit=30`;
     const resp = await fetch(url, { headers: supabaseHeaders(env) });
     if (resp.ok) {
       const posts = await resp.json();
@@ -698,7 +777,7 @@ async function handleSitemap(request, env) {
   ];
   try {
     const cutoffIso = new Date(Date.now() - SEVEN_DAYS_MS).toISOString();
-    const url = `${env.SUPABASE_URL}/rest/v1/saving_posts?select=id,published_at,is_pinned&or=(is_pinned.eq.true,published_at.gte.${encodeURIComponent(cutoffIso)})&limit=200`;
+    const url = `${getSupabaseUrl(env)}/rest/v1/saving_posts?select=id,published_at,is_pinned&or=(is_pinned.eq.true,published_at.gte.${encodeURIComponent(cutoffIso)})&limit=200`;
     const resp = await fetch(url, { headers: supabaseHeaders(env) });
     if (resp.ok) {
       const rows = await resp.json();
@@ -771,25 +850,30 @@ export default {
       if (!verifyAdminAuth(request, env)) {
         return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
       }
-      const todayCount = await getTodayAutoPostCount(env);
-      const remainingQuota = Math.max(0, MAX_DAILY_AUTO_POSTS - todayCount);
+      try {
+        const baseUrl = getSupabaseUrl(env);
+        const todayCount = await getTodayAutoPostCount(env);
+        const remainingQuota = Math.max(0, MAX_DAILY_AUTO_POSTS - todayCount);
 
-      const [radarResp, postsResp] = await Promise.all([
-        fetch(`${env.SUPABASE_URL}/rest/v1/saving_radar?select=*&order=last_seen_at.desc&limit=50`, {
-          headers: supabaseHeaders(env),
-        }),
-        fetch(`${env.SUPABASE_URL}/rest/v1/saving_posts?select=id,title,category,tier,is_pinned,origin_url,affiliate_url,published_at&order=is_pinned.desc,published_at.desc&limit=50`, {
-          headers: supabaseHeaders(env),
-        }),
-      ]);
+        const [radarResp, postsResp] = await Promise.all([
+          fetch(`${baseUrl}/rest/v1/saving_radar?select=*&order=last_seen_at.desc&limit=50`, {
+            headers: supabaseHeaders(env),
+          }),
+          fetch(`${baseUrl}/rest/v1/saving_posts?select=id,title,category,tier,is_pinned,origin_url,affiliate_url,published_at&order=is_pinned.desc,published_at.desc&limit=50`, {
+            headers: supabaseHeaders(env),
+          }),
+        ]);
 
-      return Response.json({
-        ok: true,
-        todayCount,
-        remainingQuota,
-        radar: radarResp.ok ? await radarResp.json() : [],
-        posts: postsResp.ok ? await postsResp.json() : [],
-      });
+        return Response.json({
+          ok: true,
+          todayCount,
+          remainingQuota,
+          radar: radarResp.ok ? await radarResp.json() : [],
+          posts: postsResp.ok ? await postsResp.json() : [],
+        });
+      } catch (err) {
+        return Response.json({ ok: false, error: err.message || String(err) }, { status: 500 });
+      }
     }
 
     // 관리자 수동 게시물 등록
@@ -799,7 +883,7 @@ export default {
       }
       const body = await request.json().catch(() => ({}));
       const affiliate = String(body.affiliate_url || "").trim();
-      const resp = await fetch(`${env.SUPABASE_URL}/rest/v1/saving_posts`, {
+      const resp = await fetch(`${getSupabaseUrl(env)}/rest/v1/saving_posts`, {
         method: "POST",
         headers: supabaseHeaders(env),
         body: JSON.stringify({
@@ -827,7 +911,7 @@ export default {
       const id = decodeURIComponent(path.replace("/api/admin/posts/", ""));
       if (request.method === "PATCH") {
         const body = await request.json().catch(() => ({}));
-        const resp = await fetch(`${env.SUPABASE_URL}/rest/v1/saving_posts?id=eq.${encodeURIComponent(id)}`, {
+        const resp = await fetch(`${getSupabaseUrl(env)}/rest/v1/saving_posts?id=eq.${encodeURIComponent(id)}`, {
           method: "PATCH",
           headers: supabaseHeaders(env),
           body: JSON.stringify({ is_pinned: Boolean(body.is_pinned) }),
@@ -835,7 +919,7 @@ export default {
         return Response.json({ ok: resp.ok });
       }
       if (request.method === "DELETE") {
-        const resp = await fetch(`${env.SUPABASE_URL}/rest/v1/saving_posts?id=eq.${encodeURIComponent(id)}`, {
+        const resp = await fetch(`${getSupabaseUrl(env)}/rest/v1/saving_posts?id=eq.${encodeURIComponent(id)}`, {
           method: "DELETE",
           headers: supabaseHeaders(env),
         });
