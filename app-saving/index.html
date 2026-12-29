@@ -751,12 +751,13 @@
     }
 
     function shouldShowCoupangTip(ev, content) {
+      // 반드시 "특가 핫딜" 카테고리이고 TIER_2(affiliate_url 없음)일 때만 노출
+      if (ev.category !== "특가 핫딜") return false;
       const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
       if (isTier1) return false;
       const combined = `${ev.title || ""} ${content.benefitSummary || ""} ${content.howToDo || ""}`;
-      const hasShopping = SHOPPING_ITEM_REGEX.test(combined);
       const hasNonShopping = NON_SHOPPING_EXCLUDE_REGEX.test(combined);
-      return hasShopping && !hasNonShopping;
+      return !hasNonShopping;
     }
 
     function toggleHistory(post) {
