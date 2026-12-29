@@ -326,7 +326,7 @@ async function fetchExistingKeys(supabaseUrl, serviceKey) {
   return { urls, titles };
 }
 
-// NCP NAVER API HUB 호출 (환경변수 NAVER_API_HUB_URL 또는 기본 NCP API Gateway 검색 API)
+// NCP NAVER API HUB 호출 (환경변수 NAVER_API_HUB_URL 또는 기본 naverapihub.apigw.ntruss.com)
 async function fetchNaverHubItems(env, errors = []) {
   const hubUrl = (env.NAVER_API_HUB_URL || "").trim();
   const clientId = (env.NAVER_CLIENT_ID || "").trim();
@@ -360,7 +360,7 @@ async function fetchNaverHubItems(env, errors = []) {
   }
 
   for (const q of DEFAULT_NAVER_QUERIES) {
-    const apiUrl = `https://naveropenapi.apigw.ntruss.com/v1/search/blog.json?query=${encodeURIComponent(q)}&display=10&sort=date`;
+    const apiUrl = `https://naverapihub.apigw.ntruss.com/search/v1/blog?query=${encodeURIComponent(q)}&display=10&sort=date`;
     try {
       const resp = await fetch(apiUrl, {
         headers: {
