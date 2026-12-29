@@ -59,12 +59,12 @@ const DEFAULT_NAVER_QUERIES = [
   "계좌개설 카드 이벤트 상품권",
 ];
 
-// 쇼핑 검색 API 전용 핫딜 키워드
-const DEFAULT_SHOP_QUERIES = [
-  "특가 할인",
-  "타임딜",
-  "원데이 특가",
-  "골드박스",
+// 쇼핑 검색 API 대신 웹문서 검색(search/v1/webkr)에 추가로 사용할 쇼핑·여행 기획전 전용 쿼리
+const DEFAULT_WEB_QUERIES = [
+  "오늘의 특가 타임딜 기획전",
+  "항공권 숙소 특가 프로모션 할인",
+  "브랜드데이 원데이 특가 세일",
+  "온라인 최저가 핫딜 쿠폰",
 ];
 
 function sendJson(status, payload) {
@@ -95,16 +95,16 @@ function stripHtml(str) {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-// 1단계 결정적 텍스트 정제: 해시태그 묶음, 반복 말줄임표, 잔여 공백 정리
+// 1단계 결정적 텍스트 정제: URL, 퍼센트 인코딩, 빈 따옴표, 과도한 특수기호, 해시태그, 상투어 정리
 function cleanText(str) {
   return stripHtml(str)
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/%[0-9A-Fa-f]{2}/g, " ")
+    .replace(/%[0-9A-Fa-f](?=\s|$)/g, " ")
+    .replace(/""|''/g, " ")
     .replace(/#[^\s#]+/g, " ")
+    .replace(/(감사합니다|포스팅을\s*마칩니다|글을\s*마칩니다|도움이\s*되셨길\s*바랍니다)/g, " ")
+    .replace(/[\[\]★※=]{1,}|~{2,}/g, " ")
     .replace(/\.{2,}|…+/g, " ")
     .replace(/\s{2,}/g, " ")
     .replace(/^[\s|·\-:,/]+|[\s|·\-:,/]+$/g, "")
@@ -195,19 +195,14 @@ function classifyCategory(title, description, sourceType = "") {
     return "특가 핫딜";
   }
   if (/(추첨|응모|경품|당첨|래플|기프티콘 증정)/.test(text)) {
-    return "추첨 이벤트";
-  }
-  return "즉시 지급(포인트·쿠폰)";
-}
-
-// 2단계 선택적 Gemini 요약 (상한 통과 최종 후보만 호출, 실패 시 1단계 정제 텍스트 그대로 폴백)
-async function refineWithGemini(env, row) {
+// 2단계 선택적 Gemini 요약 (상한 통과 최종 후보만 호출, 실패 시 errors 기록 후 1단계 정제 텍스트 그대로 폴백)
+async function refineWithGemini(env, row, errors = []) {
   const apiKey = (env.GEMINI_API_KEY || "").trim();
   if (!apiKey) return row;
 
   const prompt = [
-    "다음 국내 혜택/핫딜 검색 결과를 한국어 카드 UI용으로 자연스럽게 다듬어 JSON으로만 응답하세요.",
-    '키: {"title": "35자 이내 깔끔한 제목", "description": "80~110자 이내 혜택·참여방법 핵심 요약 (해시태그·말줄임표 금지)"}',
+    "다음 국내 혜택/핫딜 검색 결과를 한국어 카드 UI용으로 깔끔하게 다듬어 JSON으로만 응답하세요.",
+    '키: {"title": "32자 이내의 핵심 혜택·상품명 중심 깔끔한 제목 (대괄호 남발 및 특수기호 제거)", "description": "75~100자 이내의 완결된 한국어 문장 1~2개 (할인율/혜택 금액과 참여 조건을 명확히 요약, 해시태그·URL·특수기호·말줄임표 절대 금지)"}',
     `원문 제목: ${row.title}`,
     `원문 내용: ${row.description}`,
   ].join("\n");
@@ -224,18 +219,23 @@ async function refineWithGemini(env, row) {
         }),
       }
     );
-    if (!resp.ok) return row;
+    if (!resp.ok) {
+      const text = await resp.text();
+      errors.push(`Gemini 요약 실패 (${resp.status}): ${text.slice(0, 120)}`);
+      return row;
+    }
     const data = await resp.json();
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     const parsed = JSON.parse(rawText);
-    const nextTitle = cleanText(parsed.title || "");
+    const nextTitle = cleanText(parsed.title || "").slice(0, 32).trim();
     const nextDesc = cleanText(parsed.description || "");
     return {
       ...row,
       title: nextTitle || row.title,
       description: nextDesc || row.description,
     };
-  } catch (_) {
+  } catch (err) {
+    errors.push(`Gemini 요약 예외: ${err.message || String(err)}`);
     return row;
   }
 }
@@ -425,7 +425,7 @@ async function fetchExistingKeys(supabaseUrl, serviceKey) {
 
 // NCP NAVER API HUB 호출 확장:
 // - NAVER_API_HUB_URL이 있으면 기존 분기 그대로 유지
-// - NAVER_CLIENT_ID / NAVER_CLIENT_SECRET 사용 시 블로그(blog) + 웹문서(webkr) + 쇼핑(shop) 3종 병행 수집
+// - NAVER_CLIENT_ID / NAVER_CLIENT_SECRET 사용 시 블로그(blog) + 웹문서(webkr) 병행 수집 (DEFAULT_WEB_QUERIES 포함)
 async function fetchNaverHubItems(env, errors = []) {
   const hubUrl = (env.NAVER_API_HUB_URL || "").trim();
   const clientId = (env.NAVER_CLIENT_ID || "").trim();
@@ -514,25 +514,25 @@ async function fetchNaverHubItems(env, errors = []) {
   for (const q of DEFAULT_SHOP_QUERIES) {
     const apiUrl = `https://naverapihub.apigw.ntruss.com/search/v1/shop?query=${encodeURIComponent(q)}&display=10&sort=date`;
     try {
+  // 2) 웹문서 검색 (search/v1/webkr): 공식 이벤트 페이지 및 쇼핑·여행 기획전 직링크 확보용
+  const webQueries = [...new Set([...DEFAULT_NAVER_QUERIES, ...DEFAULT_WEB_QUERIES])];
+  for (const q of webQueries) {
+    const apiUrl = `https://naverapihub.apigw.ntruss.com/search/v1/webkr?query=${encodeURIComponent(q)}&display=10`;
+    try {
       const resp = await fetch(apiUrl, { headers: ncpHeaders });
       if (!resp.ok) {
         const text = await resp.text();
-        errors.push(`NCP 쇼핑 검색 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
+        errors.push(`NCP 웹문서 검색 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
         continue;
       }
       const data = await resp.json();
       if (Array.isArray(data.items)) {
         for (const it of data.items) {
-          results.push({
-            ...it,
-            _sourceType: "shop",
-            mallName: String(it.mallName || "").trim(),
-            lprice: it.lprice || "",
-          });
+          results.push({ ...it, _sourceType: "web", mallName: "", lprice: "" });
         }
       }
     } catch (err) {
-      errors.push(`NCP 쇼핑 검색 예외 [${q}]: ${err.message || String(err)}`);
+      errors.push(`NCP 웹문서 검색 예외 [${q}]: ${err.message || String(err)}`);
     }
   }
 
@@ -653,8 +653,8 @@ async function runCrawlPipeline(env) {
   let savedCount = 0;
 
   for (const candidate of selected) {
-    // 2단계 선택적 Gemini 요약 (상한 통과 후보만 호출, 실패 시 1단계 정제본 그대로 사용)
-    const row = await refineWithGemini(env, candidate);
+    // 2단계 선택적 Gemini 요약 (상한 통과 후보만 호출, 실패 시 errors 기록 후 1단계 정제본 그대로 사용)
+    const row = await refineWithGemini(env, candidate, errors);
     try {
       const resp = await fetch(`${supabaseUrl}/rest/v1/saving_posts`, {
         method: "POST",
@@ -682,23 +682,23 @@ async function runCrawlPipeline(env) {
     rawCount: rawItems.length,
     saved: savedCount,
     radar: radarCount,
-    remainingQuota,
-    errors: errors.slice(0, 5),
-  };
-}
-
-// 관리자 인증 확인 (환경변수 ADMIN_TOKEN 사용)
-// - ADMIN_TOKEN이 설정되어 있으면 Authorization: Bearer <token> 일치 여부 검증
-// - 미설정 시 기존 수동 실행 호환을 위해 통과시키되, 응답에 authConfigured 플래그 안내
+// 관리자 인증 확인 (이메일+비밀번호 기반 또는 ADMIN_TOKEN 호환)
+// - Supabase Auth 로그인(ADMIN_EMAIL + ADMIN_PASSWORD)이 설정되어 있으면 Bearer 토큰으로 검증
+// - 또는 기존 ADMIN_TOKEN이 설정되어 있으면 해당 토큰으로 검증
 function verifyAdminAuth(request, env) {
   const configuredToken = (env.ADMIN_TOKEN || "").trim();
-  if (!configuredToken) {
+  const adminEmail = (env.ADMIN_EMAIL || "").trim();
+  const adminPassword = (env.ADMIN_PASSWORD || "").trim();
+  const expectedSecret = adminEmail && adminPassword ? `${adminEmail}:${adminPassword}` : "";
+
+  if (!configuredToken && !expectedSecret) {
     return { ok: true, authConfigured: false };
   }
   const authHeader = request.headers.get("Authorization") || "";
   const match = authHeader.match(/^Bearer\s+(.+)$/i);
   const provided = match ? match[1].trim() : "";
-  if (provided && provided === configuredToken) {
+
+  if (provided && ((configuredToken && provided === configuredToken) || (expectedSecret && provided === expectedSecret))) {
     return { ok: true, authConfigured: true };
   }
   return { ok: false, authConfigured: true };
@@ -801,29 +801,29 @@ export default {
     ctx.waitUntil(runCrawlPipeline(env));
   },
 
-  async fetch(request, env) {
-    const url = new URL(request.url);
-
-    if (request.method === "OPTIONS") {
-      return sendJson(200, { ok: true });
-    }
-
-    if (url.pathname === "/api/config") {
-      return handlePublicConfig(env);
-    }
-
-    // 관리자 로그인 확인 API
+    // 관리자 로그인 확인 API (이메일·비밀번호 지원)
     if (url.pathname === "/api/admin/login" && request.method === "POST") {
       const configuredToken = (env.ADMIN_TOKEN || "").trim();
-      if (!configuredToken) {
-        return sendJson(200, { ok: true, authConfigured: false });
+      const adminEmail = (env.ADMIN_EMAIL || "").trim();
+      const adminPassword = (env.ADMIN_PASSWORD || "").trim();
+      const expectedSecret = adminEmail && adminPassword ? `${adminEmail}:${adminPassword}` : "";
+
+      if (!configuredToken && !expectedSecret) {
+        return sendJson(200, { ok: true, authConfigured: false, sessionToken: "" });
       }
       try {
         const body = await request.json();
-        if (String(body.token || "").trim() === configuredToken) {
-          return sendJson(200, { ok: true, authConfigured: true });
+        const email = String(body.email || "").trim();
+        const password = String(body.password || "").trim();
+        const token = String(body.token || "").trim();
+
+        if (expectedSecret && email === adminEmail && password === adminPassword) {
+          return sendJson(200, { ok: true, authConfigured: true, sessionToken: expectedSecret });
         }
-        return sendJson(401, { ok: false, error: "관리자 토큰이 일치하지 않습니다." });
+        if (configuredToken && (token === configuredToken || password === configuredToken)) {
+          return sendJson(200, { ok: true, authConfigured: true, sessionToken: configuredToken });
+        }
+        return sendJson(401, { ok: false, error: "이메일 또는 비밀번호가 일치하지 않습니다." });
       } catch (_) {
         return sendJson(400, { ok: false, error: "잘못된 요청 형식입니다." });
       }
