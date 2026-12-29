@@ -14,7 +14,7 @@ const DEFAULT_WEBAPP_BASE_URL = "https://jubjub.tapifykit.com";
 // 하루 자동 게시 상한 (5~10건)
 const MAX_DAILY_AUTO_POSTS = 8;
 
-// 상시 추천·제휴 링크 분리 상수 (나중에 발급받은 URL 1~2줄만 교체하면 전체 TIER_2 글에 일괄 반영)
+// 상시 추천·제휴 링크 분리 상수 (나중에 발급받은 URL 1~2줄만 교체하면 전체 TIER_2 특가 핫딜 글에 일괄 반영)
 const COUPANG_PARTNERS_SIMPLE_URL = "https://link.coupang.com/a/REPLACE_ME";
 const BENEFIT_TIP_URL_1 = COUPANG_PARTNERS_SIMPLE_URL;
 const BENEFIT_TIP_URL_2 = "";
@@ -28,8 +28,11 @@ const TRACKING_PARAMS = new Set([
   "ref", "ref_", "affid", "fbclid", "gclid", "n_media", "n_query",
 ]);
 
-// 타인 추천 코드·링크 감지 정규식
+// 타인 추천 코드·링크 감지 정규식 (비공개 RADAR로 보내 14일 내 3회 이상 시 텔레그램 알림)
 const REFERRAL_KEYWORD_REGEX = /(추천인|추천코드|초대코드|referral\s*code|invite\s*code|referral\s*link|invite\s*link)/i;
+
+// 저단가(퀴즈·단순 출석·소액 포인트) 제외 필터
+const LOW_VALUE_REGEX = /(퀴즈|정답|만보기|출석체크|출석\s*이벤트|돈버는\s*퀴즈|캐시워크|토스\s*행운퀴즈|1원|10원|50원|100원|오퀴즈|타임스프레드)/i;
 
 // 허용 메인 카테고리
 const ALLOWED_CATEGORIES = [
@@ -38,12 +41,12 @@ const ALLOWED_CATEGORIES = [
   "특가 핫딜",
 ];
 
-// 네이버 API 허브 기본 검색 키워드
+// 네이버 API 허브 기본 검색 키워드 (저단가 퀴즈·단순 포인트 제외, 쇼핑·핫딜·여행·고단가 금융 이벤트 중심)
 const DEFAULT_NAVER_QUERIES = [
-  "앱테크 이벤트",
-  "포인트 즉시지급",
-  "쿠폰 추첨 이벤트",
-  "특가 핫딜",
+  "특가 핫딜 할인",
+  "쇼핑 기획전 특가",
+  "여행 항공 숙소 특가",
+  "계좌개설 카드 이벤트 상품권",
 ];
 
 function sendJson(status, payload) {
@@ -77,6 +80,16 @@ function stripHtml(str) {
     .replace(/&#39;/g, "'")
     .replace(/&apos;/g, "'")
     .replace(/\s+/g, " ")
+    .trim();
+}
+
+// 1단계 결정적 텍스트 정제: 해시태그 묶음, 반복 말줄임표, 잔여 공백 정리
+function cleanText(str) {
+  return stripHtml(str)
+    .replace(/#[^\s#]+/g, " ")
+    .replace(/\.{2,}|…+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s|·\-:,/]+|[\s|·\-:,/]+$/g, "")
     .trim();
 }
 
@@ -131,16 +144,61 @@ function hasExternalReferral(item) {
   return REFERRAL_KEYWORD_REGEX.test(text);
 }
 
-// 네이버 API 허브 텍스트 기반 단순 카테고리 분류
+function isLowValueItem(item) {
+  const text = `${item.title || ""} ${item.description || ""}`;
+  return LOW_VALUE_REGEX.test(text);
+}
+
+// 네이버 API 허브 텍스트 기반 카테고리 분류
 function classifyCategory(title, description) {
   const text = `${title} ${description}`.toLowerCase();
-  if (/(특가|핫딜|할인|최저가|로켓배송|골드박스|세일|원딜)/.test(text)) {
+  if (/(특가|핫딜|할인|최저가|로켓배송|골드박스|세일|원딜|기획전|항공|숙소|호텔|여행)/.test(text)) {
     return "특가 핫딜";
   }
   if (/(추첨|응모|경품|당첨|래플|기프티콘 증정)/.test(text)) {
     return "추첨 이벤트";
   }
   return "즉시 지급(포인트·쿠폰)";
+}
+
+// 2단계 선택적 Gemini 요약 (상한 통과 최종 후보만 호출, 실패 시 1단계 정제 텍스트 그대로 폴백)
+async function refineWithGemini(env, row) {
+  const apiKey = (env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) return row;
+
+  const prompt = [
+    "다음 국내 혜택/핫딜 검색 결과를 한국어 카드 UI용으로 자연스럽게 다듬어 JSON으로만 응답하세요.",
+    '키: {"title": "35자 이내 깔끔한 제목", "description": "80~110자 이내 혜택·참여방법 핵심 요약 (해시태그·말줄임표 금지)"}',
+    `원문 제목: ${row.title}`,
+    `원문 내용: ${row.description}`,
+  ].join("\n");
+
+  try {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+        }),
+      }
+    );
+    if (!resp.ok) return row;
+    const data = await resp.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parsed = JSON.parse(rawText);
+    const nextTitle = cleanText(parsed.title || "");
+    const nextDesc = cleanText(parsed.description || "");
+    return {
+      ...row,
+      title: nextTitle || row.title,
+      description: nextDesc || row.description,
+    };
+  } catch (_) {
+    return row;
+  }
 }
 
 // 정규화된 서비스 키/이름 추출 (RADAR 집계용)
@@ -409,11 +467,14 @@ async function runCrawlPipeline(env) {
   let radarCount = 0;
 
   for (const raw of rawItems) {
-    const title = stripHtml(raw.title || "");
-    const description = stripHtml(raw.description || "");
+    const title = cleanText(raw.title || "");
+    const description = cleanText(raw.description || "");
     const originalRawUrl = String(raw.originallink || raw.link || "").trim();
     const cleanUrl = stripTrackingParams(originalRawUrl);
     if (!title || !cleanUrl) continue;
+
+    // 저단가 퀴즈·출석·소액 포인트 제외
+    if (isLowValueItem({ title, description })) continue;
 
     const titleKey = title.toLowerCase();
     if (
@@ -461,10 +522,12 @@ async function runCrawlPipeline(env) {
   }
 
   // 하루 게시 상한: TIER_1 먼저 선택 후 남는 자리만 TIER_2로 채움
-  const toInsert = [...tier1Candidates, ...tier2Candidates].slice(0, remainingQuota);
+  const selected = [...tier1Candidates, ...tier2Candidates].slice(0, remainingQuota);
   let savedCount = 0;
 
-  for (const row of toInsert) {
+  for (const candidate of selected) {
+    // 2단계 선택적 Gemini 요약 (상한 통과 후보만 호출, 실패 시 1단계 정제본 그대로 사용)
+    const row = await refineWithGemini(env, candidate);
     try {
       const resp = await fetch(`${supabaseUrl}/rest/v1/saving_posts`, {
         method: "POST",
