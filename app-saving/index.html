@@ -18,6 +18,14 @@
       --primary-soft: #eff6ff;
       --tier1: #059669;
       --tier1-bg: #ecfdf5;
+      --cat-deal: #ea580c;
+      --cat-deal-bg: #fff7ed;
+      --cat-instant: #2563eb;
+      --cat-instant-bg: #eff6ff;
+      --cat-raffle: #7c3aed;
+      --cat-raffle-bg: #f5f3ff;
+      --badge-hl: #ffffff;
+      --badge-hl-bg: #0f172a;
       --warn: #b45309;
       --warn-bg: #fffbeb;
       --tracker-bg: #0f172a;
@@ -38,6 +46,14 @@
         --primary-soft: #1e3a5f;
         --tier1: #34d399;
         --tier1-bg: #064e3b;
+        --cat-deal: #fb923c;
+        --cat-deal-bg: #431407;
+        --cat-instant: #60a5fa;
+        --cat-instant-bg: #1e3a5f;
+        --cat-raffle: #a78bfa;
+        --cat-raffle-bg: #2e1065;
+        --badge-hl: #0f172a;
+        --badge-hl-bg: #facc15;
         --warn: #fbbf24;
         --warn-bg: #451a03;
         --tracker-bg: #020617;
@@ -192,31 +208,82 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 15px 16px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
     }
     .card.done { opacity: 0.65; }
-    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; align-items: center; }
     .badge {
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       font-weight: 700;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       background: var(--primary-soft);
       color: var(--primary);
     }
     .badge-tier1 { background: var(--tier1-bg); color: var(--tier1); }
-    .card h2 { font-size: 1rem; font-weight: 800; margin-bottom: 8px; word-break: keep-all; }
+    .badge-cat-deal { background: var(--cat-deal-bg); color: var(--cat-deal); }
+    .badge-cat-instant { background: var(--cat-instant-bg); color: var(--cat-instant); }
+    .badge-cat-raffle { background: var(--cat-raffle-bg); color: var(--cat-raffle); }
+    .benefit-pill {
+      font-size: 0.74rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--badge-hl-bg);
+      color: var(--badge-hl);
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .card h2 {
+      font-size: 1.02rem;
+      font-weight: 800;
+      word-break: keep-all;
+      line-height: 1.35;
+      color: var(--text);
+    }
     .summary-box {
       font-size: 0.84rem;
       color: var(--text);
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 11px 13px;
+      padding: 12px 13px;
       margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
     }
-    .summary-line { margin-bottom: 4px; }
-    .summary-line:last-child { margin-bottom: 0; }
-    .summary-label { font-weight: 700; color: var(--primary); margin-right: 4px; }
+    .sum-main {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .sum-how {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text);
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      line-height: 1.45;
+    }
+    .sum-how-icon { color: var(--tier1); font-weight: 800; flex-shrink: 0; }
+    .sum-catch {
+      font-size: 0.76rem;
+      color: var(--muted);
+      line-height: 1.4;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
     .tip-card {
       background: var(--warn-bg);
       border: 1px solid #fde68a;
@@ -290,9 +357,12 @@
       text-decoration: none;
       font-size: 0.9rem;
       font-weight: 700;
-      padding: 10px 14px;
+      padding: 11px 14px;
       border-radius: 12px;
       margin-bottom: 10px;
+    }
+    .btn-link.tier1 {
+      background: var(--tier1);
     }
     .card-footer {
       display: flex;
@@ -538,9 +608,9 @@
     let benefitTipUrl1 = "#";
     let contactEmail = "";
 
-    // 추후 여행 제휴 팁 링크 연결용 예약 상수
-    const TRAVEL_TIP_URL = "";
-    const TRAVEL_KEYWORD_REGEX = /(객실|호텔|리조트|펜션|항공|숙박|여행|투어|오션뷰)/;
+    // TIER_2 쿠팡 팁 노출 이중 필터 (쇼핑 품목 포함 AND 비쇼핑·여행 제외)
+    const SHOPPING_ITEM_REGEX = /(원|할인|특가|쇼핑|배송|세트|팩|개입|g|kg|ml|L|식품|가전|생활|뷰티|의류|잡화|스토어|마트|몰)/;
+    const NON_SHOPPING_EXCLUDE_REGEX = /(박람회|웨딩|객실|호텔|리조트|펜션|항공|숙박|여행|투어|오션뷰|상담|대출|보험|카드발급|응모|추첨)/;
 
     function loadHistory() {
       try {
@@ -614,32 +684,79 @@
       return Number.isFinite(ts) && Date.now() - ts > 7 * 24 * 60 * 60 * 1000;
     }
 
-    function buildSummaryLines(ev) {
-      const desc = String(ev.description || "").trim();
-      const cat = String(ev.category || "");
-      const benefit = desc || "원문 페이지에서 상세 혜택과 참여 조건을 확인하세요.";
-      const caution = cat === "특가 핫딜"
-        ? "재고·가격·할인율이 수시로 변동될 수 있습니다."
-        : "선착순 마감 및 계정·기기별 참여 제한이 있을 수 있습니다.";
-      return { benefit, caution };
+    function getCategoryBadgeClass(cat) {
+      if (cat === "특가 핫딜") return "badge badge-cat-deal";
+      if (cat === "추첨 이벤트") return "badge badge-cat-raffle";
+      return "badge badge-cat-instant";
     }
 
-    function buildStepDetails(ev) {
-      const cat = String(ev.category || "");
+    // DB description JSON 안전 파싱 (기존 일반 텍스트 하위 호환)
+    function parsePostContent(ev) {
+      const rawDesc = String(ev.description || "").trim();
       const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
+      let parsed = null;
+
+      if (rawDesc.startsWith("{") && rawDesc.endsWith("}")) {
+        try {
+          parsed = JSON.parse(rawDesc);
+        } catch (_) {
+          parsed = null;
+        }
+      }
+
+      if (parsed && typeof parsed === "object") {
+        const defaultSteps = buildFallbackSteps(ev, isTier1);
+        const steps = Array.isArray(parsed.steps) && parsed.steps.length >= 4
+          ? parsed.steps.slice(0, 4).map((s) => String(s || "").trim())
+          : defaultSteps;
+
+        return {
+          benefitBadge: String(parsed.benefit_badge || "").trim(),
+          benefitSummary: String(parsed.benefit_summary || "").trim() || "상세 혜택은 이동 페이지에서 확인하세요.",
+          howToDo: String(parsed.how_to_do || "").trim() || (isTier1 ? "제휴몰 공식 페이지에서 해당 상품·쿠폰 조건을 확인 후 진행합니다." : "안내 페이지에서 참여 조건을 확인 후 진행합니다."),
+          catchNote: String(parsed.catch_note || "").trim() || "재고·가격·이벤트 조건이 수시로 변동될 수 있습니다.",
+          steps,
+        };
+      }
+
+      // 기존 일반 텍스트 description 하위 호환
+      return {
+        benefitBadge: "",
+        benefitSummary: rawDesc || "상세 혜택과 참여 조건을 이동 페이지에서 확인하세요.",
+        howToDo: isTier1
+          ? "하단 버튼으로 제휴 공식 페이지에 접속해 할인·쿠폰 적용 후 이용합니다."
+          : "하단 버튼으로 원문 안내 페이지에 접속해 조건을 확인 후 참여합니다.",
+        catchNote: ev.category === "특가 핫딜"
+          ? "재고·가격·할인율이 수시로 변동될 수 있습니다."
+          : "선착순 마감 및 계정·기기별 참여 제한이 있을 수 있습니다.",
+        steps: buildFallbackSteps(ev, isTier1),
+      };
+    }
+
+    function buildFallbackSteps(ev, isTier1) {
+      const cat = String(ev.category || "");
       const step1 = isTier1
-        ? "아래 이동 버튼으로 제휴 쇼핑몰·여행사 공식 혜택 페이지에 접속해 해당 특가 상품을 확인합니다."
-        : `아래 이동 버튼으로 「${String(ev.title || "해당 이벤트")}」 원문 안내 페이지 또는 이벤트 페이지에 접속합니다.`;
+        ? "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다."
+        : "하단 '원문 혜택 확인하기' 버튼을 눌러 원문 안내 페이지로 이동합니다.";
       const step3 = cat === "특가 핫딜"
-        ? "안내된 조건에 따라 이벤트 참여, 쿠폰 적용 또는 결제를 진행합니다. (장바구니·할인코드 적용 여부 재확인)"
-        : "안내된 조건에 따라 이벤트 참여, 쿠폰 적용 또는 결제를 진행합니다. (로그인·필수 동의 항목 확인)";
+        ? "상품 옵션 선택 후 적용 가능한 할인 쿠폰과 결제 혜택을 확인합니다."
+        : "안내된 절차에 따라 참여·신청 또는 결제를 진행합니다.";
 
       return [
-        { num: "1단계", text: step1 },
-        { num: "2단계", text: "참여 대상, 진행 기간, 선착순·재고·결제 조건 등 세부 유의사항을 확인합니다." },
-        { num: "3단계", text: step3 },
-        { num: "4단계", text: "참여를 마쳤다면 카드 하단 완료 표시를 눌러 내 참여 기록에 날짜와 내역을 남겨 둡니다." },
+        step1,
+        "참여 대상, 진행 기간, 선착순·재고 조건 등 세부 유의사항을 확인합니다.",
+        step3,
+        "참여를 마쳤다면 카드 하단 완료 표시를 눌러 내 참여 기록에 남겨 둡니다.",
       ];
+    }
+
+    function shouldShowCoupangTip(ev, content) {
+      const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
+      if (isTier1) return false;
+      const combined = `${ev.title || ""} ${content.benefitSummary || ""} ${content.howToDo || ""}`;
+      const hasShopping = SHOPPING_ITEM_REGEX.test(combined);
+      const hasNonShopping = NON_SHOPPING_EXCLUDE_REGEX.test(combined);
+      return hasShopping && !hasNonShopping;
     }
 
     function toggleHistory(post) {
@@ -713,12 +830,9 @@
         const isSaved = savedSet.has(ev.id);
         const isOld = !ev.is_pinned && isOlderThan7Days(ev.published_at);
         const dateLabel = ev.published_at ? String(ev.published_at).slice(0, 10) : "";
-        const sum = buildSummaryLines(ev);
-        const steps = buildStepDetails(ev);
         const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
-        const isTravelPost = TRAVEL_KEYWORD_REGEX.test(`${ev.title || ""} ${ev.description || ""}`);
-        const showCoupangTip = ev.tier === "TIER_2" && ev.category === "특가 핫딜" && !isTravelPost;
-        const showTravelTip = isTravelPost && Boolean(TRAVEL_TIP_URL);
+        const content = parsePostContent(ev);
+        const showCoupangTip = shouldShowCoupangTip(ev, content);
         const ctaLabel = isTier1 ? "제휴몰 특가 바로가기 ↗" : "원문 혜택 확인하기 ↗";
 
         return `
@@ -732,13 +846,20 @@
             <div class="badge-row">
               ${ev.is_pinned ? `<span class="badge">📌 고정</span>` : ""}
               ${isTier1 ? `<span class="badge badge-tier1">제휴 혜택</span>` : ""}
-              <span class="badge">${escapeHtml(ev.category)}</span>
+              <span class="${getCategoryBadgeClass(ev.category)}">${escapeHtml(ev.category)}</span>
               <span style="font-size:0.72rem;color:var(--muted);margin-left:auto;">${dateLabel}</span>
             </div>
-            <h2>${escapeHtml(ev.title)}</h2>
+            <div class="card-title-row">
+              <h2>${escapeHtml(ev.title)}</h2>
+              ${content.benefitBadge ? `<span class="benefit-pill">${escapeHtml(content.benefitBadge)}</span>` : ""}
+            </div>
             <div class="summary-box">
-              <div class="summary-line"><span class="summary-label">혜택 요약:</span>${escapeHtml(sum.benefit)}</div>
-              <div class="summary-line"><span class="summary-label">유의사항:</span>${escapeHtml(sum.caution)}</div>
+              <div class="sum-main">${escapeHtml(content.benefitSummary)}</div>
+              <div class="sum-how">
+                <span class="sum-how-icon">✓</span>
+                <span>${escapeHtml(content.howToDo)}</span>
+              </div>
+              <div class="sum-catch">※ ${escapeHtml(content.catchNote)}</div>
             </div>
             ${showCoupangTip ? `
               <div class="tip-card">
@@ -747,20 +868,13 @@
                 <a class="tip-card-btn" href="${escapeHtml(benefitTipUrl1)}" target="_blank" rel="noopener noreferrer">쿠팡 오늘의 특가·로켓배송 보기 ↗</a>
               </div>
             ` : ""}
-            ${showTravelTip ? `
-              <div class="tip-card">
-                <div class="tip-card-title">✈️ 여행 제휴 팁</div>
-                <div class="tip-card-desc">예약 전 항공·숙소 최저가와 카드 할인 혜택을 먼저 비교해 보세요.</div>
-                <a class="tip-card-btn" href="${escapeHtml(TRAVEL_TIP_URL)}" target="_blank" rel="noopener noreferrer">여행 특가 비교하기 ↗</a>
-              </div>
-            ` : ""}
             <details class="step-guide">
-              <summary><span>▼ 단계별 참여 방법</span><span class="hint">눌러서 펼치기</span></summary>
+              <summary><span>▼ 단계별 참여 방법 (1~4단계)</span><span class="hint">눌러서 펼치기</span></summary>
               <div class="step-detail-list">
-                ${steps.map((s) => `<div class="step-row"><span class="step-num">${escapeHtml(s.num)}</span>${escapeHtml(s.text)}</div>`).join("")}
+                ${content.steps.map((text, idx) => `<div class="step-row"><span class="step-num">${idx + 1}단계</span>${escapeHtml(text)}</div>`).join("")}
               </div>
             </details>
-            <a class="btn-link" href="${href}" target="_blank" rel="noopener noreferrer">
+            <a class="btn-link ${isTier1 ? "tier1" : ""}" href="${href}" target="_blank" rel="noopener noreferrer">
               ${ctaLabel}
             </a>
             <div class="card-footer">
