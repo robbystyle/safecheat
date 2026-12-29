@@ -1,13 +1,12 @@
 /**
  * app-saving (KR) 2-Tier Curation & RADAR Worker
- * - 네이버 API 허브 전용: 블로그(search/v1/blog) + 웹문서(search/v1/webkr) + 쇼핑(search/v1/shop) 병행 수집
+ * - 네이버 API 허브 전용: 블로그(search/v1/blog) + 웹문서(search/v1/webkr) 병행 수집
  * - Supabase 테이블: saving_posts (공개 읽기), saving_radar (비공개, Service Role 전용)
  * - 1~13번 규칙 유지:
  *   TIER_1 / TIER_2 자동 분기, is_pinned 고정글 보호, 하루 게시 상한(8건),
  *   7일 경과 noindex,follow 및 사이트맵 제외, RADAR 14일/30일 집계 및 텔레그램 1회 알림,
  *   쿠팡 파트너스 간편 링크 상수 분리, 2단계 선택적 Gemini 요약
- * - 추가: 쇼핑 API mallName 기반 AFFILIATE_MALL_RULES 2순위 매칭, 동일 mallName 배치 내 최대 2건 제한,
- *   관리자 페이지(admin.html) 로그인 및 내부 관리 API
+ * - 관리자 페이지(admin.html) 이메일·비밀번호 로그인 및 내부 관리 API
  */
 
 const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
@@ -95,6 +94,10 @@ function stripHtml(str) {
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
 // 1단계 결정적 텍스트 정제: URL, 퍼센트 인코딩, 빈 따옴표, 과도한 특수기호, 해시태그, 상투어 정리
 function cleanText(str) {
   return stripHtml(str)
@@ -195,6 +198,11 @@ function classifyCategory(title, description, sourceType = "") {
     return "특가 핫딜";
   }
   if (/(추첨|응모|경품|당첨|래플|기프티콘 증정)/.test(text)) {
+    return "추첨 이벤트";
+  }
+  return "즉시 지급(포인트·쿠폰)";
+}
+
 // 2단계 선택적 Gemini 요약 (상한 통과 최종 후보만 호출, 실패 시 errors 기록 후 1단계 정제 텍스트 그대로 폴백)
 async function refineWithGemini(env, row, errors = []) {
   const apiKey = (env.GEMINI_API_KEY || "").trim();
@@ -489,31 +497,6 @@ async function fetchNaverHubItems(env, errors = []) {
     }
   }
 
-  // 2) 웹문서 검색 (search/v1/webkr): 공식 이벤트 페이지 및 쇼핑몰 기획전 직링크 확보용
-  for (const q of DEFAULT_NAVER_QUERIES) {
-    const apiUrl = `https://naverapihub.apigw.ntruss.com/search/v1/webkr?query=${encodeURIComponent(q)}&display=10`;
-    try {
-      const resp = await fetch(apiUrl, { headers: ncpHeaders });
-      if (!resp.ok) {
-        const text = await resp.text();
-        errors.push(`NCP 웹문서 검색 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
-        continue;
-      }
-      const data = await resp.json();
-      if (Array.isArray(data.items)) {
-        for (const it of data.items) {
-          results.push({ ...it, _sourceType: "web", mallName: "", lprice: "" });
-        }
-      }
-    } catch (err) {
-      errors.push(`NCP 웹문서 검색 예외 [${q}]: ${err.message || String(err)}`);
-    }
-  }
-
-  // 3) 쇼핑 검색 (search/v1/shop): 특가/핫딜 상품 및 mallName 기반 제휴 치환용
-  for (const q of DEFAULT_SHOP_QUERIES) {
-    const apiUrl = `https://naverapihub.apigw.ntruss.com/search/v1/shop?query=${encodeURIComponent(q)}&display=10&sort=date`;
-    try {
   // 2) 웹문서 검색 (search/v1/webkr): 공식 이벤트 페이지 및 쇼핑·여행 기획전 직링크 확보용
   const webQueries = [...new Set([...DEFAULT_NAVER_QUERIES, ...DEFAULT_WEB_QUERIES])];
   for (const q of webQueries) {
@@ -682,9 +665,12 @@ async function runCrawlPipeline(env) {
     rawCount: rawItems.length,
     saved: savedCount,
     radar: radarCount,
+    remainingQuota: Math.max(0, remainingQuota - savedCount),
+    errors,
+  };
+}
+
 // 관리자 인증 확인 (이메일+비밀번호 기반 또는 ADMIN_TOKEN 호환)
-// - Supabase Auth 로그인(ADMIN_EMAIL + ADMIN_PASSWORD)이 설정되어 있으면 Bearer 토큰으로 검증
-// - 또는 기존 ADMIN_TOKEN이 설정되어 있으면 해당 토큰으로 검증
 function verifyAdminAuth(request, env) {
   const configuredToken = (env.ADMIN_TOKEN || "").trim();
   const adminEmail = (env.ADMIN_EMAIL || "").trim();
@@ -800,6 +786,17 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runCrawlPipeline(env));
   },
+
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (request.method === "OPTIONS") {
+      return sendJson(204, {});
+    }
+
+    if (url.pathname === "/api/config" && request.method === "GET") {
+      return handlePublicConfig(env);
+    }
 
     // 관리자 로그인 확인 API (이메일·비밀번호 지원)
     if (url.pathname === "/api/admin/login" && request.method === "POST") {
