@@ -43,6 +43,9 @@ const REFERRAL_KEYWORD_REGEX = /(추천인|추천코드|초대코드|referral\s*
 // 저단가(퀴즈·단순 출석·소액 포인트) 제외 필터
 const LOW_VALUE_REGEX = /(퀴즈|정답|만보기|출석체크|출석\s*이벤트|돈버는\s*퀴즈|캐시워크|토스\s*행운퀴즈|1원|10원|50원|100원|오퀴즈|타임스프레드)/i;
 
+// 후기·가이드성 잡글 제외 필터 (실제 핫딜이 아닌 정보성 블로그 글 차단)
+const EXCLUDE_REGEX = /(단점|사는\s*법|사는법|후기|내돈내산|솔직|비교정리|총정리)/i;
+
 // 허용 메인 카테고리
 const ALLOWED_CATEGORIES = [
   "즉시 지급(포인트·쿠폰)",
@@ -190,34 +193,63 @@ function isLowValueItem(item) {
   return LOW_VALUE_REGEX.test(text);
 }
 
-// 네이버 API 허브 텍스트 기반 카테고리 분류
-function classifyCategory(title, description, sourceType = "") {
-  if (sourceType === "shop") return "특가 핫딜";
-  const text = `${title} ${description}`.toLowerCase();
-  if (/(특가|핫딜|할인|최저가|로켓배송|골드박스|세일|원딜|기획전|항공|숙소|호텔|여행|타임딜)/.test(text)) {
-    return "특가 핫딜";
-  }
-  if (/(추첨|응모|경품|당첨|래플|기프티콘 증정)/.test(text)) {
-    return "추첨 이벤트";
-  }
-  return "즉시 지급(포인트·쿠폰)";
+function isExcludedItem(item) {
+  const text = `${item.title || ""} ${item.description || ""}`;
+  return EXCLUDE_REGEX.test(text);
 }
 
-// 2단계 선택적 Gemini 요약 (상한 통과 최종 후보만 호출, 실패 시 errors 기록 후 1단계 정제 텍스트 그대로 폴백)
+// 단어 중간이 아니라 마지막 공백/단어 단위로 깔끔히 자르는 유틸
+function truncateByWord(text, maxLen = 25) {
+  const clean = String(text || "").trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(" ");
+  if (lastSpace >= Math.floor(maxLen * 0.5)) {
+    return sliced.slice(0, lastSpace).trim();
+  }
+  return sliced.trim();
+}
+
+// 마지막 마침표(.) 기준으로 잘라 문장이 중간에 끊기지 않게 처리 (폴백용)
+function truncateBySentence(text, maxLen = 140) {
+  const clean = String(text || "").trim();
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen);
+  const lastDot = Math.max(sliced.lastIndexOf("."), sliced.lastIndexOf("!"), sliced.lastIndexOf("?"));
+  if (lastDot >= 20) {
+    return sliced.slice(0, lastDot + 1).trim();
+  }
+  return truncateByWord(clean, maxLen);
+}
+
+// 네이버 API 허브 텍스트 기반 카테고리 분류
+// 2단계 선택적 Gemini 요약 (상한 통과 최종 후보만 호출)
+// - gemini-3.5-flash-lite 호출 후 503(high demand) 시 즉시 gemini-3-flash-preview로 1회 재시도
+// - 실패 시 errors 기록 후 1단계 정제 텍스트를 마지막 마침표(.) 기준으로 폴백
 async function refineWithGemini(env, row, errors = []) {
   const apiKey = (env.GEMINI_API_KEY || "").trim();
-  if (!apiKey) return row;
+  if (!apiKey) {
+    return {
+      ...row,
+      title: truncateByWord(row.title, 25) || row.title,
+      description: truncateBySentence(row.description, 120) || row.description,
+    };
+  }
 
   const prompt = [
-    "다음 국내 혜택/핫딜 검색 결과를 한국어 카드 UI용으로 깔끔하게 다듬어 JSON으로만 응답하세요.",
-    '키: {"title": "32자 이내의 핵심 혜택·상품명 중심 깔끔한 제목 (대괄호 남발 및 특수기호 제거)", "description": "75~100자 이내의 완결된 한국어 문장 1~2개 (할인율/혜택 금액과 참여 조건을 명확히 요약, 해시태그·URL·특수기호·말줄임표 절대 금지)"}',
+    "다음 국내 혜택/핫딜 검색 결과에서 [핵심 할인·혜택 내용]과 [적용 조건·기한] 팩트만 추출하여 한국어 카드 UI용 JSON으로만 응답하세요.",
+    '키: {"title": "...", "description": "..."}',
+    "규칙:",
+    "1. title: 공백 포함 25자 이내로 작성하고, '퍼센트' 대신 '%' 기호를 사용해 절대 단어 중간에서 잘리지 않게 하세요. 대괄호 남발 및 특수기호를 제거하세요.",
+    "2. description: 원문 스니펫의 문장 구조나 블로거/광고주 홍보 말투('~만나보세요', '~서둘러 구매하세요' 등)를 절대 그대로 베끼지 마세요.",
+    "3. description: 큐레이터가 직접 정리한 듯한 객관적이고 건조한 안내문('~혜택이 제공되는 프로모션입니다. ~조건으로 이용할 수 있습니다.') 1~2문장(75~100자)으로 완전히 새롭게 재작성하세요. 해시태그·URL·특수기호·말줄임표는 절대 금지입니다.",
     `원문 제목: ${row.title}`,
     `원문 내용: ${row.description}`,
   ].join("\n");
 
-  try {
+  const callModel = async (modelName) => {
     const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -227,24 +259,43 @@ async function refineWithGemini(env, row, errors = []) {
         }),
       }
     );
+    return resp;
+  };
+
+  try {
+    let resp = await callModel("gemini-3.5-flash-lite");
+    if (resp.status === 503) {
+      errors.push("Gemini 요약 503 감지 (gemini-3.5-flash-lite) -> gemini-3-flash-preview 재시도");
+      resp = await callModel("gemini-3-flash-preview");
+    }
+
     if (!resp.ok) {
       const text = await resp.text();
       errors.push(`Gemini 요약 실패 (${resp.status}): ${text.slice(0, 120)}`);
-      return row;
+      return {
+        ...row,
+        title: truncateByWord(row.title, 25) || row.title,
+        description: truncateBySentence(row.description, 120) || row.description,
+      };
     }
+
     const data = await resp.json();
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     const parsed = JSON.parse(rawText);
-    const nextTitle = cleanText(parsed.title || "").slice(0, 32).trim();
+    const nextTitle = truncateByWord(cleanText(parsed.title || ""), 25);
     const nextDesc = cleanText(parsed.description || "");
     return {
       ...row,
-      title: nextTitle || row.title,
-      description: nextDesc || row.description,
+      title: nextTitle || truncateByWord(row.title, 25) || row.title,
+      description: nextDesc || truncateBySentence(row.description, 120) || row.description,
     };
   } catch (err) {
     errors.push(`Gemini 요약 예외: ${err.message || String(err)}`);
-    return row;
+    return {
+      ...row,
+      title: truncateByWord(row.title, 25) || row.title,
+      description: truncateBySentence(row.description, 120) || row.description,
+    };
   }
 }
 
@@ -573,6 +624,9 @@ async function runCrawlPipeline(env) {
 
     // 저단가 퀴즈·출석·소액 포인트 제외
     if (isLowValueItem({ title, description })) continue;
+
+    // 후기·가이드성 잡글 제외
+    if (isExcludedItem({ title, description })) continue;
 
     // 한 번의 수집 배치에서 동일 mallName 상품은 최대 2건까지만 후보에 포함 (도배 방지)
     if (sourceType === "shop" && mallName) {
