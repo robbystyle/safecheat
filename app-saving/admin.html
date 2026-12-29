@@ -8,12 +8,19 @@
   <title>app-saving 관리자</title>
   <style>
     :root {
-      --bg: #f6f7f9;
+      --bg: #f3f6fb;
       --surface: #ffffff;
       --text: #111827;
-      --muted: #6b7280;
-      --border: #e5e7eb;
+      --muted: #64748b;
+      --border: #e2e8f0;
       --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --ok: #059669;
+      --ok-bg: #ecfdf5;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
       --radius: 14px;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -21,81 +28,417 @@
       font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 20px 14px;
+      padding: 18px 14px 48px;
+      line-height: 1.5;
     }
-    .wrap { max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 16px;
     }
-    h1 { font-size: 1.2rem; margin-bottom: 6px; }
-    p { font-size: 0.86rem; color: var(--muted); }
-    button {
-      margin-top: 12px;
+    h1 { font-size: 1.2rem; font-weight: 800; margin-bottom: 4px; }
+    h2 { font-size: 1rem; font-weight: 800; margin-bottom: 8px; }
+    p { font-size: 0.85rem; color: var(--muted); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-num { font-size: 1.15rem; font-weight: 800; color: var(--primary); }
+    .stat-label { font-size: 0.72rem; color: var(--muted); }
+    input, select, textarea {
       width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.86rem;
+      background: #fff;
+      color: var(--text);
+      margin-top: 6px;
+    }
+    textarea { min-height: 68px; resize: vertical; }
+    label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--text); margin-top: 10px; }
+    .check-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .check-inline input { width: auto; margin-top: 0; }
+    button {
       border: none;
       background: var(--primary);
       color: #ffffff;
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       font-weight: 700;
-      padding: 11px 16px;
+      padding: 10px 14px;
       border-radius: 10px;
       cursor: pointer;
     }
     button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-block { width: 100%; margin-top: 12px; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      padding: 6px 10px;
+    }
+    .btn-sm { font-size: 0.74rem; padding: 5px 9px; border-radius: 8px; }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); }
+    .btn-pin { background: var(--primary-soft); color: var(--primary); }
+    .btn-pin.active { background: var(--ok-bg); color: var(--ok); }
     pre {
       margin-top: 12px;
       background: #0f172a;
       color: #e2e8f0;
       padding: 12px;
       border-radius: 10px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       overflow-x: auto;
       white-space: pre-wrap;
     }
-    ul { padding-left: 18px; margin-top: 8px; font-size: 0.84rem; color: var(--muted); }
-    li { margin-bottom: 4px; }
+    .list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+    .item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .item-main { flex: 1; min-width: 0; }
+    .item-title { font-size: 0.86rem; font-weight: 700; word-break: keep-all; }
+    .item-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; word-break: break-all; }
+    .item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      margin-right: 4px;
+    }
+    .badge-ok { background: var(--ok-bg); color: var(--ok); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn); }
+    .hidden { display: none !important; }
+    .msg { font-size: 0.8rem; margin-top: 8px; color: var(--danger); font-weight: 600; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="card">
-      <h1>app-saving 수동 수집 실행</h1>
-      <p>Cloudflare Worker의 네이버 API 허브 수집 및 RADAR 집계를 즉시 1회 실행합니다.</p>
-      <button id="runBtn">지금 수집 실행</button>
-      <pre id="resultBox">대기 중...</pre>
-    </div>
+    <!-- 로그인 카드 -->
+    <section class="card" id="loginCard">
+      <h1>🔒 app-saving 관리자 로그인</h1>
+      <p>Cloudflare Worker 환경변수 <code>ADMIN_TOKEN</code>을 입력해 로그인하세요. (미설정 시 바로 입장됩니다.)</p>
+      <label for="tokenInput">관리자 토큰 (ADMIN_TOKEN)</label>
+      <input type="password" id="tokenInput" placeholder="토큰 입력 (미설정 시 비워두고 로그인)" />
+      <button class="btn-block" id="loginBtn">관리자 페이지 들어가기</button>
+      <div class="msg" id="loginMsg"></div>
+    </section>
 
-    <div class="card">
-      <h1>배포 체크리스트</h1>
-      <ul>
-        <li><code>SUPABASE_URL</code> / <code>SUPABASE_SERVICE_ROLE_KEY</code> 설정</li>
-        <li><code>NAVER_API_HUB_URL</code> 또는 <code>NAVER_CLIENT_ID</code>·<code>NAVER_CLIENT_SECRET</code> 설정</li>
-        <li><code>TELEGRAM_BOT_TOKEN</code> / <code>TELEGRAM_CHAT_ID</code> / <code>RADAR_SITE_LABEL=KR</code> 설정</li>
-        <li><code>COUPANG_PARTNERS_SIMPLE_URL</code> 발급 링크 입력</li>
-      </ul>
+    <!-- 관리자 대시보드 -->
+    <div id="dashboard" class="hidden" style="display:flex;flex-direction:column;gap:14px;">
+      <section class="card">
+        <div class="row">
+          <div>
+            <h1>app-saving 관리자 콘솔</h1>
+            <p>블로그·웹문서·쇼핑 3종 수집 및 RADAR·고정글 관리</p>
+          </div>
+          <button class="btn-ghost" id="logoutBtn">로그아웃</button>
+        </div>
+        <div class="stats">
+          <div class="stat-box">
+            <div class="stat-num" id="statToday">0</div>
+            <div class="stat-label">오늘 자동 게시</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="statQuota">8</div>
+            <div class="stat-label">남은 쿼터</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num" id="statRadar">0</div>
+            <div class="stat-label">RADAR 후보</div>
+          </div>
+        </div>
+        <button class="btn-block" id="runBtn">지금 수집 실행 (블로그 + 웹 + 쇼핑)</button>
+        <pre id="resultBox">대기 중...</pre>
+      </section>
+
+      <!-- 수동 TIER_1 글 등록 -->
+      <section class="card">
+        <h2>📌 수동 게시물 등록 (추천인 · 제휴 고정글)</h2>
+        <p>RADAR에서 14일 3회 이상 감지된 고수익 이벤트를 직접 등록해 상단에 고정할 수 있습니다.</p>
+        <form id="postForm">
+          <label>제목</label>
+          <input type="text" id="pTitle" required placeholder="예: [신규가입] OO페이 가입 시 5,000원 즉시 지급" />
+          <label>카테고리</label>
+          <select id="pCategory">
+            <option value="즉시 지급(포인트·쿠폰)">즉시 지급(포인트·쿠폰)</option>
+            <option value="특가 핫딜">특가 핫딜</option>
+            <option value="추첨 이벤트">추첨 이벤트</option>
+          </select>
+          <label>제휴 / 추천인 링크 (입력 시 자동 TIER_1)</label>
+          <input type="url" id="pAffiliate" placeholder="https://..." />
+          <label>원문 URL (제휴 링크와 같아도 됨)</label>
+          <input type="url" id="pOrigin" required placeholder="https://..." />
+          <label>요약 설명</label>
+          <textarea id="pDesc" placeholder="혜택 및 참여 방법을 간단히 입력하세요."></textarea>
+          <div class="check-inline">
+            <input type="checkbox" id="pPinned" checked />
+            <span>상단 고정 (is_pinned = true, 자동 정리·7일 noindex 제외)</span>
+          </div>
+          <button type="submit" class="btn-block">게시물 등록</button>
+          <div class="msg" id="postMsg" style="color:var(--ok);"></div>
+        </form>
+      </section>
+
+      <!-- 비공개 RADAR 목록 -->
+      <section class="card">
+        <div class="row">
+          <h2>📡 비공개 RADAR (타인 추천인 감지)</h2>
+          <button class="btn-ghost" id="refreshBtn">새로고침</button>
+        </div>
+        <div class="list" id="radarList">
+          <p>불러오는 중...</p>
+        </div>
+      </section>
+
+      <!-- 최근 게시물 관리 -->
+      <section class="card">
+        <h2>🗂️ 최근 게시물 관리 (고정 / 삭제)</h2>
+        <div class="list" id="postList">
+          <p>불러오는 중...</p>
+        </div>
+      </section>
     </div>
   </div>
 
   <script>
+    const TOKEN_KEY = "app_saving_admin_token";
+    const loginCard = document.getElementById("loginCard");
+    const dashboard = document.getElementById("dashboard");
+    const tokenInput = document.getElementById("tokenInput");
+    const loginMsg = document.getElementById("loginMsg");
     const runBtn = document.getElementById("runBtn");
     const resultBox = document.getElementById("resultBox");
 
+    function getToken() {
+      return sessionStorage.getItem(TOKEN_KEY) || "";
+    }
+
+    function authHeaders(extra = {}) {
+      const t = getToken();
+      return t ? { ...extra, Authorization: `Bearer ${t}` } : { ...extra };
+    }
+
+    function esc(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    async function loadOverview() {
+      try {
+        const resp = await fetch("/api/admin/overview", { headers: authHeaders() });
+        if (resp.status === 401) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          showLogin("토큰이 만료되었거나 일치하지 않습니다.");
+          return;
+        }
+        const data = await resp.json();
+        if (!data.ok) return;
+
+        document.getElementById("statToday").textContent = String(data.todayCount ?? 0);
+        document.getElementById("statQuota").textContent = String(data.remainingQuota ?? 0);
+        document.getElementById("statRadar").textContent = String((data.radar || []).length);
+
+        const radarEl = document.getElementById("radarList");
+        if (!data.radar || data.radar.length === 0) {
+          radarEl.innerHTML = `<p>감지된 RADAR 항목이 없습니다.</p>`;
+        } else {
+          radarEl.innerHTML = data.radar.map((r) => `
+            <div class="item">
+              <div class="item-main">
+                <div class="item-title">
+                  <span class="badge ${r.hit_count >= 3 ? "badge-warn" : ""}">${r.hit_count}회 감지</span>
+                  ${esc(r.service_name)}
+                </div>
+                <div class="item-meta">
+                  최근: ${esc(String(r.last_seen_at || "").slice(0, 16).replace("T", " "))}
+                  ${r.sample_url ? ` · <a href="${esc(r.sample_url)}" target="_blank" rel="noopener noreferrer">샘플 보기 ↗</a>` : ""}
+                </div>
+              </div>
+            </div>
+          `).join("");
+        }
+
+        const postEl = document.getElementById("postList");
+        if (!data.posts || data.posts.length === 0) {
+          postEl.innerHTML = `<p>등록된 게시물이 없습니다.</p>`;
+        } else {
+          postEl.innerHTML = data.posts.map((p) => `
+            <div class="item">
+              <div class="item-main">
+                <div class="item-title">
+                  ${p.is_pinned ? `<span class="badge badge-ok">📌 고정</span>` : ""}
+                  <span class="badge">${esc(p.tier)}</span>
+                  ${esc(p.title)}
+                </div>
+                <div class="item-meta">
+                  ${esc(p.category)} · ${esc(String(p.published_at || "").slice(0, 10))}
+                  · <a href="${esc(p.affiliate_url || p.origin_url)}" target="_blank" rel="noopener noreferrer">링크 ↗</a>
+                </div>
+              </div>
+              <div class="item-actions">
+                <button class="btn-sm btn-pin ${p.is_pinned ? "active" : ""}" data-pin-id="${esc(p.id)}" data-pinned="${p.is_pinned ? "1" : "0"}">
+                  ${p.is_pinned ? "고정 해제" : "고정"}
+                </button>
+                <button class="btn-sm btn-danger" data-del-id="${esc(p.id)}">삭제</button>
+              </div>
+            </div>
+          `).join("");
+        }
+      } catch (err) {
+        resultBox.textContent = "대시보드 로드 실패: " + (err.message || String(err));
+      }
+    }
+
+    function showDashboard() {
+      loginCard.classList.add("hidden");
+      dashboard.classList.remove("hidden");
+      loadOverview();
+    }
+
+    function showLogin(msg = "") {
+      dashboard.classList.add("hidden");
+      loginCard.classList.remove("hidden");
+      loginMsg.textContent = msg;
+    }
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const token = tokenInput.value.trim();
+      loginMsg.textContent = "";
+      try {
+        const resp = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          loginMsg.textContent = data.error || "로그인에 실패했습니다.";
+          return;
+        }
+        if (token) sessionStorage.setItem(TOKEN_KEY, token);
+        showDashboard();
+      } catch (err) {
+        loginMsg.textContent = "오류: " + (err.message || String(err));
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      sessionStorage.removeItem(TOKEN_KEY);
+      tokenInput.value = "";
+      showLogin();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadOverview);
+
     runBtn.addEventListener("click", async () => {
       runBtn.disabled = true;
-      resultBox.textContent = "수집 실행 중...";
+      resultBox.textContent = "블로그·웹문서·쇼핑 3종 수집 실행 중...";
       try {
-        const resp = await fetch("/api/run-crawl", { method: "POST" });
+        const resp = await fetch("/api/run-crawl", {
+          method: "POST",
+          headers: authHeaders(),
+        });
         const data = await resp.json();
         resultBox.textContent = JSON.stringify(data, null, 2);
+        await loadOverview();
       } catch (err) {
         resultBox.textContent = "오류: " + (err.message || String(err));
       } finally {
         runBtn.disabled = false;
       }
     });
+
+    document.getElementById("postForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const postMsg = document.getElementById("postMsg");
+      postMsg.textContent = "등록 중...";
+      try {
+        const resp = await fetch("/api/admin/posts", {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            title: document.getElementById("pTitle").value.trim(),
+            category: document.getElementById("pCategory").value,
+            affiliate_url: document.getElementById("pAffiliate").value.trim(),
+            origin_url: document.getElementById("pOrigin").value.trim(),
+            description: document.getElementById("pDesc").value.trim(),
+            is_pinned: document.getElementById("pPinned").checked,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+          postMsg.style.color = "var(--danger)";
+          postMsg.textContent = data.error || "등록 실패";
+          return;
+        }
+        postMsg.style.color = "var(--ok)";
+        postMsg.textContent = "등록되었습니다.";
+        e.target.reset();
+        document.getElementById("pPinned").checked = true;
+        await loadOverview();
+      } catch (err) {
+        postMsg.style.color = "var(--danger)";
+        postMsg.textContent = "오류: " + (err.message || String(err));
+      }
+    });
+
+    document.getElementById("postList").addEventListener("click", async (e) => {
+      const pinBtn = e.target.closest("[data-pin-id]");
+      if (pinBtn) {
+        const id = pinBtn.dataset.pinId;
+        const nextPinned = pinBtn.dataset.pinned !== "1";
+        await fetch(`/api/admin/posts/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ is_pinned: nextPinned }),
+        });
+        await loadOverview();
+        return;
+      }
+
+      const delBtn = e.target.closest("[data-del-id]");
+      if (delBtn) {
+        const id = delBtn.dataset.delId;
+        await fetch(`/api/admin/posts/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers: authHeaders(),
+        });
+        await loadOverview();
+      }
+    });
+
+    // 이미 세션 토큰이 있으면 바로 입장 시도
+    if (getToken()) {
+      showDashboard();
+    }
   </script>
 </body>
 </html>
