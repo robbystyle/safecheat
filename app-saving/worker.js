@@ -327,40 +327,58 @@ async function fetchExistingKeys(supabaseUrl, serviceKey) {
 }
 
 // 네이버 API 허브 호출 (환경변수 NAVER_API_HUB_URL 또는 기본 네이버 검색 API)
-async function fetchNaverHubItems(env) {
+async function fetchNaverHubItems(env, errors = []) {
   const hubUrl = (env.NAVER_API_HUB_URL || "").trim();
   const clientId = (env.NAVER_CLIENT_ID || "").trim();
   const clientSecret = (env.NAVER_CLIENT_SECRET || "").trim();
   const results = [];
 
   if (hubUrl) {
-    const resp = await fetch(hubUrl, {
-      headers: { Accept: "application/json" },
-    });
-    if (resp.ok) {
-      const data = await resp.json();
-      const items = Array.isArray(data) ? data : (data.items || []);
-      for (const it of items) {
-        results.push(it);
+    try {
+      const resp = await fetch(hubUrl, {
+        headers: { Accept: "application/json" },
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const items = Array.isArray(data) ? data : (data.items || []);
+        for (const it of items) {
+          results.push(it);
+        }
+      } else {
+        const text = await resp.text();
+        errors.push(`NAVER_API_HUB_URL 실패 (${resp.status}): ${text.slice(0, 150)}`);
       }
+    } catch (err) {
+      errors.push(`NAVER_API_HUB_URL 예외: ${err.message || String(err)}`);
     }
     return results;
   }
 
-  if (clientId && clientSecret) {
-    for (const q of DEFAULT_NAVER_QUERIES) {
-      const apiUrl = `https://openapi.naver.com/v1/search/blog.json?query=${encodeURIComponent(q)}&display=10&sort=date`;
+  if (!clientId || !clientSecret) {
+    errors.push("NAVER_API_HUB_URL 또는 NAVER_CLIENT_ID/NAVER_CLIENT_SECRET 환경변수가 설정되지 않았습니다.");
+    return results;
+  }
+
+  for (const q of DEFAULT_NAVER_QUERIES) {
+    const apiUrl = `https://openapi.naver.com/v1/search/blog.json?query=${encodeURIComponent(q)}&display=10&sort=date`;
+    try {
       const resp = await fetch(apiUrl, {
         headers: {
           "X-Naver-Client-Id": clientId,
           "X-Naver-Client-Secret": clientSecret,
         },
       });
-      if (!resp.ok) continue;
+      if (!resp.ok) {
+        const text = await resp.text();
+        errors.push(`네이버 검색 API 실패 [${q}] (${resp.status}): ${text.slice(0, 150)}`);
+        continue;
+      }
       const data = await resp.json();
       if (Array.isArray(data.items)) {
         results.push(...data.items);
       }
+    } catch (err) {
+      errors.push(`네이버 검색 API 예외 [${q}]: ${err.message || String(err)}`);
     }
   }
 
@@ -381,7 +399,8 @@ async function runCrawlPipeline(env) {
   const todayCount = await fetchTodayAutoPostCount(supabaseUrl, serviceKey);
   const remainingQuota = Math.max(0, MAX_DAILY_AUTO_POSTS - todayCount);
 
-  const rawItems = await fetchNaverHubItems(env);
+  const errors = [];
+  const rawItems = await fetchNaverHubItems(env, errors);
   const seenBatchUrls = new Set();
   const seenBatchTitles = new Set();
 
@@ -444,7 +463,6 @@ async function runCrawlPipeline(env) {
   // 하루 게시 상한: TIER_1 먼저 선택 후 남는 자리만 TIER_2로 채움
   const toInsert = [...tier1Candidates, ...tier2Candidates].slice(0, remainingQuota);
   let savedCount = 0;
-  const errors = [];
 
   for (const row of toInsert) {
     try {
