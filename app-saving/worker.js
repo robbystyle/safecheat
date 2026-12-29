@@ -223,6 +223,19 @@ function truncateBySentence(text, maxLen = 140) {
 }
 
 // 네이버 API 허브 텍스트 기반 카테고리 분류
+function classifyCategory(title, description, sourceType = "blog") {
+  if (sourceType === "shop") return "특가 핫딜";
+  const text = `${title || ""} ${description || ""}`;
+  if (/(특가|핫딜|타임딜|원데이|세일|할인|기획전|최저가|골드박스|브랜드데이|항공|숙소|호텔|리조트|여행)/.test(text)) {
+    return "특가 핫딜";
+  }
+  if (/(추첨|응모|당첨|래플|경품)/.test(text)) {
+    return "추첨 이벤트";
+  }
+  return "즉시 지급(포인트·쿠폰)";
+}
+
+// 네이버 API 허브 텍스트 기반 카테고리 분류
 // 2단계 선택적 Gemini 요약 (상한 통과 최종 후보만 호출)
 // - gemini-3.5-flash-lite 호출 후 503(high demand) 시 즉시 gemini-3-flash-preview로 1회 재시도
 // - 실패 시 errors 기록 후 1단계 정제 텍스트를 마지막 마침표(.) 기준으로 폴백
