@@ -35,26 +35,7 @@ const DEFAULT_WEB_QUERIES = [
 // 구체적 혜택(숫자·보상) 존재 여부 검증 정규식 (맹탕 글 제외용)
 const CONCRETE_BENEFIT_REGEX = /(\d[\d,.]*\s*(원|%|퍼센트|포인트|P|캐시|만원|천원|배|장)|할인권|기프티콘|커피|치킨|상품권|적립금\s*\d)/i;
 
-const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
-
-// 네이버 API 허브 기본 검색어 (블로그용: 앱테크/추천인 RADAR 및 일반 혜택)
-const DEFAULT_NAVER_QUERIES = [
-  "신규가입 이벤트 포인트 지급",
-  "앱테크 추천인 초대 이벤트",
-  "계좌개설 카드 발급 이벤트 현금",
-  "선착순 쿠폰 특가 이벤트",
-];
-
-// 네이버 웹문서 검색 전용 쇼핑·여행 기획전 쿼리
-const DEFAULT_WEB_QUERIES = [
-  "오늘의 특가 타임딜 기획전",
-  "항공권 숙소 특가 프로모션 할인",
-  "브랜드데이 원데이 특가 세일",
-  "온라인 최저가 핫딜 쿠폰",
-];
-
 // 제휴 도메인 치환 규칙 (1순위: URL 호스트네임 기준)
-// 예: "11st.co.kr": (url) => `https://affiliate.example/?u=${encodeURIComponent(url)}`
 const AFFILIATE_RULES = {};
 
 // 제휴 쇼핑몰명 치환 규칙 (2순위: mallName 기준)
@@ -92,7 +73,7 @@ function cleanText(str) {
     .replace(/%[0-9A-Fa-f]?/g, " ")
     .replace(/""|''/g, " ")
     .replace(/#\S+/g, " ")
-    .replace(/[★☆※■□◆◇▶▷◀◁●○◎★]+/g, " ")
+    .replace(/[★☆※■□◆◇▶▷◀◁●○◎]+/g, " ")
     .replace(/[\[\]=~]{2,}/g, " ")
     .replace(/\.{2,}/g, " ")
     .replace(/(감사합니다|포스팅을\s*마칩니다|도움이\s*되셨길|구독과\s*좋아요)/g, " ")
@@ -120,6 +101,18 @@ function truncateBySentence(str, maxLen = 100) {
     return sliced.slice(0, lastDot + 1).trim();
   }
   return truncateByWord(s, maxLen);
+}
+
+function classifyCategory(title, description, sourceType = "blog") {
+  if (sourceType === "shop") return "특가 핫딜";
+  const text = `${title || ""} ${description || ""}`;
+  if (/(특가|핫딜|타임딜|원데이|골드박스|세일|할인|최저가|항공권|숙소|프로모션)/i.test(text)) {
+    return "특가 핫딜";
+  }
+  if (/(추첨|응모|당첨|경품|기프티콘\s*추첨)/i.test(text)) {
+    return "추첨 이벤트";
+  }
+  return "즉시 지급(포인트·쿠폰)";
 }
 
 function safeParseStructuredDesc(rawDesc) {
@@ -167,7 +160,6 @@ function hasConcreteBenefit(title, description) {
 function isOlderThanSevenDays(pubDateStr) {
   const raw = String(pubDateStr || "").trim();
   if (!raw) return false;
-  // 네이버 블로그 YYYYMMDD 형식 처리
   let ts = NaN;
   if (/^\d{8}$/.test(raw)) {
     const yyyy = raw.slice(0, 4);
@@ -226,7 +218,6 @@ function matchAffiliateLink(cleanUrl, mallName = "") {
 async function fetchNaverHubItems(env, errors) {
   const results = [];
 
-  // 1) 커스텀 NAVER_API_HUB_URL이 있으면 우선 사용
   if (env.NAVER_API_HUB_URL) {
     try {
       const resp = await fetch(env.NAVER_API_HUB_URL, {
@@ -256,7 +247,6 @@ async function fetchNaverHubItems(env, errors) {
     }
   }
 
-  // 2) NCP 직접 호출 (NAVER_CLIENT_ID / NAVER_CLIENT_SECRET)
   if (!env.NAVER_CLIENT_ID || !env.NAVER_CLIENT_SECRET) {
     errors.push("NAVER_API_HUB_URL 또는 NAVER_CLIENT_ID/NAVER_CLIENT_SECRET 환경변수가 설정되지 않았습니다.");
     return results;
@@ -303,7 +293,6 @@ async function fetchNaverHubItems(env, errors) {
   await fetchBatch("https://naverapihub.apigw.ntruss.com/search/v1/blog", DEFAULT_NAVER_QUERIES, "blog", {
     sort: "date",
   });
-  // subrequest 50회 제한을 위해 웹문서는 전용 4개 쿼리만 호출 (블로그 3 + 웹 4 = 총 7회)
   await fetchBatch("https://naverapihub.apigw.ntruss.com/search/v1/webkr", DEFAULT_WEB_QUERIES, "web");
 
   return results;
@@ -396,7 +385,7 @@ function validateStructuredJson(obj, tier) {
 
 async function callGeminiModel(model, prompt, apiKey) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const resp = await fetch(url, {
+  return fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -407,7 +396,6 @@ async function callGeminiModel(model, prompt, apiKey) {
       },
     }),
   });
-  return resp;
 }
 
 async function refineWithGemini(item, tier, env, errors) {
@@ -570,7 +558,6 @@ async function runCrawlPipeline(env) {
     return { ok: false, rawCount: 0, saved: 0, radar: 0, remainingQuota: 0, errors: ["Supabase 환경변수 누락"] };
   }
 
-  // subrequest 절약을 위해 cleanupOldRadar는 약 20% 확률로만 실행
   if (Math.random() < 0.2) {
     await cleanupOldRadar(env, errors);
   }
@@ -591,7 +578,6 @@ async function runCrawlPipeline(env) {
     if (!cleanUrl || seenUrls.has(cleanUrl)) continue;
     seenUrls.add(cleanUrl);
 
-    // 0) 7일 이상 지난 오래된 블로그 글 수집 단계 즉시 제외
     if (raw._sourceType === "blog" && isOlderThanSevenDays(raw.pubDate)) {
       continue;
     }
@@ -606,7 +592,6 @@ async function runCrawlPipeline(env) {
     }
     if (!title) continue;
 
-    // 1) 타인 추천인 코드 감지 -> 비공개 RADAR 적재 (1회 실행당 최대 5건)
     if (isReferralPost(title, description)) {
       if (radarCount < MAX_RADAR_HITS_PER_RUN) {
         const ok = await recordRadarHit(env, title, cleanUrl, errors);
@@ -615,7 +600,6 @@ async function runCrawlPipeline(env) {
       continue;
     }
 
-    // 2) 후기·가이드성 잡글, 저단가 필터, 구체적 숫자 혜택 없는 맹탕 글 제외
     if (
       isExcludedItem(title, description) ||
       isLowValueItem(title, description) ||
@@ -624,12 +608,6 @@ async function runCrawlPipeline(env) {
       continue;
     }
 
-    // 2) 후기·가이드성 잡글 및 저단가 필터 제외
-    if (isExcludedItem(title, description) || isLowValueItem(title, description)) {
-      continue;
-    }
-
-    // 3) 동일 쇼핑몰 배치당 도배 방지
     const mallKey = String(raw.mallName || "").trim();
     if (mallKey) {
       const cnt = mallBatchCounter.get(mallKey) || 0;
@@ -655,10 +633,8 @@ async function runCrawlPipeline(env) {
     else tier2Candidates.push(candidate);
   }
 
-  // TIER_1 최우선 배정 -> 잔여 슬롯 TIER_2 후보 순서
   const orderedCandidates = [...tier1Candidates, ...tier2Candidates];
   let savedCount = 0;
-  // subrequest 50회 제한을 위해 Gemini 요약 및 DB 저장 시도 상한을 (remainingQuota + 3)개로 제한
   const maxAttempts = remainingQuota + 3;
   let attempts = 0;
 
@@ -667,7 +643,6 @@ async function runCrawlPipeline(env) {
       if (remainingQuota <= 0 || attempts >= maxAttempts) break;
       attempts++;
 
-      // Gemini 구조화 JSON 요약 (1·2차 실패 또는 불명확/종료 이벤트 null 반환 시 건너뛰기)
       const refined = await refineWithGemini(candidate, candidate.tier, env, errors);
       if (!refined) {
         continue;
@@ -724,7 +699,7 @@ function getExpectedSessionToken(env) {
 
 function verifyAdminAuth(request, env) {
   const expected = getExpectedSessionToken(env);
-  if (!expected) return true; // 미설정 시 개발 편의상 통과
+  if (!expected) return true;
   const auth = request.headers.get("Authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   return token === expected;
@@ -804,7 +779,6 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // 공개 설정 API
     if (path === "/api/config") {
       return Response.json({
         benefitTipUrl1: env.COUPANG_PARTNERS_SIMPLE_URL || "#",
@@ -812,12 +786,10 @@ export default {
       });
     }
 
-    // 사이트맵
     if (path === "/sitemap.xml") {
       return handleSitemap(request, env);
     }
 
-    // 관리자 로그인
     if (path === "/api/admin/login" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
       const expected = getExpectedSessionToken(env);
@@ -836,7 +808,6 @@ export default {
       return Response.json({ ok: false, error: "인증 정보가 일치하지 않습니다." }, { status: 401 });
     }
 
-    // 수동 수집 실행
     if (path === "/api/run-crawl" && request.method === "POST") {
       if (!verifyAdminAuth(request, env)) {
         return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -845,7 +816,6 @@ export default {
       return Response.json(res);
     }
 
-    // 관리자 대시보드 조회
     if (path === "/api/admin/overview" && request.method === "GET") {
       if (!verifyAdminAuth(request, env)) {
         return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -876,7 +846,6 @@ export default {
       }
     }
 
-    // 관리자 수동 게시물 등록
     if (path === "/api/admin/posts" && request.method === "POST") {
       if (!verifyAdminAuth(request, env)) {
         return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -903,7 +872,6 @@ export default {
       return Response.json({ ok: true });
     }
 
-    // 관리자 게시물 고정 토글 / 삭제
     if (path.startsWith("/api/admin/posts/")) {
       if (!verifyAdminAuth(request, env)) {
         return Response.json({ ok: false, error: "Unauthorized" }, { status: 401 });
@@ -927,12 +895,10 @@ export default {
       }
     }
 
-    // 메인 페이지 SSR
     if (path === "/" || path === "/index.html") {
       return handleMainSsr(request, env);
     }
 
-    // 그 외 정적 자산 (admin.html 등)
     return env.ASSETS.fetch(request);
   },
 };
