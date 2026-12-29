@@ -254,6 +254,31 @@
         .replace(/>/g, "&gt;");
     }
 
+    function getAffiliateBadgeHtml(post) {
+      const aff = String(post.affiliate_url || "").trim();
+      if (!aff) {
+        return `<span class="badge">일반 원문</span>`;
+      }
+      if (aff.includes("bitl.bz")) {
+        let domain = "알 수 없음";
+        try {
+          if (post.origin_url) {
+            domain = new URL(post.origin_url).hostname.replace(/^www\./, "");
+          }
+        } catch (_) {}
+        return `<span class="badge badge-ok">애드픽 · ${esc(domain)}</span>`;
+      }
+      if (aff.includes("click.php")) {
+        let mVal = "unknown";
+        try {
+          const u = new URL(aff);
+          mVal = u.searchParams.get("m") || "unknown";
+        } catch (_) {}
+        return `<span class="badge badge-ok">링크프라이스 · ${esc(mVal)}</span>`;
+      }
+      return `<span class="badge badge-ok">제휴 링크</span>`;
+    }
+
     async function loadOverview() {
       try {
         const resp = await fetch("/api/admin/overview", { headers: authHeaders() });
@@ -299,6 +324,7 @@
                 <div class="item-title">
                   ${p.is_pinned ? `<span class="badge badge-ok">📌 고정</span>` : ""}
                   <span class="badge">${esc(p.tier)}</span>
+                  ${getAffiliateBadgeHtml(p)}
                   ${esc(p.title)}
                 </div>
                 <div class="item-meta">
