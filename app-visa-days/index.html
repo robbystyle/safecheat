@@ -1,1 +1,604 @@
-3
+
+
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="google" content="notranslate">
+<title>Schengen 90/180-Day & Visa-Free Stay Calculator (2026)</title>
+<meta name="description" content="Calculate your Schengen 90/180-day rolling window stay with an interactive 180-day timeline bar, departure slider, and re-entry date simulator.">
+<meta property="og:title" content="Schengen 90/180-Day & Visa-Free Stay Calculator (2026)">
+<meta property="og:description" content="Interactive 180-day rolling timeline bar to simulate legal stay limits and re-entry dates.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://visa-days.tapifykit.com/">
+<link rel="canonical" href="https://visa-days.tapifykit.com/">
+<link rel="alternate" hreflang="en" href="https://visa-days.tapifykit.com/">
+<link rel="alternate" hreflang="ko" href="https://visa-days.tapifykit.com/ko/">
+<link rel="alternate" hreflang="es" href="https://visa-days.tapifykit.com/es/">
+<link rel="alternate" hreflang="de" href="https://visa-days.tapifykit.com/de/">
+<link rel="alternate" hreflang="ja" href="https://visa-days.tapifykit.com/ja/">
+<link rel="alternate" hreflang="pt" href="https://visa-days.tapifykit.com/pt/">
+<link rel="alternate" hreflang="fr" href="https://visa-days.tapifykit.com/fr/">
+<link rel="alternate" hreflang="id" href="https://visa-days.tapifykit.com/id/">
+<link rel="alternate" hreflang="hi" href="https://visa-days.tapifykit.com/hi/">
+<link rel="alternate" hreflang="ar" href="https://visa-days.tapifykit.com/ar/">
+<link rel="alternate" hreflang="it" href="https://visa-days.tapifykit.com/it/">
+<link rel="alternate" hreflang="tr" href="https://visa-days.tapifykit.com/tr/">
+<link rel="alternate" hreflang="x-default" href="https://visa-days.tapifykit.com/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "Schengen 90/180-Day & Visa-Free Stay Calculator",
+      "url": "https://visa-days.tapifykit.com/",
+      "applicationCategory": "TravelApplication",
+      "operatingSystem": "All",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "How does the 90/180-day rolling window work?",
+          "acceptedAnswer": { "@type": "Answer", "text": "You may stay up to 90 days in the Schengen Area within any rolling 180-day period. Both entry and exit days count toward your 90-day allowance." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does the rule apply per country or to the whole Schengen Area?",
+          "acceptedAnswer": { "@type": "Answer", "text": "It applies to the entire Schengen Area combined across all 29 member countries." }
+        }
+      ]
+    }
+  ]
+}
+</script>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+    --primary: #4f46e5; --primary-dark: #4338ca; --border: #e2e8f0;
+    --ok: #16a34a; --ok-bg: #dcfce7; --fail: #dc2626; --fail-bg: #fee2e2;
+    --past: #3b82f6; --plan: #10b981; --over: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .suggest-bar { display: none; background: #1e293b; color: #fff; font-size: 0.85rem; padding: 10px 16px; text-align: center; }
+  .suggest-bar a { color: #93c5fd; font-weight: 700; text-decoration: underline; margin-left: 6px; }
+  .suggest-bar button { background: none; border: none; color: #94a3b8; margin-left: 12px; cursor: pointer; font-size: 1rem; }
+  header { background: #fff; border-bottom: 1px solid var(--border); padding: 12px 16px; position: sticky; top: 0; z-index: 20; }
+  .head-inner { max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { font-weight: 800; font-size: 1.05rem; color: var(--primary); text-decoration: none; line-height: 1.2; }
+  .lang-select { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; background: #fff; color: var(--text); cursor: pointer; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  .hero { text-align: center; margin-bottom: 20px; }
+  .hero h1 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .hero p { color: var(--muted); font-size: 0.95rem; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(15,23,42,0.03); margin-bottom: 18px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+  select, input[type="date"] { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.92rem; background: #fff; color: var(--text); }
+  select:focus, input[type="date"]:focus { outline: 2px solid #c7d2fe; border-color: var(--primary); }
+  .trip-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .trip-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; background: #f8fafc; padding: 10px; border-radius: 10px; border: 1px solid var(--border); }
+  .trip-col label { font-size: 0.72rem; font-weight: 700; color: var(--muted); margin-bottom: 3px; display: block; }
+  .btn-del { background: #fee2e2; color: #dc2626; border: none; border-radius: 8px; padding: 10px 12px; font-weight: 800; cursor: pointer; font-size: 0.9rem; }
+  .btn-add { width: 100%; background: #eef2ff; color: var(--primary); border: 1px dashed #a5b4fc; padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.88rem; cursor: pointer; }
+  .slider-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 10px; }
+  .slider-meta { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; margin-bottom: 8px; }
+  input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+  .status-wrap { text-align: center; margin-bottom: 14px; }
+  .status-pill { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 0.85rem; margin-bottom: 6px; }
+  .status-ok { background: var(--ok-bg); color: var(--ok); }
+  .status-fail { background: var(--fail-bg); color: var(--fail); }
+  .status-sub { font-size: 0.9rem; color: var(--muted); }
+  .tl-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 16px; }
+  .tl-title { font-size: 0.84rem; font-weight: 800; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .tl-bar { display: flex; height: 26px; border-radius: 8px; overflow: hidden; background: #e2e8f0; gap: 1px; }
+  .tl-day { flex: 1; height: 100%; }
+  .tl-axis { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-top: 6px; }
+  .tl-legend { display: flex; justify-content: center; gap: 14px; font-size: 0.78rem; color: var(--muted); margin-top: 10px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .stat-box .k { font-size: 0.76rem; color: var(--muted); }
+  .stat-box .v { font-size: 1.05rem; font-weight: 800; margin-top: 2px; color: var(--text); }
+  .btn-copy { width: 100%; background: #fff; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+  .affiliate-container { display: none; margin-top: 14px; }
+  .cta-box { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 14px; display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .cta-box p { font-size: 0.88rem; font-weight: 700; color: #312e81; }
+  .cta-btn { background: #0f172a; color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+  .next-step { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 10px; display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .next-step p { font-size: 0.88rem; font-weight: 700; color: var(--text); }
+  .next-btn { background: var(--primary); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+  .faq h2 { font-size: 1.15rem; font-weight: 800; margin-bottom: 12px; }
+  .faq-item { border-top: 1px solid var(--border); padding: 12px 0; }
+  .faq-item strong { display: block; font-size: 0.95rem; margin-bottom: 4px; }
+  .faq-item p { font-size: 0.88rem; color: var(--muted); }
+  .source-note { font-size: 0.78rem; color: var(--muted); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  footer { text-align: center; padding: 24px 16px; color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--border); background: #fff; }
+  footer .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 12px; }
+  footer button { color: var(--muted); text-decoration: none; background: none; border: none; font: inherit; cursor: pointer; }
+  footer button:hover { color: var(--primary); text-decoration: underline; }
+  .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; padding: 16px; z-index: 9999; }
+  .modal-backdrop.open { display: flex; }
+  .modal-card { background: #fff; border-radius: 16px; max-width: 480px; width: 100%; padding: 24px; box-shadow: 0 12px 32px rgba(0,0,0,0.18); text-align: left; }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .modal-head h3 { font-size: 1.15rem; font-weight: 800; }
+  .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--muted); line-height: 1; }
+  .modal-body { font-size: 0.92rem; color: #334155; line-height: 1.6; }
+</style>
+</head>
+<body data-active-lang="en" data-suggest-lang="" data-suggest-label="">
+
+<div class="suggest-bar" id="suggestBar">
+  <span id="suggestText"></span>
+  <a id="suggestLink" href="#">Switch</a>
+  <button id="suggestClose" aria-label="Close">×</button>
+</div>
+
+<header>
+  <div class="head-inner">
+    <a class="brand" href="https://visa-days.tapifykit.com/">TapifyKit Visa Days</a>
+    <select class="lang-select notranslate" translate="no" id="langSelect" aria-label="Language">
+      <option value="en">🌐 EN</option>
+      <option value="ko">🇰🇷 KO</option>
+      <option value="es">🇪🇸 ES</option>
+      <option value="de">🇩🇪 DE</option>
+      <option value="ja">🇯🇵 JA</option>
+      <option value="pt">🇧🇷 PT</option>
+      <option value="fr">🇫🇷 FR</option>
+      <option value="id">🇮🇩 ID</option>
+      <option value="hi">🇮🇳 HI</option>
+      <option value="ar">🇸🇦 AR</option>
+      <option value="it">🇮🇹 IT</option>
+      <option value="tr">🇹🇷 TR</option>
+    </select>
+  </div>
+</header>
+
+<main>
+  <!-- AdSense Top Banner -->
+
+  <section class="hero">
+    <h1 data-i18n="hero_title">Schengen 90/180 & Visa-Free Stay Calculator</h1>
+    <p data-i18n="hero_sub">Simulate your rolling 180-day window with a live timeline bar and departure slider.</p>
+  </section>
+
+  <section class="card">
+    <div class="field">
+      <label for="ruleSelect" data-i18n="label_rule">Visa / Region Rule</label>
+      <select id="ruleSelect">
+        <option value="90/180">Schengen Area (90 days / 180 rolling days)</option>
+        <option value="90/180_us">US ESTA / Visa-Free (90 days / 180 ref.)</option>
+        <option value="90/180_jp">Japan Visa-Free (90 days / 180 ref.)</option>
+        <option value="90/180_kr">South Korea K-ETA / Visa-Free (90 days / 180 ref.)</option>
+        <option value="180/365_uk">UK Visitor (180 days max per visit)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label data-i18n="label_trips">Past Stays (Entry & Exit Dates)</label>
+      <div class="trip-list" id="tripList"></div>
+      <button type="button" class="btn-add" id="addTripBtn" data-i18n="btn_add_trip">+ Add Past Trip</button>
+    </div>
+
+    <div class="field">
+      <label data-i18n="label_plan">Planned / Upcoming Trip</label>
+      <div style="margin-bottom:8px;">
+        <span style="font-size:0.74rem;font-weight:700;color:var(--muted);display:block;margin-bottom:3px;" data-i18n="lbl_plan_entry">Planned Entry</span>
+        <input type="date" id="planEntry">
+      </div>
+      <div class="slider-box">
+        <div class="slider-meta">
+          <span data-i18n="lbl_slider">Adjust Planned Departure Date (Slider)</span>
+          <span id="planExitText" style="color:var(--primary);">—</span>
+        </div>
+        <input type="range" id="staySlider" min="1" max="120" value="14">
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="resultCard">
+    <div class="status-wrap">
+      <span class="status-pill status-ok" id="statusPill">LEGAL STAY</span>
+      <div class="status-sub" id="statusSub">—</div>
+    </div>
+
+    <div class="tl-box">
+      <div class="tl-title">
+        <span data-i18n="label_timeline">180-Day Rolling Window Timeline</span>
+        <span id="tlRangeText">—</span>
+      </div>
+      <div class="tl-bar" id="tlBar"></div>
+      <div class="tl-axis">
+        <span id="tlStart">—</span>
+        <span id="tlEnd">—</span>
+      </div>
+      <div class="tl-legend">
+        <span><i class="dot" style="background:var(--past);"></i><span data-i18n="legend_past">Past Stay</span></span>
+        <span><i class="dot" style="background:var(--plan);"></i><span data-i18n="legend_plan">Planned Stay</span></span>
+        <span><i class="dot" style="background:var(--over);"></i><span data-i18n="legend_over">Overstay</span></span>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="k" data-i18n="stat_used">Used in 180 Days</div>
+        <div class="v" id="statUsed">0 / 90</div>
+      </div>
+      <div class="stat-box">
+        <div class="k" data-i18n="stat_remain">Remaining Legal Days</div>
+        <div class="v" id="statRemain">90 days</div>
+      </div>
+      <div class="stat-box">
+        <div class="k" data-i18n="stat_max_exit">Max Legal Exit Date</div>
+        <div class="v" id="statMaxExit">—</div>
+      </div>
+      <div class="stat-box">
+        <div class="k" data-i18n="stat_reentry">Next Re-entry Date</div>
+        <div class="v" id="statReentry">—</div>
+      </div>
+    </div>
+
+    <button type="button" class="btn-copy" id="copyBtn" data-i18n="btn_copy">Copy Stay Summary</button>
+
+    <div class="affiliate-container" id="affiliateContainer" data-app-id="03_visa_days">
+      <div class="cta-box" id="dealBox">
+        <p id="dealTitle" data-i18n="cta_affiliate">Planning a multi-country Eurotrip? Compare travel eSIM & insurance.</p>
+        <a class="cta-btn" id="dealLink" href="#" rel="nofollow sponsored noopener" data-i18n="btn_deals">View Deals</a>
+      </div>
+
+      <div class="next-step" id="nextBox">
+        <p id="nextTitle" data-i18n="cta_next">Next Step: Check your airline carry-on baggage size</p>
+        <a class="next-btn" id="nextLink" href="#" rel="noopener" data-i18n="btn_next">Next Step →</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="card faq">
+    <h2 data-i18n="faq_title">2026 Schengen 90/180 Rule Guide & FAQ</h2>
+    <div class="faq-item">
+      <strong data-i18n="faq_q1">How does the 90/180-day rolling window work?</strong>
+      <p data-i18n="faq_a1">You may stay up to 90 days in the Schengen Area within any rolling 180-day period. Both the entry and exit days count toward your 90-day allowance. Every day you move forward, the day 180 days ago drops off your count.</p>
+    </div>
+    <div class="faq-item">
+      <strong data-i18n="faq_q2">Does the rule apply per country or to the whole Schengen Area?</strong>
+      <p data-i18n="faq_a2">It applies to the entire Schengen Area combined (29 countries including France, Germany, Spain, Italy, and more). Traveling between Schengen states does not reset your days.</p>
+    </div>
+    <div class="faq-item">
+      <strong data-i18n="faq_q3">What happens if I overstay?</strong>
+      <p data-i18n="faq_a3">Overstaying even by 1 day can result in fines, deportation, or a multi-year entry ban recorded in the EU Entry/Exit System (EES). Always leave a 1–2 day buffer.</p>
+    </div>
+    <p class="source-note" data-i18n="source_note">Sources: Official EU Schengen Border Code (Regulation EU 2016/399), EU Home Affairs Short-Stay Calculator Guidelines, US ESTA, Japan & UK Immigration Policies (2026).</p>
+  </section>
+
+  <!-- AdSense Bottom Banner -->
+</main>
+
+<footer>
+  <div class="links">
+    <button type="button" id="btnPrivacy" data-i18n="foot_privacy">Privacy Policy</button>
+    <button type="button" id="btnTerms" data-i18n="foot_terms">Terms</button>
+    <button type="button" id="btnContact" data-i18n="foot_contact">Contact</button>
+  </div>
+  <p>© 2026 TapifyKit. All rights reserved.</p>
+</footer>
+
+<div class="modal-backdrop" id="infoModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="modalTitle">Title</h3>
+      <button type="button" class="modal-close" id="modalClose">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const DAY_MS = 86400000;
+const UI_STRINGS = {
+  en: {
+    ok: 'LEGAL STAY · COMPLIANT', fail: 'OVERSTAY WARNING',
+    days: 'days', ok_sub: 'Your planned trip fits within the rolling limit.',
+    over_sub: 'Exceeds limit by', lbl_in: 'Entry', lbl_out: 'Exit',
+    none_needed: 'Available now', copied: 'Copied!',
+    m_privacy_t: 'Privacy Policy', m_privacy_b: 'All date calculations run locally in your browser. No travel history is uploaded or stored.',
+    m_terms_t: 'Terms & Disclaimer', m_terms_b: 'Results are estimates for reference only based on 2026 rules. Confirm with official immigration authorities before travel.',
+    m_contact_t: 'About & Contact', m_contact_b: 'TapifyKit Visa Days is a free travel utility. Contact: tapifykit@gmail.com'
+  },
+  ko: {
+    ok: '합법 체류 가능 · 규정 준수', fail: '체류일 초과 경고',
+    days: '일', ok_sub: '계획하신 일정은 롤링 윈도우 규정 이내입니다.',
+    over_sub: '규정 초과 일수:', lbl_in: '입국일', lbl_out: '출국일',
+    none_needed: '즉시 입국 가능', copied: '복사되었습니다!',
+    m_privacy_t: '개인정보처리방침', m_privacy_b: '모든 출입국 날짜 계산은 브라우저 안에서만 처리되며 서버에 저장되지 않습니다.',
+    m_terms_t: '이용약관 및 면책조항', m_terms_b: '본 계산 결과는 2026년 기준 참고용 정보입니다. 출국 전 공식 출입국 당국 규정을 반드시 확인하세요.',
+    m_contact_t: '소개 및 문의', m_contact_b: 'TapifyKit Visa Days 무료 유틸리티. 문의: tapifykit@gmail.com'
+  },
+  es: { ok: 'ESTANCIA LEGAL', fail: 'EXCESO DE DÍAS', days: 'días', ok_sub: 'Tu viaje cumple el límite.', over_sub: 'Excede por', lbl_in: 'Entrada', lbl_out: 'Salida', none_needed: 'Disponible ahora', copied: '¡Copiado!', m_privacy_t: 'Privacidad', m_privacy_b: 'Cálculo local sin almacenar datos.', m_terms_t: 'Términos', m_terms_b: 'Estimación de referencia 2026.', m_contact_t: 'Contacto', m_contact_b: 'Contacto: tapifykit@gmail.com' },
+  de: { ok: 'ZULÄSSIGER AUFENTHALT', fail: 'ÜBERSCHREITUNG', days: 'Tage', ok_sub: 'Deine Reise liegt im Limit.', over_sub: 'Überschritten um', lbl_in: 'Einreise', lbl_out: 'Ausreise', none_needed: 'Jetzt möglich', copied: 'Kopiert!', m_privacy_t: 'Datenschutz', m_privacy_b: 'Lokale Berechnung ohne Datenspeicherung.', m_terms_t: 'AGB', m_terms_b: 'Nur Referenzwerte 2026.', m_contact_t: 'Kontakt', m_contact_b: 'Kontakt: tapifykit@gmail.com' },
+  ja: { ok: '合法滞在可', fail: '超過警告', days: '日', ok_sub: '規定内の滞在予定です。', over_sub: '超過日数:', lbl_in: '入国日', lbl_out: '出国日', none_needed: '現在入国可能', copied: 'コピーしました！', m_privacy_t: 'プライバシーポリシー', m_privacy_b: 'すべてブラウザ内で計算されます。', m_terms_t: '利用規約', m_terms_b: '2026年基準の参考情報です。', m_contact_t: 'お問い合わせ', m_contact_b: 'お問い合わせ: tapifykit@gmail.com' },
+  pt: { ok: 'ESTADIA LEGAL', fail: 'EXCESSO DE DIAS', days: 'dias', ok_sub: 'Dentro do limite.', over_sub: 'Excede em', lbl_in: 'Entrada', lbl_out: 'Saída', none_needed: 'Disponível agora', copied: 'Copiado!', m_privacy_t: 'Privacidade', m_privacy_b: 'Cálculo local sem salvar dados.', m_terms_t: 'Termos', m_terms_b: 'Referência 2026.', m_contact_t: 'Contato', m_contact_b: 'Contato: tapifykit@gmail.com' },
+  fr: { ok: 'SÉJOUR LÉGAL', fail: 'DÉPASSEMENT', days: 'jours', ok_sub: 'Conforme à la limite.', over_sub: 'Dépasse de', lbl_in: 'Entrée', lbl_out: 'Sortie', none_needed: 'Disponible', copied: 'Copié !', m_privacy_t: 'Confidentialité', m_privacy_b: 'Calcul local sans sauvegarde.', m_terms_t: 'Conditions', m_terms_b: 'Référence 2026.', m_contact_t: 'Contact', m_contact_b: 'Contact : tapifykit@gmail.com' },
+  id: { ok: 'TINGGAL LEGAL', fail: 'PERINGATAN OVERSTAY', days: 'hari', ok_sub: 'Sesuai batas waktu.', over_sub: 'Melebihi', lbl_in: 'Masuk', lbl_out: 'Keluar', none_needed: 'Tersedia sekarang', copied: 'Disalin!', m_privacy_t: 'Privasi', m_privacy_b: 'Kalkulasi lokal tanpa menyimpan data.', m_terms_t: 'Ketentuan', m_terms_b: 'Referensi 2026.', m_contact_t: 'Kontak', m_contact_b: 'Kontak: tapifykit@gmail.com' },
+  hi: { ok: 'कानूनी प्रवास', fail: 'ओवरस्टे चेतावनी', days: 'दिन', ok_sub: 'सीमा के भीतर।', over_sub: 'अधिक:', lbl_in: 'प्रवेश', lbl_out: 'प्रस्थान', none_needed: 'अभी उपलब्ध', copied: 'कॉपी किया गया!', m_privacy_t: 'गोपनीयता', m_privacy_b: 'सभी गणनाएं स्थानीय रूप से होती हैं।', m_terms_t: 'नियम', m_terms_b: 'संदर्भ 2026।', m_contact_t: 'संपर्क', m_contact_b: 'संपर्क: tapifykit@gmail.com' },
+  ar: { ok: 'إقامة قانونية', fail: 'تحذير تجاوز', days: 'أيام', ok_sub: 'ضمن الحد المسموح.', over_sub: 'يتجاوز بـ', lbl_in: 'الدخول', lbl_out: 'الخروج', none_needed: 'متاح الآن', copied: 'تم النسخ!', m_privacy_t: 'الخصوصية', m_privacy_b: 'حساب محلي دون حفظ بيانات.', m_terms_t: 'الشروط', m_terms_b: 'مرجع 2026.', m_contact_t: 'تواصل معنا', m_contact_b: 'للتواصل: tapifykit@gmail.com' },
+  it: { ok: 'SOGGIORNO LEGALE', fail: 'ECCESSO', days: 'giorni', ok_sub: 'Entro il limite.', over_sub: 'Supera di', lbl_in: 'Ingresso', lbl_out: 'Uscita', none_needed: 'Disponibile ora', copied: 'Copiato!', m_privacy_t: 'Privacy', m_privacy_b: 'Calcolo locale senza salvataggio.', m_terms_t: 'Termini', m_terms_b: 'Riferimento 2026.', m_contact_t: 'Contatti', m_contact_b: 'Contatti: tapifykit@gmail.com' },
+  tr: { ok: 'YASAL KALIŞ', fail: 'SÜRE AŞIMI', days: 'gün', ok_sub: 'Sınır içinde.', over_sub: 'Aşım:', lbl_in: 'Giriş', lbl_out: 'Çıkış', none_needed: 'Şimdi uygun', copied: 'Kopyalandı!', m_privacy_t: 'Gizlilik', m_privacy_b: 'Yerel hesaplama, veri saklanmaz.', m_terms_t: 'Koşullar', m_terms_b: 'Referans 2026.', m_contact_t: 'İletişim', m_contact_b: 'İletişim: tapifykit@gmail.com' }
+};
+
+let AFFILIATE_DATA = null;
+const activeLang = document.body.dataset.activeLang || 'en';
+const t = UI_STRINGS[activeLang] || UI_STRINGS.en;
+
+const langSelect = document.getElementById('langSelect');
+langSelect.value = activeLang;
+langSelect.addEventListener('change', () => {
+  const val = langSelect.value;
+  location.href = val === 'en' ? '/' : `/${val}/`;
+});
+
+const LANG_LABELS = { ko: '한국어', es: 'Español', de: 'Deutsch', ja: '日本語', pt: 'Português', fr: 'Français', id: 'Indonesia', hi: 'हिन्दी', ar: 'العربية', it: 'Italiano', tr: 'Türkçe' };
+const SUPPORTED_LIST = Object.keys(LANG_LABELS);
+let detectedLang = document.body.dataset.suggestLang || '';
+if (!detectedLang && activeLang === 'en') {
+  const navLangs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+  for (const nl of navLangs) {
+    const code = String(nl).toLowerCase().split('-')[0];
+    if (SUPPORTED_LIST.includes(code)) { detectedLang = code; break; }
+  }
+}
+if (detectedLang && activeLang === 'en') {
+  const bar = document.getElementById('suggestBar');
+  const label = document.body.dataset.suggestLabel || LANG_LABELS[detectedLang] || detectedLang.toUpperCase();
+  document.getElementById('suggestText').textContent = `View this page in ${label}?`;
+  document.getElementById('suggestLink').href = `/${detectedLang}/`;
+  bar.style.display = 'block';
+  document.getElementById('suggestClose').onclick = () => bar.style.display = 'none';
+}
+
+function getAffText(field, lang) {
+  if (!field || typeof field !== 'object') return '';
+  if (field[lang] && String(field[lang]).trim()) return String(field[lang]).trim();
+  if (field.en && String(field.en).trim()) return String(field.en).trim();
+  return '';
+}
+
+function applyAffiliates() {
+  const container = document.getElementById('affiliateContainer');
+  if (!container || !AFFILIATE_DATA) return;
+  const appId = container.dataset.appId;
+  const cfg = AFFILIATE_DATA[appId];
+  if (!cfg) { container.style.display = 'none'; return; }
+
+  const lang = document.getElementById('langSelect')?.value || document.body.dataset.activeLang || 'en';
+  const dealBox = document.getElementById('dealBox');
+  const dealLink = document.getElementById('dealLink');
+  const nextBox = document.getElementById('nextBox');
+  const nextLink = document.getElementById('nextLink');
+
+  const dealUrl = typeof cfg.deal_url === 'string' ? cfg.deal_url.trim() : '';
+  const nextUrl = typeof cfg.next_url === 'string' ? cfg.next_url.trim() : '';
+
+  if (dealUrl) {
+    dealLink.href = dealUrl;
+    const dt = getAffText(cfg.deal_title, lang);
+    const db = getAffText(cfg.deal_btn, lang);
+    if (dt) document.getElementById('dealTitle').textContent = dt;
+    if (db) dealLink.textContent = db;
+    dealBox.style.display = 'flex';
+  } else { dealBox.style.display = 'none'; }
+
+  if (nextUrl) {
+    nextLink.href = nextUrl;
+    const nt = getAffText(cfg.next_title, lang);
+    const nb = getAffText(cfg.next_btn, lang);
+    if (nt) document.getElementById('nextTitle').textContent = nt;
+    if (nb) nextLink.textContent = nb;
+    nextBox.style.display = 'flex';
+  } else { nextBox.style.display = 'none'; }
+
+  container.style.display = (dealUrl || nextUrl) ? 'block' : 'none';
+}
+
+async function loadAffiliates() {
+  try {
+    const res = await fetch('https://link.tapifykit.com/affiliates.json', { cache: 'no-store' });
+    if (!res.ok) return;
+    AFFILIATE_DATA = await res.json();
+    applyAffiliates();
+  } catch (e) { console.warn('Affiliates load skipped:', e.message); }
+}
+
+const modal = document.getElementById('infoModal');
+function openModal(title, body) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').textContent = body;
+  modal.classList.add('open');
+}
+document.getElementById('btnPrivacy').onclick = () => openModal(t.m_privacy_t, t.m_privacy_b);
+document.getElementById('btnTerms').onclick = () => openModal(t.m_terms_t, t.m_terms_b);
+document.getElementById('btnContact').onclick = () => openModal(t.m_contact_t, t.m_contact_b);
+document.getElementById('modalClose').onclick = () => modal.classList.remove('open');
+modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+function toUTC(dateStr) {
+  if (!dateStr) return null;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+function fmtDate(ms) {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+function addDays(ms, days) {
+  return ms + days * DAY_MS;
+}
+
+const todayMs = toUTC(new Date().toISOString().slice(0, 10));
+let trips = [
+  { entry: fmtDate(addDays(todayMs, -120)), exit: fmtDate(addDays(todayMs, -91)) }
+];
+
+document.getElementById('planEntry').value = fmtDate(addDays(todayMs, 5));
+
+function renderTrips() {
+  const list = document.getElementById('tripList');
+  list.innerHTML = '';
+  trips.forEach((tr, idx) => {
+    const row = document.createElement('div');
+    row.className = 'trip-row';
+    row.innerHTML = `
+      <div class="trip-col">
+        <label>${t.lbl_in}</label>
+        <input type="date" value="${tr.entry}" data-idx="${idx}" data-type="entry">
+      </div>
+      <div class="trip-col">
+        <label>${t.lbl_out}</label>
+        <input type="date" value="${tr.exit}" data-idx="${idx}" data-type="exit">
+      </div>
+      <button type="button" class="btn-del" data-del="${idx}">×</button>
+    `;
+    list.appendChild(row);
+  });
+  list.querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('change', e => {
+      trips[e.target.dataset.idx][e.target.dataset.type] = e.target.value;
+      simulate();
+    });
+  });
+  list.querySelectorAll('.btn-del').forEach(btn => {
+    btn.addEventListener('click', e => {
+      trips.splice(Number(e.target.dataset.del), 1);
+      renderTrips();
+      simulate();
+    });
+  });
+}
+
+document.getElementById('addTripBtn').onclick = () => {
+  trips.push({ entry: fmtDate(addDays(todayMs, -45)), exit: fmtDate(addDays(todayMs, -30)) });
+  renderTrips();
+  simulate();
+};
+
+function getRuleLimits() {
+  const val = document.getElementById('ruleSelect').value;
+  if (val === '180/365_uk') return { maxStay: 180, windowDays: 365 };
+  return { maxStay: 90, windowDays: 180 };
+}
+
+function buildPastSet() {
+  const set = new Set();
+  trips.forEach(tr => {
+    const s = toUTC(tr.entry);
+    const e = toUTC(tr.exit);
+    if (s !== null && e !== null && e >= s) {
+      for (let d = s; d <= e; d += DAY_MS) set.add(d);
+    }
+  });
+  return set;
+}
+
+function countInWindow(endMs, windowDays, pastSet, planStart, planEnd) {
+  let count = 0;
+  const startW = addDays(endMs, -(windowDays - 1));
+  for (let d = startW; d <= endMs; d += DAY_MS) {
+    const inPast = pastSet.has(d);
+    const inPlan = planStart !== null && planEnd !== null && d >= planStart && d <= planEnd;
+    if (inPast || inPlan) count++;
+  }
+  return count;
+}
+
+function simulate() {
+  const { maxStay, windowDays } = getRuleLimits();
+  const pastSet = buildPastSet();
+  const planEntryMs = toUTC(document.getElementById('planEntry').value) || todayMs;
+  const stayLen = Number(document.getElementById('staySlider').value) || 1;
+  const planExitMs = addDays(planEntryMs, stayLen - 1);
+
+  document.getElementById('planExitText').textContent = `${fmtDate(planExitMs)} (${stayLen} ${t.days})`;
+
+  const usedAtExit = countInWindow(planExitMs, windowDays, pastSet, planEntryMs, planExitMs);
+  const remain = Math.max(0, maxStay - usedAtExit);
+  const overDays = Math.max(0, usedAtExit - maxStay);
+
+  let maxLegalExit = null;
+  for (let k = 0; k < 200; k++) {
+    const testExit = addDays(planEntryMs, k);
+    if (countInWindow(testExit, windowDays, pastSet, planEntryMs, testExit) <= maxStay) {
+      maxLegalExit = testExit;
+    } else {
+      break;
+    }
+  }
+
+  let nextReentry = t.none_needed;
+  if (overDays > 0) {
+    for (let k = 1; k <= 200; k++) {
+      const testDate = addDays(planExitMs, k);
+      if (countInWindow(testDate, windowDays, pastSet, planEntryMs, planExitMs) < maxStay) {
+        nextReentry = fmtDate(testDate);
+        break;
+      }
+    }
+  }
+
+  const pill = document.getElementById('statusPill');
+  pill.className = 'status-pill ' + (overDays === 0 ? 'status-ok' : 'status-fail');
+  pill.textContent = overDays === 0 ? t.ok : t.fail;
+  document.getElementById('statusSub').textContent = overDays === 0
+    ? t.ok_sub
+    : `${t.over_sub} ${overDays} ${t.days}`;
+
+  document.getElementById('statUsed').textContent = `${usedAtExit} / ${maxStay}`;
+  document.getElementById('statRemain').textContent = `${remain} ${t.days}`;
+  document.getElementById('statMaxExit').textContent = maxLegalExit ? fmtDate(maxLegalExit) : '—';
+  document.getElementById('statReentry').textContent = nextReentry;
+
+  const tlBar = document.getElementById('tlBar');
+  tlBar.innerHTML = '';
+  const tlStart = addDays(planExitMs, -(windowDays - 1));
+  document.getElementById('tlStart').textContent = fmtDate(tlStart);
+  document.getElementById('tlEnd').textContent = fmtDate(planExitMs);
+  document.getElementById('tlRangeText').textContent = `${windowDays} ${t.days}`;
+
+  let running = 0;
+  for (let d = tlStart; d <= planExitMs; d += DAY_MS) {
+    const inPast = pastSet.has(d);
+    const inPlan = d >= planEntryMs && d <= planExitMs;
+    const cell = document.createElement('div');
+    cell.className = 'tl-day';
+    if (inPast || inPlan) {
+      running++;
+      if (running > maxStay) cell.style.background = 'var(--over)';
+      else if (inPlan) cell.style.background = 'var(--plan)';
+      else cell.style.background = 'var(--past)';
+    }
+    tlBar.appendChild(cell);
+  }
+}
+
+document.getElementById('staySlider').addEventListener('input', simulate);
+document.getElementById('planEntry').addEventListener('change', simulate);
+document.getElementById('ruleSelect').addEventListener('change', simulate);
+
+document.getElementById('copyBtn').onclick = () => {
+  const txt = `${document.getElementById('statusPill').textContent} | Used: ${document.getElementById('statUsed').textContent} | Remaining: ${document.getElementById('statRemain').textContent} | Max Exit: ${document.getElementById('statMaxExit').textContent}`;
+  navigator.clipboard.writeText(txt).then(() => {
+    const btn = document.getElementById('copyBtn');
+    const old = btn.textContent;
+    btn.textContent = t.copied;
+    setTimeout(() => btn.textContent = old, 1500);
+  });
+};
+
+renderTrips();
+simulate();
+loadAffiliates();
+</script>
+</body>
+</html>
