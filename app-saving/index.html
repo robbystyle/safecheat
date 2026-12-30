@@ -564,16 +564,6 @@
       background: var(--danger-bg);
       color: var(--danger);
     }
-    .expired-warn-badge {
-      background: var(--trap-danger-bg);
-      border: 1px solid var(--trap-danger-border);
-      color: var(--trap-danger);
-      border-radius: 10px;
-      padding: 7px 11px;
-      font-size: 0.78rem;
-      font-weight: 800;
-      margin-bottom: 10px;
-    }
     .empty {
       text-align: center;
       color: var(--muted);
@@ -871,9 +861,10 @@
     }
 
     function isExpiredReported(ev) {
+      if (ev.is_pinned) return false;
       const up = Number(ev.votes_working || 0);
       const down = Number(ev.votes_expired || 0);
-      return down >= 3 || down > up;
+      return down >= 10 && down > up * 2;
     }
 
     function todayDateStr() {
@@ -1163,18 +1154,15 @@
         const freshLabel = formatElapsedLabel(ev.published_at);
         const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
         const content = parsePostContent(ev);
-        const trapMeta = getTrapStripMeta(content.trapLevel);
+        const trapMeta = isExpRep
+          ? { cls: "trap", text: "⚠️ 조건 변경·조기 종료 제보 다수 (참여 전 확인)" }
+          : getTrapStripMeta(content.trapLevel);
         const showCoupangTip = shouldShowCoupangTip(ev, content);
         const showCalendarBtn = SUBSCRIPTION_KEYWORD_REGEX.test(`${ev.title || ""} ${content.catchNote || ""}`);
         const ctaLabel = isTier1 ? "제휴몰 특가 바로가기 ↗" : "원문 혜택 확인하기 ↗";
 
         return `
           <article class="card ${isDone ? "done" : ""}">
-            ${isExpRep ? `
-              <div class="expired-warn-badge">
-                ⚠️ 종료·조건 변경 제보 다수 (참여 전 반드시 확인하세요)
-              </div>
-            ` : ""}
             ${isOld ? `
               <div class="expired-banner">
                 <span>⏳ 게시 후 7일이 지난 정보입니다. 가격이나 재고, 이벤트 조건이 바뀌었을 수 있습니다.</span>
