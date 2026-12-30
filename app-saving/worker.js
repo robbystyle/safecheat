@@ -5,7 +5,7 @@
 // - RADAR 14일 내 3회 감지 시 텔레그램 알림
 // - 구글 알리미 RSS 8종 수집 + 스팸 도메인 차단 강화 + 본문 내 제휴몰 URL 1차 추출
 // - Gemini 소비자 방어형 판독 JSON 생성(real_worth, effort_tag, trap_level, catch_note)
-// - 관리자 이메일/비밀번호 로그인 및 관리 API 유지
+// - 관리자 이메일/비밀번호 로그인 및 관리 API 유지 (수동 등록 trap_level 지원)
 
 const MAX_DAILY_AUTO_POSTS = 8;
 const MAX_PER_MALL_PER_BATCH = 2;
@@ -47,9 +47,6 @@ const RSS_FEEDS = [
 const CONCRETE_BENEFIT_REGEX = /(\d[\d,.]*\s*(원|%|퍼센트|포인트|P|캐시|만원|천원|배|장)|할인권|기프티콘|커피|치킨|상품권|적립금\s*\d)/i;
 
 // 제휴 도메인 치환 규칙 (1순위: URL 호스트네임 기준)
-// - 중복 머천트 16곳은 커미션 우위 기준 애드픽(bitl.bz/...) 우선 적용
-// - 링크프라이스 딥링크 지원 머천트는 tu={URL} 치환 패턴 적용
-// - 링크프라이스 미지원(&l=0000) 및 애드픽은 해당 제휴 URL 그대로 반환
 const AFFILIATE_RULES = {
   // ===== 애드픽 우선 적용 (중복 16곳 + 단독 머천트) =====
   "gmarket.co.kr": "https://bitl.bz/Shx7yR",
@@ -299,7 +296,6 @@ function normalizeUrl(rawUrl) {
   try {
     let target = String(rawUrl || "").trim();
     const u0 = new URL(target);
-    // 구글 알리미 리다이렉트(google.com/url?...&url=실제URL)에서 원본 URL 추출
     if (u0.hostname.includes("google.") && u0.pathname === "/url") {
       const extracted = u0.searchParams.get("url") || u0.searchParams.get("q");
       if (extracted) {
@@ -309,7 +305,6 @@ function normalizeUrl(rawUrl) {
     const u = new URL(target);
     if (u.protocol !== "http:" && u.protocol !== "https:") return "";
     u.hash = "";
-    // 추적 파라미터(utm_* 등) 제거
     for (const key of [...u.searchParams.keys()]) {
       if (/^(utm_|fbclid|gclid|igshid|ref_src)/i.test(key)) {
         u.searchParams.delete(key);
@@ -356,7 +351,6 @@ function matchAffiliateLink(cleanUrl, mallName = "") {
 async function extractMerchantUrl(pageUrl) {
   const fallback = pageUrl || "";
   if (!pageUrl) return fallback;
-  // 이미 AFFILIATE_RULES에 매칭되는 쇼핑몰 직링크면 별도 fetch 불필요
   if (matchAffiliateLink(pageUrl)) return pageUrl;
 
   const controller = new AbortController();
@@ -374,13 +368,11 @@ async function extractMerchantUrl(pageUrl) {
     const affiliateDomains = Object.keys(AFFILIATE_RULES).map((d) => d.replace(/^www\./, "").toLowerCase());
 
     const candidates = [];
-    // 1) <a href="..."> 링크 추출
     const hrefRegex = /href=["'](https?:\/\/[^"'<>\\\s]+)["']/gi;
     let m;
     while ((m = hrefRegex.exec(html)) !== null) {
       candidates.push(m[1].replace(/&amp;/g, "&"));
     }
-    // 2) 본문 텍스트 내 http(s) URL 추출
     const textUrlRegex = /https?:\/\/[^\s"'<>\\)]+/gi;
     while ((m = textUrlRegex.exec(html)) !== null) {
       candidates.push(m[0].replace(/&amp;/g, "&"));
@@ -606,7 +598,6 @@ async function refineWithGemini(item, tier, env, errors) {
     return null;
   }
 
-  // 딥링크 여부: TIER_1 중 tu= 포함이면 딥링크, 애드픽(bitl.bz) 또는 &l=0000은 쇼핑몰 메인 이동
   const isDeepLink = tier === "TIER_1"
     ? String(item.affiliate_url || "").includes("tu=")
     : true;
@@ -828,7 +819,6 @@ async function runCrawlPipeline(env) {
       mallBatchCounter.set(mallKey, cnt + 1);
     }
 
-    // 커뮤니티·블로그 본문 내 AFFILIATE_RULES 일치 쇼핑몰 URL 1차 추출
     const extractedMerchantUrl = await extractMerchantUrl(cleanUrl);
     if (extractedMerchantUrl && extractedMerchantUrl !== cleanUrl) {
       cleanUrl = extractedMerchantUrl;
@@ -1000,7 +990,7 @@ export default {
 
     if (path === "/api/config") {
       return Response.json({
-        benefitTipUrl1: env.COUPANG_PARTNERS_SIMPLE_URL || "#",
+        benefitTipUrl1: env.COUPANG_PARTNERS_SIMPLE_URL || "https://link.coupang.com/a/jUEpC7FpOC",
         contactEmail: env.CONTACT_EMAIL || "",
       });
     }
@@ -1032,14 +1022,11 @@ export default {
         let down = Math.max(0, Number(rows[0].votes_expired || 0));
 
         if (prevType === type) {
-          // 같은 버튼 재클릭 -> 취소 (-1)
           if (type === "up") up = Math.max(0, up - 1);
           else down = Math.max(0, down - 1);
         } else {
-          // 반대 버튼에서 전환 시 기존 표 취소 (-1)
           if (prevType === "up") up = Math.max(0, up - 1);
           if (prevType === "down") down = Math.max(0, down - 1);
-          // 새 표 추가 (+1)
           if (type === "up") up += 1;
           else down += 1;
         }
@@ -1133,6 +1120,38 @@ export default {
       }
       const body = await request.json().catch(() => ({}));
       const affiliate = String(body.affiliate_url || "").trim();
+      const rawTrap = String(body.trap_level || "").toUpperCase().trim();
+      const trapLevel = ["SAFE", "CAUTION", "TRAP"].includes(rawTrap) ? rawTrap : "SAFE";
+      const rawDesc = String(body.description || "").trim();
+      const tier = affiliate ? "TIER_1" : "TIER_2";
+
+      let finalDescription = rawDesc;
+      try {
+        const parsed = JSON.parse(rawDesc);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          parsed.trap_level = trapLevel;
+          finalDescription = JSON.stringify(parsed);
+        } else {
+          finalDescription = JSON.stringify({
+            benefit_summary: rawDesc || "상세 혜택은 이동 페이지에서 확인하세요.",
+            how_to_do: tier === "TIER_1"
+              ? "하단 버튼으로 공식 혜택 페이지에 접속해 참여 조건을 확인합니다."
+              : "하단 버튼으로 원문 안내 페이지에 접속해 조건을 확인 후 참여합니다.",
+            catch_note: "이벤트 조건과 예산이 수시로 변동될 수 있습니다.",
+            trap_level: trapLevel,
+          });
+        }
+      } catch (_) {
+        finalDescription = JSON.stringify({
+          benefit_summary: rawDesc || "상세 혜택은 이동 페이지에서 확인하세요.",
+          how_to_do: tier === "TIER_1"
+            ? "하단 버튼으로 공식 혜택 페이지에 접속해 참여 조건을 확인합니다."
+            : "하단 버튼으로 원문 안내 페이지에 접속해 조건을 확인 후 참여합니다.",
+          catch_note: "이벤트 조건과 예산이 수시로 변동될 수 있습니다.",
+          trap_level: trapLevel,
+        });
+      }
+
       const resp = await fetch(`${getSupabaseUrl(env)}/rest/v1/saving_posts`, {
         method: "POST",
         headers: supabaseHeaders(env),
@@ -1141,8 +1160,8 @@ export default {
           category: String(body.category || "즉시 지급(포인트·쿠폰)"),
           affiliate_url: affiliate || null,
           origin_url: String(body.origin_url || affiliate || "").trim(),
-          description: String(body.description || "").trim(),
-          tier: affiliate ? "TIER_1" : "TIER_2",
+          description: finalDescription,
+          tier,
           is_pinned: Boolean(body.is_pinned),
           published_at: new Date().toISOString(),
         }),
