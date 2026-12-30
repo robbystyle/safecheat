@@ -15,11 +15,29 @@ const MAX_DAILY_HOT_DEALS = 8; // 하루 자동 게시 Hot Deals 상한 (5~10건
 
 // 승인된 상점 도메인별 딥링크 규칙표 (나중에 승인된 도메인 규칙만 추가하세요)
 // 예: "walmart.com": (cleanUrl) => `https://...&u=${encodeURIComponent(cleanUrl)}`
-const AFFILIATE_RULES = {};
+const AFFILIATE_RULES = {
+  "amazon.com": (cleanUrl) => {
+    try {
+      const u = new URL(cleanUrl);
+      const keysToDelete = [];
+      for (const key of u.searchParams.keys()) {
+        const lower = key.toLowerCase();
+        if (lower.startsWith("utm_") || TRACKING_PARAMS.has(lower)) {
+          keysToDelete.push(key);
+        }
+      }
+      keysToDelete.forEach((k) => u.searchParams.delete(k));
+      u.searchParams.set("tag", "tapifykit-20");
+      return u.toString();
+    } catch (_) {
+      return cleanUrl;
+    }
+  },
+};
 
 const TRACKING_PARAMS = new Set([
   "tag", "linkcode", "camp", "creative", "creativeasin",
-  "affid", "irclickid", "irgwc", "awc", "cjevent", "ref", "ref_",
+  "ascsubtag", "affid", "irclickid", "irgwc", "awc", "cjevent", "ref", "ref_",
 ]);
 
 const AGGREGATOR_AND_SOCIAL_DOMAINS = [
