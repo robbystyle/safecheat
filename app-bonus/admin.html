@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PerkDrop (글로벌 영문판) 관리자 페이지</title>
+  <title>DealScanner (글로벌 영문판) 관리자 페이지</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     .admin-item-num {
@@ -57,7 +57,7 @@
 
   <!-- 로그인 화면 -->
   <div id="login-screen" style="display: none; max-width: 380px; margin: 70px auto; background: #fff; padding: 28px 24px; border-radius: 12px; border: 1px solid #e5e7eb;">
-    <h2 style="margin: 0 0 6px; font-size: 20px; text-align: center;">🔐 PerkDrop 관리자 로그인</h2>
+    <h2 style="margin: 0 0 6px; font-size: 20px; text-align: center;">🔐 DealScanner 관리자 로그인</h2>
     <p style="margin: 0 0 20px; font-size: 13px; text-align: center; color: #6b7280;">운영자 계정으로 로그인하세요.</p>
     <form onsubmit="handleAdminLogin(event)">
       <input type="email" id="login-email" required placeholder="admin@example.com" style="width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #d1d5db; border-radius: 6px; box-sizing: border-box;">
@@ -70,7 +70,7 @@
   <!-- 관리자 메인 -->
   <div id="admin-app" style="display: none;">
     <div style="position: sticky; top: 0; background: white; padding: 12px 16px; z-index: 100; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center;">
-      <h2 style="margin: 0; font-size: 17px; cursor: pointer;" onclick="window.scrollTo({top: 0, behavior: 'smooth'});">🛠️ PerkDrop 관리자</h2>
+      <h2 style="margin: 0; font-size: 17px; cursor: pointer;" onclick="window.scrollTo({top: 0, behavior: 'smooth'});">🛠️ DealScanner 관리자</h2>
       <div style="display: flex; gap: 6px;">
         <button type="button" onclick="triggerCrawl()" style="background: #0284c7; color: white; padding: 8px 11px; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">🔄 즉시 크롤링</button>
         <button type="button" onclick="handleAdminLogout()" style="background: #6b7280; color: white; padding: 8px 11px; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">로그아웃</button>
