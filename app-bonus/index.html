@@ -754,7 +754,7 @@
       const scanStatus = getScanStatus(rewardBadge, catchLine, ev.title);
       const myVote = userVotes[idStr] || '';
       const ageLabel = formatRelativeAge(ev.created_at);
-      const needsCancelReminder = /(trial|auto-renew|subscription|membership|cancel)/i.test(`${ev.title || ''} ${ev.summary || ''}`);
+      const needsCancelReminder = /\b(free\s*trial|auto-?renew|subscription|recurring\s*charge|cancel\s*anytime|cancel\s*before)\b/i.test(`${ev.title || ''} ${ev.summary || ''}`);
       const isOldHotDeal = !ev.is_pinned && ev.category === 'Hot Deals' && (Date.now() - (Date.parse(ev.created_at || 0) || Date.now()) > 7 * 24 * 60 * 60 * 1000);
 
       const card = document.createElement('article');
@@ -808,10 +808,10 @@
           </button>
           <div class="vote-group">
             <button type="button" class="btn-vote ${myVote === 'working' ? 'voted' : ''}" data-vote-id="${escapeHtml(idStr)}" data-vote-type="working">
-              👍 ${Number(ev.votes_working || 0)}
+              <span class="vote-icon">👍</span> <span class="vote-cnt">${Number(ev.votes_working || 0)}</span>
             </button>
             <button type="button" class="btn-vote ${myVote === 'expired' ? 'voted-expired' : ''}" data-vote-id="${escapeHtml(idStr)}" data-vote-type="expired">
-              👎 ${Number(ev.votes_expired || 0)}
+              <span class="vote-icon">👎</span> <span class="vote-cnt">${Number(ev.votes_expired || 0)}</span>
             </button>
           </div>
         </div>
@@ -1012,7 +1012,7 @@
       },
       contact: {
         title: 'Contact Us',
-        body: '<p>For partnership inquiries, deal corrections, or removal requests, please email us at:<br><strong>tapifykit@gmail.com</strong></p>',
+        body: '<p>For partnership inquiries, deal corrections, or removal requests, please email us at:<br><strong>contact@tapifykit.com</strong></p>',
       },
     };
     const infoModal = document.getElementById('infoModal');
