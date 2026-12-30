@@ -791,12 +791,13 @@
     const STORAGE_HISTORY_KEY = "app_saving_history_v1";
     const STORAGE_SAVE_KEY = "app_saving_saved_ids_v1";
     const STORAGE_VOTE_KEY = "app_saving_votes_v1";
+    const BENEFIT_TIP_URL_1 = "https://link.coupang.com/a/jUEpC7FpOC";
 
     let allPosts = [];
     let currentCat = "전체";
     let currentSort = "tier";
     let hideDone = false;
-    let benefitTipUrl1 = "#";
+    let benefitTipUrl1 = BENEFIT_TIP_URL_1;
     let contactEmail = "";
 
     // 실물 목표 달성 단계
@@ -1302,7 +1303,7 @@
         const resp = await fetch("/api/config");
         if (!resp.ok) return;
         const cfg = await resp.json();
-        if (cfg.benefitTipUrl1) {
+        if (cfg.benefitTipUrl1 && cfg.benefitTipUrl1 !== "#") {
           benefitTipUrl1 = cfg.benefitTipUrl1;
         }
         if (cfg.contactEmail) {
