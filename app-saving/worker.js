@@ -1,9 +1,9 @@
 // 딜스캐너 (DealScanner) Cloudflare Worker (KR)
 // 기존 DB 스키마(saving_posts, saving_radar) 및 1~13번 운영 규칙 100% 유지
-// - 하루 자동 게시 상한 8건 (TIER_1 우선 -> 잔여 슬롯 TIER_2)
+// - 하루 자동 게시 상한 8건 (KST 자정 초기화, TIER_1 우선 -> 잔여 슬롯 TIER_2)
 // - is_pinned 고정글 보호, 7일 경과 noindex,follow 및 사이트맵 제외
 // - RADAR 14일 내 3회 감지 시 텔레그램 알림
-// - 구글 알리미 RSS 8종 수집 + 스팸 도메인 차단 강화
+// - 구글 알리미 RSS 8종 수집 + 스팸 도메인 차단 강화 + 본문 내 제휴몰 URL 1차 추출
 // - Gemini 소비자 방어형 판독 JSON 생성(real_worth, effort_tag, trap_level, catch_note)
 // - 관리자 이메일/비밀번호 로그인 및 관리 API 유지
 
@@ -352,6 +352,59 @@ function matchAffiliateLink(cleanUrl, mallName = "") {
   return "";
 }
 
+// 커뮤니티·블로그 본문 내 AFFILIATE_RULES 일치 쇼핑몰 URL 1차 추출 (타임아웃 4초)
+async function extractMerchantUrl(pageUrl) {
+  const fallback = pageUrl || "";
+  if (!pageUrl) return fallback;
+  // 이미 AFFILIATE_RULES에 매칭되는 쇼핑몰 직링크면 별도 fetch 불필요
+  if (matchAffiliateLink(pageUrl)) return pageUrl;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const resp = await fetch(pageUrl, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; DealScannerBot/1.0)",
+        Accept: "text/html,application/xhtml+xml",
+      },
+    });
+    if (!resp.ok) return fallback;
+    const html = await resp.text();
+    const affiliateDomains = Object.keys(AFFILIATE_RULES).map((d) => d.replace(/^www\./, "").toLowerCase());
+
+    const candidates = [];
+    // 1) <a href="..."> 링크 추출
+    const hrefRegex = /href=["'](https?:\/\/[^"'<>\\\s]+)["']/gi;
+    let m;
+    while ((m = hrefRegex.exec(html)) !== null) {
+      candidates.push(m[1].replace(/&amp;/g, "&"));
+    }
+    // 2) 본문 텍스트 내 http(s) URL 추출
+    const textUrlRegex = /https?:\/\/[^\s"'<>\\)]+/gi;
+    while ((m = textUrlRegex.exec(html)) !== null) {
+      candidates.push(m[0].replace(/&amp;/g, "&"));
+    }
+
+    for (const rawCandidate of candidates) {
+      const cleaned = normalizeUrl(rawCandidate);
+      if (!cleaned) continue;
+      try {
+        const host = new URL(cleaned).hostname.replace(/^www\./, "").toLowerCase();
+        const isMerchant = affiliateDomains.some((d) => host === d || host.endsWith(`.${d}`));
+        if (isMerchant) {
+          return cleaned;
+        }
+      } catch (_) {}
+    }
+  } catch (_) {
+    // 타임아웃/네트워크 오류 시 기존 URL로 안전하게 폴백
+  } finally {
+    clearTimeout(timer);
+  }
+  return fallback;
+}
+
 // =========================================================
 // 구글 알리미 RSS 피드 수집 (<entry> / <item> XML 파싱)
 // =========================================================
@@ -421,16 +474,25 @@ function stripMarkdownCodeFence(text) {
   return s;
 }
 
-function buildGeminiPrompt(item, tier) {
+function buildGeminiPrompt(item, tier, isDeepLink = true) {
   const todayKst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const tierRule = tier === "TIER_1"
-    ? `- 이 글은 TIER_1(제휴 링크 치환 완료)입니다.
+  let tierRule = "";
+  if (tier === "TIER_1" && !isDeepLink) {
+    tierRule = `- 이 글은 TIER_1(제휴 링크 치환 완료)이며, 딥링크 미지원 제휴몰이므로 버튼 클릭 시 **쇼핑몰 메인 페이지**로 이동합니다.
+  * steps의 1단계는 반드시 "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다." 로 시작하세요.
+  * steps의 2단계는 반드시 "이동한 쇼핑몰 상단 검색창에서 '[핵심 상품명 또는 브랜드명]'을 검색해 해당 상품/기획전으로 진입합니다." 형식으로 구체적 검색 키워드를 포함해 작성하세요.
+  * 3~4단계는 쿠폰 적용, 결제 조건 확인 및 완료 흐름으로 작성하세요.
+  * steps 어디에도 '원문 게시글', '블로그' 같은 단어를 절대 사용하지 마세요.`;
+  } else if (tier === "TIER_1") {
+    tierRule = `- 이 글은 TIER_1(제휴 딥링크 치환 완료)입니다.
   * steps의 1단계는 반드시 "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다." 로 시작하세요.
   * 2~4단계는 해당 쇼핑몰/여행사에서 상품 선택, 쿠폰 적용, 결제하는 흐름으로 작성하세요.
-  * steps 어디에도 '원문 게시글', '블로그' 같은 단어를 절대 사용하지 마세요.`
-    : `- 이 글은 TIER_2(일반 원문 글)입니다.
+  * steps 어디에도 '원문 게시글', '블로그' 같은 단어를 절대 사용하지 마세요.`;
+  } else {
+    tierRule = `- 이 글은 TIER_2(일반 원문 글)입니다.
   * steps의 1단계는 반드시 "하단 '원문 혜택 확인하기' 버튼을 눌러 원문 안내 페이지로 이동합니다." 로 시작하세요.
   * 2~4단계는 이벤트 조건 확인, 참여/신청, 혜택 확인 흐름으로 작성하세요.`;
+  }
 
   return `당신은 과장 광고와 숨은 함정을 냉정하게 해부해 주는 독립 소비자 방어 도구 '딜스캐너(DealScanner)'의 판독 에디터입니다.
 아래 원문 정보를 바탕으로 카드 UI에 바로 넣을 구조화 JSON 객체만 출력하세요. (설명 텍스트·마크다운 코드블록 금지)
@@ -440,16 +502,17 @@ function buildGeminiPrompt(item, tier) {
 2. 해시태그(#), URL, 과도한 특수기호, 말줄임표(...)를 절대 포함하지 마세요.
 3. 퍼센트는 '퍼센트' 대신 '%' 기호를 사용하세요.
 4. 만약 원문에서 구체적인 혜택 규모(금액, 할인율, 경품 등)가 불명확하거나 이미 종료된 과거 이벤트로 판단되면 반드시 null 만 출력하세요.
-5. 현재 날짜(${todayKst}, 오늘 기준)보다 이미 종료된 과거 시즌 이벤트(예: 12월 말 기준 크리스마스·블랙프라이데이·추석 등 이미 지난 행사)이거나 기간이 만료된 글이면 반드시 null을 반환할 것.
-6. 각 필드 규칙:
+5. 구체적인 할인 금액, 최소 결제 조건, 최대 할인 한도 없이 막연하게 "최대 OO% 할인", "청구할인"만 적혀 있어 소비자가 실질 혜택을 알 수 없는 홍보글이면 반드시 null을 반환할 것.
+6. 현재 날짜(${todayKst}, 오늘 기준)보다 이미 종료된 과거 시즌 이벤트(예: 12월 말 기준 크리스마스·블랙프라이데이·추석 등 이미 지난 행사)이거나 기간이 만료된 글이면 반드시 null을 반환할 것.
+7. 각 필드 규칙:
    - title: 공백 포함 25자 이내의 깔끔한 핵심 혜택 제목 (단어 중간 잘림 금지)
-   - benefit_badge: 핵심 할인율·혜택 금액을 10자 이내로 압축한 짧은 강조 태그 (예: "최대 40% 할인", "3,000P 지급", "특가 프로모션")
+   - benefit_badge: 핵심 할인율·혜택 금액을 10자 이내로 압축한 짧은 강조 태그. **"최대"라는 모호한 단어는 절대 사용하지 말고** 확정된 수치나 혜택(예: "쿠폰가 16,380원", "10% 소장할인", "3,000P 지급")만 작성하세요.
    - real_worth: 정수(원 단위). '최대 ~원', 추첨 당첨금, 과도한 조건부 쿠폰팩 같은 과장을 걷어내고 일반 사용자가 현실적으로 챙길 수 있는 '실질 체감 이득금(원)'만 산출하세요. (추첨형이나 금액 환산 불가 시 0)
    - effort_tag: 반드시 "⚡ 15초 컷", "⏱️ 1분 소요", "📝 3분+ 인증" 중 정확히 하나만 선택하세요.
    - trap_level: 반드시 "SAFE", "CAUTION", "TRAP" 중 하나만 선택하세요.
-     * "SAFE": 조건 없는 즉시 지급 또는 단순 할인
-     * "CAUTION": 선착순·특정결제수단·타겟쿠폰·앱설치 조건 있음
-     * "TRAP": 최소결제금액 과다·쿠폰쪼개기·배송비별도·자동결제 주의
+     * "SAFE" (초록색): 별도 유료 멤버십 가입이나 과도한 최소결제 조건 없이, 일반 소비자가 단순 쿠폰 다운로드 또는 일반 결제로 즉시 할인·포인트를 챙길 수 있는 경우
+     * "CAUTION" (노란색): 특정 카드사 결제 한정, 선착순 수량 제한, 신규가입/첫결제 조건, 일정 금액 이상 구매 조건이 붙은 경우
+     * "TRAP" (빨간색): 유료 멤버십(와우·유니버스 등) 필수, 당첨 확률이 낮은 추첨/경품형, 자동결제/정기구독 전환 주의, 쿠폰 쪼개기·배송비 별도로 체감 이득이 상쇄되는 경우 (특히 유료 멤버십 회원 전용 딜은 반드시 "TRAP"으로 분류)
    - benefit_summary: 핵심 할인율·가격·혜택 금액을 요약한 객관적 1문장
    - how_to_do: 실제 참여·구매 핵심 조건 1문장
    - catch_note: 평범한 주의사항 대신, 기업이 숨기고 싶은 치명적 조건(쿠폰 쪼개기, 최소 결제액, 배송비 별도, 기존회원 제외, 타겟 대상 제한 등)을 폭로하는 날카로운 팩트체크 1문장으로 작성하세요.
@@ -479,7 +542,7 @@ ${tierRule}
 function validateStructuredJson(obj, tier) {
   if (!obj || typeof obj !== "object") return null;
   const title = truncateByWord(cleanText(obj.title || ""), 25);
-  const benefitBadge = truncateByWord(cleanText(obj.benefit_badge || "특가 혜택"), 12);
+  const benefitBadge = truncateByWord(cleanText(obj.benefit_badge || "특가 혜택").replace(/최대\s*/g, "").trim(), 12);
   const benefitSummary = cleanText(obj.benefit_summary || "");
   const howToDo = cleanText(obj.how_to_do || "");
   const catchNote = cleanText(obj.catch_note || "");
@@ -543,7 +606,11 @@ async function refineWithGemini(item, tier, env, errors) {
     return null;
   }
 
-  const prompt = buildGeminiPrompt(item, tier);
+  // 딥링크 여부: TIER_1 중 tu= 포함이면 딥링크, 애드픽(bitl.bz) 또는 &l=0000은 쇼핑몰 메인 이동
+  const isDeepLink = tier === "TIER_1"
+    ? String(item.affiliate_url || "").includes("tu=")
+    : true;
+  const prompt = buildGeminiPrompt(item, tier, isDeepLink);
   const models = ["gemini-3.5-flash-lite", "gemini-3-flash-preview"];
 
   for (let i = 0; i < models.length; i++) {
@@ -592,10 +659,18 @@ function supabaseHeaders(env, extra = {}) {
   };
 }
 
+// 한국 표준시(KST, UTC+9) 기준 오늘 00:00:00의 UTC ISO 문자열 계산
 async function getTodayAutoPostCount(env) {
-  const startOfUtcDay = new Date();
-  startOfUtcDay.setUTCHours(0, 0, 0, 0);
-  const url = `${getSupabaseUrl(env)}/rest/v1/saving_posts?select=id&is_pinned=eq.false&published_at=gte.${encodeURIComponent(startOfUtcDay.toISOString())}`;
+  const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+  const nowKst = new Date(Date.now() + KST_OFFSET_MS);
+  const startOfKstDayUtcMs = Date.UTC(
+    nowKst.getUTCFullYear(),
+    nowKst.getUTCMonth(),
+    nowKst.getUTCDate(),
+    0, 0, 0, 0
+  ) - KST_OFFSET_MS;
+  const startOfKstDayIso = new Date(startOfKstDayUtcMs).toISOString();
+  const url = `${getSupabaseUrl(env)}/rest/v1/saving_posts?select=id&is_pinned=eq.false&published_at=gte.${encodeURIComponent(startOfKstDayIso)}`;
   const resp = await fetch(url, { headers: supabaseHeaders(env) });
   if (!resp.ok) return 0;
   const rows = await resp.json();
@@ -712,7 +787,7 @@ async function runCrawlPipeline(env) {
   const tier2Candidates = [];
 
   for (const raw of rawItems) {
-    const cleanUrl = normalizeUrl(raw.link);
+    let cleanUrl = normalizeUrl(raw.link);
     if (!cleanUrl || seenUrls.has(cleanUrl)) continue;
     seenUrls.add(cleanUrl);
 
@@ -751,6 +826,12 @@ async function runCrawlPipeline(env) {
       const cnt = mallBatchCounter.get(mallKey) || 0;
       if (cnt >= MAX_PER_MALL_PER_BATCH) continue;
       mallBatchCounter.set(mallKey, cnt + 1);
+    }
+
+    // 커뮤니티·블로그 본문 내 AFFILIATE_RULES 일치 쇼핑몰 URL 1차 추출
+    const extractedMerchantUrl = await extractMerchantUrl(cleanUrl);
+    if (extractedMerchantUrl && extractedMerchantUrl !== cleanUrl) {
+      cleanUrl = extractedMerchantUrl;
     }
 
     const category = classifyCategory(title, description, raw._sourceType);
