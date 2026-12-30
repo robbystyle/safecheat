@@ -13,32 +13,26 @@
     /* --- [Copy & Paste Template: Uncomment and place at the top] ---
     {
       num: "", // Leave empty for auto latest number (e.g., "#03")
-      category: "Utilities", // e.g., "Rewards", "Utilities", "Guides"
+      category: "Utilities", // e.g., "Deals", "Utilities", "Guides"
       title: "New Tool Title Here",
       description: "Write a short 1-2 line summary description of the tool.",
       tags: ["Tag1", "Tag2", "Free"],
       coverUrl: "",
       emoji: "✨",
       isNew: true,
-      primaryAction: {
-        label: "Open App",
-        url: "https://",
-        theme: "blue" // "blue" | "green"
-      },
-      extraActions: []
+      url: "https://"
     },
     --------------------------------------------------------------- */
     {
       num: "#02",
-      category: "Rewards",
-      title: "Global Rewards & Micro-Deals Web App (Coming Soon)",
-      description: "A brand-new rewards and daily deals tracker built specifically for global users. Stay tuned — launching soon as a standalone web app.",
-      tags: ["Global", "Rewards", "ComingSoon"],
-      coverUrl: "https://bonus.tapifykit.com",
-      emoji: "🎁",
+      category: "Deals",
+      title: "DealScanner — Scam-Filtered Deals & Real Value Scanner",
+      description: "Cut through hype and hidden fine print. DealScanner analyzes promos and offers to surface only real, verifiable value you can actually claim.",
+      tags: ["Deals", "DealScanner", "FinePrint", "RealValue"],
+      coverUrl: "",
+      emoji: "🔍",
       isNew: true,
-      primaryAction: null,
-      extraActions: []
+      url: "https://bonus.tapifykit.com/"
     },
     {
       num: "#01",
@@ -59,8 +53,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TapifyKit Hub — Free Web Tools, Rewards &amp; Quick Guides</title>
-  <meta name="description" content="Explore free browser-based utility web apps, daily rewards &amp; event deals, and bite-sized practical PDF guides — all in one fast, simple launcher." />
+  <title>TapifyKit Hub — Free Web Tools &amp; DealScanner</title>
+  <meta name="description" content="Scam-filtered DealScanner &amp; lightweight browser utilities — explore practical web apps and real-value deals organized by number for fast access." />
   <style>
     /* ==========================================================================
        1. Design Tokens (Hub B: Bright, Friendly Light-Mode Launcher Tone)
@@ -715,8 +709,8 @@
     <!-- Hero Section -->
     <section class="hero">
       <div class="hero-pill">✨ Instant Browser-Based Launcher</div>
-      <h1>Free Web Tools &amp; Rewards</h1>
-      <p>Discover daily rewards and lightweight utility web apps — organized by number for fast access.</p>
+      <h1>Free Web Tools &amp; DealScanner</h1>
+      <p>Scam-filtered DealScanner &amp; lightweight browser utilities — organized by number for fast access.</p>
     </section>
 
     <!-- Search & Category Tabs -->
@@ -832,7 +826,9 @@
 
     function getCategoryStyleClass(category) {
       const lower = String(category || "").toLowerCase();
-      if (lower === "rewards") return { badge: "cat-rewards", thumb: "thumb-fallback-app" };
+      if (lower === "deals" || lower === "dealscanner" || lower === "rewards") {
+        return { badge: "cat-rewards", thumb: "thumb-fallback-app" };
+      }
       if (lower === "utilities") return { badge: "cat-util", thumb: "thumb-fallback-util" };
       return { badge: "cat-pdf", thumb: "thumb-fallback-pdf" };
     }
@@ -1013,7 +1009,7 @@
             .map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`)
             .join("");
 
-          const targetUrl = item.primaryAction ? item.primaryAction.url : "";
+          const targetUrl = (item.url || (item.primaryAction && item.primaryAction.url) || "").trim();
           const noParam = getCleanNoParam(item.num);
           const shareUrl = buildHubShareUrl(item.num);
 
