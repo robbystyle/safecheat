@@ -1,4 +1,59 @@
 
+<script>
+  /**
+   * ==========================================================================
+   * [EASY MAINTENANCE DATA ARRAY - TOP OF FILE]
+   * Simply add new items at the VERY TOP of this array.
+   * - Leave `num` empty ("") to auto-assign the latest number (#03, #02, #01...).
+   * - Formula: Total Count - Current Array Index.
+   * - Manually specified `num` values (e.g., "#10") take priority over auto-numbering.
+   * ==========================================================================
+   */
+  const ITEMS_DATA = [
+    /* --- [Copy & Paste Template: Uncomment and place at the top] ---
+    {
+      num: "", // Leave empty for auto latest number (e.g., "#03")
+      category: "Utilities", // e.g., "Rewards", "Utilities", "Guides"
+      title: "New Tool Title Here",
+      description: "Write a short 1-2 line summary description of the tool.",
+      tags: ["Tag1", "Tag2", "Free"],
+      coverUrl: "",
+      emoji: "✨",
+      isNew: true,
+      primaryAction: {
+        label: "Open App",
+        url: "https://",
+        theme: "blue" // "blue" | "green"
+      },
+      extraActions: []
+    },
+    --------------------------------------------------------------- */
+    {
+      num: "#02",
+      category: "Rewards",
+      title: "Global Rewards & Micro-Deals Web App (Coming Soon)",
+      description: "A brand-new rewards and daily deals tracker built specifically for global users. Stay tuned — launching soon as a standalone web app.",
+      tags: ["Global", "Rewards", "ComingSoon"],
+      coverUrl: "https://bonus.tapifykit.com",
+      emoji: "🎁",
+      isNew: true,
+      primaryAction: null,
+      extraActions: []
+    },
+    {
+      num: "#01",
+      category: "Utilities",
+      title: "Global Utility Web Apps Collection (Coming Soon)",
+      description: "Lightweight, fast, privacy-friendly browser tools built for everyone around the world. No install or sign-up required — first apps dropping soon.",
+      tags: ["Global", "Utilities", "FreeTools", "ComingSoon"],
+      coverUrl: "",
+      emoji: "🛠️",
+      isNew: false,
+      primaryAction: null,
+      extraActions: []
+    }
+  ];
+</script>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -428,11 +483,6 @@
       border: 1px solid #fde68a;
     }
 
-    .card-meta-col {
-      flex: 1;
-      min-width: 0;
-    }
-
     .badges-row {
       display: flex;
       flex-wrap: wrap;
@@ -518,121 +568,6 @@
       border-radius: 5px;
     }
 
-    /* Toast Notification */
-    .toast {
-      position: fixed;
-      left: 50%;
-      bottom: 24px;
-      transform: translateX(-50%) translateY(16px);
-      background: #111827;
-      color: #ffffff;
-      padding: 10px 18px;
-      border-radius: var(--radius-full);
-      font-size: 0.83rem;
-      font-weight: 600;
-      box-shadow: 0 10px 24px rgba(17, 24, 39, 0.25);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 100;
-      white-space: nowrap;
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    .card-desc {
-      font-size: 0.88rem;
-      color: var(--text-sub);
-      line-height: 1.5;
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-
-    .tags-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .tag-chip {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      background: var(--bg-page);
-      padding: 3px 8px;
-      border-radius: 6px;
-    }
-
-    /* Multi-Button UI (Full-width Primary + 2-Column Secondary Grid) */
-    .actions-area {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .btn-primary {
-      width: 100%;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 13px 16px;
-      border-radius: var(--radius-sm);
-      background: var(--primary);
-      color: #ffffff;
-      font-size: 0.93rem;
-      font-weight: 700;
-      transition: background 0.2s, transform 0.15s;
-      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.2);
-    }
-
-    .btn-primary:hover {
-      background: var(--primary-hover);
-    }
-
-    .btn-primary:active {
-      transform: scale(0.99);
-    }
-
-    .btn-primary.theme-green {
-      background: var(--accent-green);
-      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.2);
-    }
-
-    .btn-primary.theme-green:hover {
-      background: #047857;
-    }
-
-    .extra-links-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      padding: 10px 12px;
-      border-radius: var(--radius-sm);
-      background: var(--bg-subtle);
-      color: var(--text-main);
-      font-size: 0.83rem;
-      font-weight: 600;
-      border: 1px solid var(--border-color);
-      transition: background 0.2s;
-      text-align: center;
-    }
-
-    .btn-secondary:hover {
-      background: #e2e8f0;
-    }
-
     /* Empty State */
     .empty-state {
       text-align: center;
@@ -662,6 +597,31 @@
       color: var(--text-main);
       font-size: 0.84rem;
       font-weight: 700;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(16px);
+      background: #111827;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: var(--radius-full);
+      font-size: 0.83rem;
+      font-weight: 600;
+      box-shadow: 0 10px 24px rgba(17, 24, 39, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
     }
 
     /* ==========================================================================
@@ -827,49 +787,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
-    /**
-     * ==========================================================================
-     * [EASY MAINTENANCE DATA ARRAY]
-     * Simply add or edit items below without touching the HTML markup.
-     * - num: Unique ID (e.g., "#01", "#02" - newest number shows at the top)
-     * - category: Category name (new names auto-generate tabs & ?cat= deep links)
-     * - title: Item title
-     * - description: 2-3 line summary description (AdSense compliant)
-     * - tags: Keywords for search & display
-     * - coverUrl: Thumbnail image path (falls back to emoji/typo if empty)
-     * - emoji: Fallback icon when coverUrl is empty
-     * - isNew: Show NEW badge
-     * - primaryAction: Full-width emphasized button { label, url, theme }
-     * - extraActions: Additional links rendered in a 2-column grid
-     * ==========================================================================
-     */
-    const ITEMS_DATA = [
-      {
-        num: "#02",
-        category: "Rewards",
-        title: "Global Rewards & Micro-Deals Web App (Coming Soon)",
-        description: "A brand-new rewards and daily deals tracker built specifically for global users. Stay tuned — launching soon as a standalone web app.",
-        tags: ["Global", "Rewards", "ComingSoon"],
-        coverUrl: "",
-        emoji: "🎁",
-        isNew: true,
-        primaryAction: null,
-        extraActions: []
-      },
-      {
-        num: "#01",
-        category: "Utilities",
-        title: "Global Utility Web Apps Collection (Coming Soon)",
-        description: "Lightweight, fast, privacy-friendly browser tools built for everyone around the world. No install or sign-up required — first apps dropping soon.",
-        tags: ["Global", "Utilities", "FreeTools", "ComingSoon"],
-        coverUrl: "",
-        emoji: "🛠️",
-        isNew: false,
-        primaryAction: null,
-        extraActions: []
-      }
-    ];
-
     const state = {
       activeCategory: "All",
       searchQuery: ""
@@ -886,7 +803,22 @@
       return matched ? parseInt(matched[0], 10) : 0;
     }
 
-    const sortedItems = [...ITEMS_DATA].sort(
+    /**
+     * Auto-assign latest item number & normalize data:
+     * - If `num` is empty or omitted: Total Count - Current Array Index (e.g., index 0 of 3 -> #03)
+     * - If `num` is manually specified: manual value takes priority
+     */
+    const totalCount = ITEMS_DATA.length;
+    const normalizedItems = ITEMS_DATA.map((item, idx) => {
+      const rawNum = item.num !== undefined && item.num !== null ? String(item.num).trim() : "";
+      const autoNum = "#" + String(totalCount - idx).padStart(2, "0");
+      return {
+        ...item,
+        num: rawNum ? (rawNum.startsWith("#") ? rawNum : `#${rawNum}`) : autoNum
+      };
+    });
+
+    const sortedItems = [...normalizedItems].sort(
       (a, b) => parseItemNumber(b.num) - parseItemNumber(a.num)
     );
 
@@ -1027,6 +959,7 @@
 
         const searchableText = [
           item.num,
+          getCleanNoParam(item.num),
           item.category,
           item.title,
           item.description,
