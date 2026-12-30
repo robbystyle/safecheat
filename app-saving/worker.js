@@ -1,11 +1,10 @@
-// app-saving Cloudflare Worker (KR)
+// 딜스캐너 (DealScanner) Cloudflare Worker (KR)
 // 기존 DB 스키마(saving_posts, saving_radar) 및 1~13번 운영 규칙 100% 유지
 // - 하루 자동 게시 상한 8건 (TIER_1 우선 -> 잔여 슬롯 TIER_2)
 // - is_pinned 고정글 보호, 7일 경과 noindex,follow 및 사이트맵 제외
 // - RADAR 14일 내 3회 감지 시 텔레그램 알림
-// - 블로그 + 웹문서 병행 수집, 후기/가이드 잡글 필터(EXCLUDE_REGEX) 강화
-// - Gemini 구조화 JSON 생성(title, benefit_badge, benefit_summary, how_to_do, catch_note, steps[4])
-// - Gemini 1·2차 모두 실패 시 불량 원문 게시 차단(skip) 및 후순위 후보 승계
+// - 구글 알리미 RSS 8종 수집 + 스팸 도메인 차단 강화
+// - Gemini 소비자 방어형 판독 JSON 생성(real_worth, effort_tag, trap_level, catch_note)
 // - 관리자 이메일/비밀번호 로그인 및 관리 API 유지
 
 const MAX_DAILY_AUTO_POSTS = 8;
@@ -17,14 +16,14 @@ const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 // Cloudflare 변수 초기화 시에도 DB 연결을 보호하기 위한 기본 URL 폴백
 const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
 
-// 네이버 API 허브 기본 검색어 (블로그 3개: subrequest 50회 제한 준수)
+// 네이버 API 허브 기본 검색어 (호환 유지용 상수)
 const DEFAULT_NAVER_QUERIES = [
   "신규가입 이벤트 포인트 지급",
   "앱테크 추천인 초대 이벤트",
   "계좌개설 카드 발급 이벤트 현금",
 ];
 
-// 네이버 웹문서 검색 전용 쇼핑·여행 기획전 쿼리 (웹문서 4개: 블로그 3 + 웹 4 = 총 7회)
+// 네이버 웹문서 검색 전용 쇼핑·여행 기획전 쿼리 (호환 유지용 상수)
 const DEFAULT_WEB_QUERIES = [
   "오늘의 특가 타임딜 기획전",
   "항공권 숙소 특가 프로모션 할인",
@@ -32,12 +31,16 @@ const DEFAULT_WEB_QUERIES = [
   "온라인 최저가 핫딜 쿠폰",
 ];
 
-// 구글 알리미 RSS 피드 4종
+// 구글 알리미 RSS 피드 8종 (기존 4개 + 신규 4개)
 const RSS_FEEDS = [
   "https://www.google.co.kr/alerts/feeds/17390609245377393968/6885984544429780094",
   "https://www.google.co.kr/alerts/feeds/17390609245377393968/16829544193820314883",
   "https://www.google.co.kr/alerts/feeds/17390609245377393968/17379097286232271912",
   "https://www.google.co.kr/alerts/feeds/17390609245377393968/6885984544429778479",
+  "https://www.google.com/alerts/feeds/17390609245377393968/7707865069313322759", // 주요 핫딜 커뮤니티 실속 특가
+  "https://www.google.com/alerts/feeds/17390609245377393968/12203749884043294108", // 페이/포인트 즉시 지급·선착순
+  "https://www.google.com/alerts/feeds/17390609245377393968/12203749884043294905", // 신규가입·첫결제 확정 보상
+  "https://www.google.com/alerts/feeds/17390609245377393968/3972618279433694211", // 항공·여행·숙박 프로모션
 ];
 
 // 구체적 혜택(숫자·보상) 존재 여부 검증 정규식 (맹탕 글 제외용)
@@ -157,8 +160,11 @@ const REFERRAL_KEYWORD_REGEX = /(추천인\s*코드|초대\s*코드|추천\s*링
 // 저단가(퀴즈·출석체크·소액 포인트) 제외 필터
 const LOW_VALUE_REGEX = /(퀴즈|정답|출석\s*체크|출첵|1원|10원|50원|100원\s*지급|만보기\s*걷기)/i;
 
-// 후기·가이드성 정보성 잡글 및 일반 예적금·금융상품 광고 제외 필터
-const EXCLUDE_REGEX = /(단점|사는\s*법|후기|내돈내산|솔직|비교정리|총정리|정기예금|적금|예금|파킹통장|금리|대출|보험)/i;
+// 후기·가이드성 정보성 잡글, 일반 예적금·금융상품 광고 및 스팸성 쿠폰 모음 제외 필터
+const EXCLUDE_REGEX = /(단점|사는\s*법|후기|내돈내산|솔직|비교정리|총정리|정기예금|적금|예금|파킹통장|금리|대출|보험|회원권거래소|real-coupon)/i;
+
+// 스팸 도메인 차단 정규식
+const SPAM_URL_REGEX = /(real-coupon|회원권거래소|golf-?membership|coupon-?moa)/i;
 
 // =========================================================
 // 유틸리티: HTML 제거, 1차 정제, 길이 절단, JSON 파싱
@@ -249,9 +255,9 @@ function getSummaryTextForSsr(rawDesc) {
   return String(rawDesc || "").trim();
 }
 
-function isExcludedItem(title, description) {
-  const combined = `${title || ""} ${description || ""}`;
-  return EXCLUDE_REGEX.test(combined);
+function isExcludedItem(title, description, cleanUrl = "") {
+  const combined = `${title || ""} ${description || ""} ${cleanUrl || ""}`;
+  return EXCLUDE_REGEX.test(combined) || SPAM_URL_REGEX.test(cleanUrl || "");
 }
 
 function isLowValueItem(title, description) {
@@ -372,7 +378,7 @@ async function fetchRssFeedItems(errors) {
     try {
       const resp = await fetch(feedUrl, {
         headers: {
-          "User-Agent": "Mozilla/5.0 (compatible; AppSavingBot/1.0)",
+          "User-Agent": "Mozilla/5.0 (compatible; DealScannerBot/1.0)",
           Accept: "application/atom+xml,application/rss+xml,application/xml,text/xml",
         },
       });
@@ -407,7 +413,7 @@ async function fetchRssFeedItems(errors) {
 }
 
 // =========================================================
-// Gemini 2단계 구조화 JSON 생성 (실패 시 skip)
+// Gemini 2단계 소비자 방어형 구조화 JSON 생성 (실패 시 skip)
 // =========================================================
 function stripMarkdownCodeFence(text) {
   let s = String(text || "").trim();
@@ -426,11 +432,11 @@ function buildGeminiPrompt(item, tier) {
   * steps의 1단계는 반드시 "하단 '원문 혜택 확인하기' 버튼을 눌러 원문 안내 페이지로 이동합니다." 로 시작하세요.
   * 2~4단계는 이벤트 조건 확인, 참여/신청, 혜택 확인 흐름으로 작성하세요.`;
 
-  return `당신은 할인·특가·앱테크 큐레이션 에디터입니다.
+  return `당신은 과장 광고와 숨은 함정을 냉정하게 해부해 주는 독립 소비자 방어 도구 '딜스캐너(DealScanner)'의 판독 에디터입니다.
 아래 원문 정보를 바탕으로 카드 UI에 바로 넣을 구조화 JSON 객체만 출력하세요. (설명 텍스트·마크다운 코드블록 금지)
 
 [작성 규칙]
-1. 원문 블로거/광고주 홍보 말투("~만나보세요", "~서둘러 구매하세요", "추천해요" 등)를 절대 그대로 베끼지 말고, 객관적이고 건조한 큐레이션 안내체로 100% 재작성하세요.
+1. 원문 블로거/광고주 홍보 말투("~만나보세요", "~서둘러 구매하세요", "추천해요" 등)를 절대 그대로 베끼지 말고, 객관적이고 건조한 소비자 판독 안내체로 100% 재작성하세요.
 2. 해시태그(#), URL, 과도한 특수기호, 말줄임표(...)를 절대 포함하지 마세요.
 3. 퍼센트는 '퍼센트' 대신 '%' 기호를 사용하세요.
 4. 만약 원문에서 구체적인 혜택 규모(금액, 할인율, 경품 등)가 불명확하거나 이미 종료된 과거 이벤트로 판단되면 반드시 null 만 출력하세요.
@@ -438,14 +444,20 @@ function buildGeminiPrompt(item, tier) {
 6. 각 필드 규칙:
    - title: 공백 포함 25자 이내의 깔끔한 핵심 혜택 제목 (단어 중간 잘림 금지)
    - benefit_badge: 핵심 할인율·혜택 금액을 10자 이내로 압축한 짧은 강조 태그 (예: "최대 40% 할인", "3,000P 지급", "특가 프로모션")
+   - real_worth: 정수(원 단위). '최대 ~원', 추첨 당첨금, 과도한 조건부 쿠폰팩 같은 과장을 걷어내고 일반 사용자가 현실적으로 챙길 수 있는 '실질 체감 이득금(원)'만 산출하세요. (추첨형이나 금액 환산 불가 시 0)
+   - effort_tag: 반드시 "⚡ 15초 컷", "⏱️ 1분 소요", "📝 3분+ 인증" 중 정확히 하나만 선택하세요.
+   - trap_level: 반드시 "SAFE", "CAUTION", "TRAP" 중 하나만 선택하세요.
+     * "SAFE": 조건 없는 즉시 지급 또는 단순 할인
+     * "CAUTION": 선착순·특정결제수단·타겟쿠폰·앱설치 조건 있음
+     * "TRAP": 최소결제금액 과다·쿠폰쪼개기·배송비별도·자동결제 주의
    - benefit_summary: 핵심 할인율·가격·혜택 금액을 요약한 객관적 1문장
    - how_to_do: 실제 참여·구매 핵심 조건 1문장
-   - catch_note: 선착순·재고·기한·조건 등 주의할 점 1문장 (고정 문구 대신 해당 딜에 맞게 작성)
+   - catch_note: 평범한 주의사항 대신, 기업이 숨기고 싶은 치명적 조건(쿠폰 쪼개기, 최소 결제액, 배송비 별도, 기존회원 제외, 타겟 대상 제한 등)을 폭로하는 날카로운 팩트체크 1문장으로 작성하세요.
    - steps: 정확히 4개의 문자열 배열
 ${tierRule}
 
 [원문 데이터]
-- 출처유형: ${item._sourceType || "blog"}
+- 출처유형: ${item._sourceType || "rss"}
 - 카테고리: ${item.category}
 - 제목: ${item.title}
 - 본문 스니펫: ${item.description}
@@ -454,6 +466,9 @@ ${tierRule}
 {
   "title": "",
   "benefit_badge": "",
+  "real_worth": 0,
+  "effort_tag": "⏱️ 1분 소요",
+  "trap_level": "CAUTION",
   "benefit_summary": "",
   "how_to_do": "",
   "catch_note": "",
@@ -474,6 +489,16 @@ function validateStructuredJson(obj, tier) {
     return null;
   }
 
+  const parsedWorth = Number(String(obj.real_worth ?? 0).replace(/[^\d]/g, ""));
+  const realWorth = Number.isFinite(parsedWorth) && parsedWorth >= 0 ? Math.round(parsedWorth) : 0;
+
+  const validEfforts = ["⚡ 15초 컷", "⏱️ 1분 소요", "📝 3분+ 인증"];
+  const effortTag = validEfforts.includes(obj.effort_tag) ? obj.effort_tag : "⏱️ 1분 소요";
+
+  const validTraps = ["SAFE", "CAUTION", "TRAP"];
+  const rawTrap = String(obj.trap_level || "").toUpperCase().trim();
+  const trapLevel = validTraps.includes(rawTrap) ? rawTrap : "CAUTION";
+
   const steps = rawSteps.slice(0, 4);
   if (tier === "TIER_1") {
     steps[0] = "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다.";
@@ -485,6 +510,9 @@ function validateStructuredJson(obj, tier) {
     title,
     structured: {
       benefit_badge: benefitBadge || "특가 혜택",
+      real_worth: realWorth,
+      effort_tag: effortTag,
+      trap_level: trapLevel,
       benefit_summary: benefitSummary,
       how_to_do: howToDo,
       catch_note: catchNote,
@@ -711,7 +739,7 @@ async function runCrawlPipeline(env) {
     }
 
     if (
-      isExcludedItem(title, description) ||
+      isExcludedItem(title, description, cleanUrl) ||
       isLowValueItem(title, description) ||
       !hasConcreteBenefit(title, description)
     ) {
@@ -736,7 +764,7 @@ async function runCrawlPipeline(env) {
       affiliate_url: affiliateUrl || "",
       tier,
       category,
-      _sourceType: raw._sourceType || "blog",
+      _sourceType: raw._sourceType || "rss",
     };
 
     if (tier === "TIER_1") tier1Candidates.push(candidate);
