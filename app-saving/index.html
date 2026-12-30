@@ -266,7 +266,7 @@
       color: var(--primary);
       box-shadow: 0 1px 2px rgba(0,0,0,0.06);
     }
-    .list { display: flex; flex-direction: column; gap: 12px; }
+    .list { display: flex; flex-direction: column; gap: 16px; }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -507,6 +507,9 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
     }
     .btn-sub {
       background: transparent;
@@ -807,6 +810,7 @@
     // TIER_2 쿠팡 팁 노출 이중 필터 (쇼핑 품목 포함 AND 비쇼핑·여행 제외)
     const NON_SHOPPING_EXCLUDE_REGEX = /(박람회|웨딩|객실|호텔|리조트|펜션|항공|숙박|여행|투어|오션뷰|상담|대출|보험|카드발급|응모|추첨)/;
     const SUBSCRIPTION_KEYWORD_REGEX = /(정기구독|자동결제|무료체험|정기결제|유료멤버십|멤버십\s*해지)/;
+
     function loadHistory() {
       try {
         const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
@@ -822,6 +826,55 @@
         localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(list));
       } catch (_) {}
       updateTrackerBar();
+    }
+
+    function toggleHistory(post) {
+      const idStr = String(post.id);
+      const history = loadHistory();
+      const idx = history.findIndex((it) => String(it.id) === idStr);
+      if (idx >= 0) {
+        history.splice(idx, 1);
+        saveHistory(history);
+        showToast("체감 절약 내역에서 해제되었습니다.");
+      } else {
+        const content = parsePostContent(post);
+        const amount = Number(content.realWorth || 0);
+        history.unshift({
+          id: idStr,
+          title: normalizePercentText(post.title || ""),
+          amount,
+          url: post.affiliate_url || post.origin_url || "#",
+          date: todayDateStr(),
+        });
+        saveHistory(history);
+        if (amount === 0) {
+          showToast("참여 내역에 완료 표시되었습니다.");
+        } else {
+          showToast(`체감 +${amount.toLocaleString()}원 절약 내역에 추가되었습니다.`);
+        }
+      }
+      renderPosts();
+    }
+
+    function renderHistoryModal() {
+      const listEl = document.getElementById("historyList");
+      const history = loadHistory();
+      if (history.length === 0) {
+        listEl.innerHTML = `<div class="empty" style="padding:24px 12px;">아직 완료 표시한 내역이 없습니다.<br>카드 하단의 <strong>완료 표시</strong> 버튼을 눌러 기록해 보세요.</div>`;
+        return;
+      }
+      listEl.innerHTML = history.map((it) => {
+        const amount = Number(it.amount || 0);
+        return `
+          <div class="history-item">
+            <div style="min-width:0;flex:1;">
+              <div class="history-meta">${escapeHtml(it.date || "")}${amount > 0 ? ` · 체감 +${amount.toLocaleString()}원` : " · 참여 완료"}</div>
+              <a class="history-title" href="${escapeHtml(it.url || "#")}" target="_blank" rel="noopener noreferrer">${escapeHtml(it.title || "")}</a>
+            </div>
+            <button class="btn-remove" type="button" data-remove-id="${escapeHtml(it.id)}">삭제</button>
+          </div>
+        `;
+      }).join("");
     }
 
     function loadSavedSet() {
@@ -1063,6 +1116,7 @@
         "참여를 마쳤다면 카드 하단 완료 표시를 눌러 체감 절약 내역에 남겨 둡니다.",
       ];
     }
+
     async function toggleVote(postId, type) {
       const idStr = String(postId);
       const post = allPosts.find((p) => String(p.id) === idStr);
@@ -1115,13 +1169,13 @@
     function renderPosts() {
       const container = document.getElementById("postList");
       const history = loadHistory();
-      const doneSet = new Set(history.map((it) => it.id));
+      const doneSet = new Set(history.map((it) => String(it.id)));
       const savedSet = loadSavedSet();
       const voteMap = loadVoteMap();
 
       let filtered = allPosts.filter((p) => {
-        if (hideDone && doneSet.has(p.id)) return false;
-        if (currentCat === "저장함") return savedSet.has(p.id);
+        if (hideDone && doneSet.has(String(p.id))) return false;
+        if (currentCat === "저장함") return savedSet.has(String(p.id)) || savedSet.has(p.id);
         if (currentCat === "전체") return true;
         return p.category === currentCat;
       });
@@ -1132,6 +1186,9 @@
         const bExp = isExpiredReported(b);
         if (aExp !== bExp) return aExp ? 1 : -1;
         if (currentSort === "tier") {
+          const aWorth = Number(parsePostContent(a).realWorth || 0);
+          const bWorth = Number(parsePostContent(b).realWorth || 0);
+          if (aWorth !== bWorth) return bWorth - aWorth;
           const aTier = a.tier === "TIER_1" ? 0 : 1;
           const bTier = b.tier === "TIER_1" ? 0 : 1;
           if (aTier !== bTier) return aTier - bTier;
@@ -1146,8 +1203,8 @@
 
       container.innerHTML = filtered.map((ev) => {
         const href = escapeHtml(ev.affiliate_url || ev.origin_url || "#");
-        const isDone = doneSet.has(ev.id);
-        const isSaved = savedSet.has(ev.id);
+        const isDone = doneSet.has(String(ev.id));
+        const isSaved = savedSet.has(String(ev.id)) || savedSet.has(ev.id);
         const isOld = !ev.is_pinned && isOlderThan7Days(ev.published_at);
         const isExpRep = isExpiredReported(ev);
         const myVote = voteMap[String(ev.id)] || "";
@@ -1304,13 +1361,13 @@
     document.getElementById("postList").addEventListener("click", (e) => {
       const doneBtn = e.target.closest("[data-done-id]");
       if (doneBtn) {
-        const post = allPosts.find((p) => p.id === doneBtn.dataset.doneId);
+        const post = allPosts.find((p) => String(p.id) === String(doneBtn.dataset.doneId));
         if (post) toggleHistory(post);
         return;
       }
       const saveBtn = e.target.closest("[data-save-id]");
       if (saveBtn) {
-        const id = saveBtn.dataset.saveId;
+        const id = String(saveBtn.dataset.saveId);
         const savedSet = loadSavedSet();
         if (savedSet.has(id)) savedSet.delete(id);
         else savedSet.add(id);
@@ -1336,8 +1393,8 @@
       if (e.target === modal) modal.classList.remove("open");
       const removeBtn = e.target.closest("[data-remove-id]");
       if (removeBtn) {
-        const id = removeBtn.dataset.removeId;
-        const next = loadHistory().filter((it) => it.id !== id);
+        const id = String(removeBtn.dataset.removeId);
+        const next = loadHistory().filter((it) => String(it.id) !== id);
         saveHistory(next);
         renderHistoryModal();
         renderPosts();
