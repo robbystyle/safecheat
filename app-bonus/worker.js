@@ -86,6 +86,67 @@ async function extractMerchantUrl(item) {
   }
 }
 
+const RSS_FEEDS = [
+  { name: "Slickdeals", url: "https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1" },
+  { name: "DealNews", url: "https://www.dealnews.com/rss/hot-deals.xml" },
+  { name: "FreebieShark", url: "https://www.freebieshark.com/feed" },
+  { name: "Hip2Save", url: "https://hip2save.com/feed/" },
+  { name: "Brad's Deals", url: "https://www.bradsdeals.com/deals.rss" },
+  { name: "Clark Deals", url: "https://clarkdeals.com/feed/" },
+  { name: "Doctor of Credit", url: "https://www.doctorofcredit.com/feed/" },
+  { name: "Money Saving Mom", url: "https://moneysavingmom.com/feed/" },
+  { name: "The Penny Hoarder", url: "https://www.thepennyhoarder.com/feed/" },
+];
+
+const TIER_BADGES = {
+  TIER_1_DIRECT: "🟢 수익 가능 (직접 코드 발급)",
+  TIER_2_GPT: "🟡 수익 가능 (기존 링크 재사용)",
+  TIER_3_TRAFFIC: "⚪ 수익 없음 (트래픽·애드센스용)",
+};
+
+function sendJson(status, data) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    },
+  });
+}
+
+function decodeXmlEntities(str) {
+  return String(str || "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseRssXml(xml, sourceName) {
+  const items = [];
+  const blockRegex = /<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi;
+  let match;
+  while ((match = blockRegex.exec(String(xml || ""))) !== null) {
+    const block = match[2];
+    const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const title = decodeXmlEntities(titleMatch ? titleMatch[1] : "");
+
+    let link = "";
+    const atomLinkMatch = block.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
+    const rssLinkMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
+    if (atomLinkMatch) {
+      link = atomLinkMatch[1].replace(/&amp;/g, "&").trim();
+    } else if (rssLinkMatch) {
+      link = decodeXmlEntities(rssLinkMatch[1]).trim();
+    }
+
     const descMatch = block.match(/<(?:description|content|summary)[^>]*>([\s\S]*?)<\/(?:description|content|summary)>/i);
     const rawDescription = descMatch ? descMatch[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") : "";
     const description = decodeXmlEntities(descMatch ? descMatch[1] : "").slice(0, 1500);
@@ -96,6 +157,36 @@ async function extractMerchantUrl(item) {
   }
   return items;
 }
+
+async function resolveFinalUrl(rawUrl) {
+  if (!rawUrl) return "";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const resp = await fetch(rawUrl, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
+    });
+    return resp.url || rawUrl;
+  } catch (_) {
+    return rawUrl;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function stripTrackingParams(rawUrl) {
+  if (!rawUrl) return "";
+  try {
+    const parsed = new URL(rawUrl);
+    const keysToDelete = [];
+    for (const key of parsed.searchParams.keys()) {
+      const lower = key.toLowerCase();
+      if (lower.startsWith("utm_") || TRACKING_PARAMS.has(lower)) {
+        keysToDelete.push(key);
+      }
     }
     keysToDelete.forEach((k) => parsed.searchParams.delete(k));
     return parsed.toString();
