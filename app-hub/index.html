@@ -1,1 +1,275 @@
-<h1>hub ready Test</h1>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TapifyKit Hub — Free Web Utilities, DealScanner & Digital Guides</title>
+  <meta name="description" content="Directory portal for TapifyKit global and Korean free web utilities, DealScanner, and InsightStudio non-fiction digital guides." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://link.tapifykit.com/" />
+
+  <!-- Open Graph / Social Meta -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://link.tapifykit.com/" />
+  <meta property="og:title" content="TapifyKit Hub" />
+  <meta property="og:description" content="Free Web Utilities, DealScanner & Digital Guides" />
+
+  <!-- Fonts: Inter & Pretendard (Korean fallback) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Pretendard', '-apple-system', 'BlinkMacSystemFont', 'Apple SD Gothic Neo', 'Noto Sans KR', 'sans-serif'],
+          },
+          boxShadow: {
+            'card-light': '0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.03)',
+            'card-light-hover': '0 12px 28px -4px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+            'card-dark': '0 6px 24px -4px rgba(2, 6, 23, 0.35), 0 2px 8px -2px rgba(2, 6, 23, 0.2)',
+            'card-dark-hover': '0 14px 32px -4px rgba(2, 6, 23, 0.5), 0 6px 14px -2px rgba(20, 184, 166, 0.15)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Subtle background grid pattern for refined depth */
+    .bg-portal {
+      background-color: #f4f6f9;
+      background-image: radial-gradient(#cbd5e1 0.8px, transparent 0.8px);
+      background-size: 20px 20px;
+    }
+
+    /* Smooth card lift transition */
+    .hub-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.22s ease;
+    }
+    .hub-card:hover {
+      transform: translateY(-3px);
+    }
+    .hub-card:active {
+      transform: translateY(-1px) scale(0.99);
+    }
+    .hub-card .arrow-icon {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hub-card:hover .arrow-icon {
+      transform: translateX(4px);
+    }
+
+    /* Respect reduced motion preferences */
+    @media (prefers-reduced-motion: reduce) {
+      .hub-card, .hub-card .arrow-icon {
+        transition: none;
+      }
+      .hub-card:hover {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body class="bg-portal min-h-screen flex flex-col items-center justify-between text-slate-900 antialiased selection:bg-teal-500/20 selection:text-teal-900">
+
+  <!-- Main Centered Directory Container (max-width: 520px) -->
+  <main class="w-full max-w-[520px] px-4 sm:px-5 pt-10 pb-8 sm:pt-14 sm:pb-10 mx-auto flex-1 flex flex-col">
+
+    <!-- Brand Header -->
+    <header class="text-center mb-8 sm:mb-9">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-slate-900 text-2xl shadow-md mb-4 ring-4 ring-white">
+        <span role="img" aria-label="Lightning Bolt">⚡</span>
+      </div>
+      <h1 class="text-2xl sm:text-[28px] font-extrabold tracking-tight text-slate-900">
+        ⚡ TapifyKit Hub
+      </h1>
+      <p class="mt-2 text-sm sm:text-[15px] font-medium text-slate-600 leading-relaxed">
+        Free Web Utilities, DealScanner &amp; Digital Guides
+      </p>
+    </header>
+
+    <!-- 4-Track Cards Container (Auto-sorted by browser language via JS) -->
+    <section id="hub-grid" aria-label="TapifyKit Hub Directories" class="flex flex-col gap-3.5 sm:gap-4 w-full">
+
+      <!-- Track 1: Global Utilities & DealScanner (Light Card · Blue Accent) -->
+      <a href="/en/tools/"
+         data-lang="en"
+         class="hub-card group relative flex flex-col justify-between p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-400/80 shadow-card-light hover:shadow-card-light-hover focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-blue-50 text-blue-700 border border-blue-200/80">
+              GLOBAL · TOOLS &amp; DEALS
+            </span>
+          </div>
+          <span class="arrow-icon text-blue-500 shrink-0 mt-0.5" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+            </svg>
+          </span>
+        </div>
+
+        <div class="mt-3.5 flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-xl shrink-0">
+            <span role="img" aria-hidden="true">🔍</span>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 group-hover:text-blue-700 transition-colors leading-snug">
+              Global Utilities &amp; DealScanner
+            </h2>
+            <p class="mt-1 text-[13.5px] sm:text-sm text-slate-600 leading-relaxed">
+              15+ Free Web Apps &amp; Scam-Filtered Deals
+            </p>
+          </div>
+        </div>
+      </a>
+
+      <!-- Track 2: InsightStudio Global Books (Dark Navy Card · Teal Accent) -->
+      <a href="/en/books/"
+         data-lang="en"
+         class="hub-card group relative flex flex-col justify-between p-5 rounded-2xl bg-[#111b2e] border border-slate-700/80 hover:border-teal-400/70 shadow-card-dark hover:shadow-card-dark-hover focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-teal-500/15 text-teal-300 border border-teal-400/30">
+              GLOBAL · BOOKS
+            </span>
+          </div>
+          <span class="arrow-icon text-teal-400 shrink-0 mt-0.5" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+            </svg>
+          </span>
+        </div>
+
+        <div class="mt-3.5 flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-teal-500/10 border border-teal-400/20 flex items-center justify-center text-xl shrink-0">
+            <span role="img" aria-hidden="true">📖</span>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-[17px] sm:text-lg font-bold text-white group-hover:text-teal-300 transition-colors leading-snug">
+              InsightStudio Global Books
+            </h2>
+            <p class="mt-1 text-[13.5px] sm:text-sm text-slate-300 leading-relaxed">
+              Non-fiction books &amp; digital guides (EN/ES/DE/FR/JA)
+            </p>
+          </div>
+        </div>
+      </a>
+
+      <!-- Track 3: 국내 유틸리티 · 딜스캐너 (Light Card · Emerald Green Accent) -->
+      <a href="/ko/tools/"
+         data-lang="ko"
+         class="hub-card group relative flex flex-col justify-between p-5 rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-400/80 shadow-card-light hover:shadow-card-light-hover focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+              KOREA · TOOLS &amp; DEALS
+            </span>
+          </div>
+          <span class="arrow-icon text-emerald-600 shrink-0 mt-0.5" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+            </svg>
+          </span>
+        </div>
+
+        <div class="mt-3.5 flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-xl shrink-0">
+            <span role="img" aria-hidden="true">🛡️</span>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-[17px] sm:text-lg font-bold text-slate-900 group-hover:text-emerald-700 transition-colors leading-snug">
+              국내 유틸리티 · 딜스캐너
+            </h2>
+            <p class="mt-1 text-[13.5px] sm:text-sm text-slate-600 leading-relaxed">
+              무료 생활 웹앱 및 실질 혜택·숨은 조건 판독기
+            </p>
+          </div>
+        </div>
+      </a>
+
+      <!-- Track 4: InsightStudio 국내 전자책 (Dark Navy Card · Teal Accent) -->
+      <a href="/ko/books/"
+         data-lang="ko"
+         class="hub-card group relative flex flex-col justify-between p-5 rounded-2xl bg-[#111b2e] border border-slate-700/80 hover:border-teal-400/70 shadow-card-dark hover:shadow-card-dark-hover focus:outline-none focus:ring-2 focus:ring-teal-400 focus:ring-offset-2">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-teal-500/15 text-teal-300 border border-teal-400/30">
+              KOREA · BOOKS
+            </span>
+          </div>
+          <span class="arrow-icon text-teal-400 shrink-0 mt-0.5" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+            </svg>
+          </span>
+        </div>
+
+        <div class="mt-3.5 flex items-start gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-teal-500/10 border border-teal-400/20 flex items-center justify-center text-xl shrink-0">
+            <span role="img" aria-hidden="true">📚</span>
+          </div>
+          <div class="min-w-0">
+            <h2 class="text-[17px] sm:text-lg font-bold text-white group-hover:text-teal-300 transition-colors leading-snug">
+              InsightStudio 국내 전자책
+            </h2>
+            <p class="mt-1 text-[13.5px] sm:text-sm text-slate-300 leading-relaxed">
+              본질을 꿰뚫는 단행본 &amp; 실용 가이드북
+            </p>
+          </div>
+        </div>
+      </a>
+
+    </section>
+
+  </main>
+
+  <!-- Compliance Footer (No outbound link to root tapifykit.com during AdSense review) -->
+  <footer class="w-full max-w-[520px] px-4 sm:px-5 pb-10 pt-4 mx-auto text-center">
+    <div class="border-t border-slate-300/70 pt-5 space-y-2">
+      <p class="text-[11.5px] sm:text-xs text-slate-500 leading-relaxed">
+        Disclosure: This post may contain affiliate/referral links. We may earn a commission at no extra cost to you.
+      </p>
+      <p class="text-xs font-medium text-slate-600">
+        Contact: <a href="mailto:tapifykit@gmail.com" class="underline decoration-slate-400/70 hover:text-slate-900 transition-colors">tapifykit@gmail.com</a>
+      </p>
+      <p class="text-xs text-slate-400 pt-1">
+        &copy; 2026 TapifyKit
+      </p>
+    </div>
+  </footer>
+
+  <!-- Smart Browser Language Auto-Sort -->
+  <script>
+    (function () {
+      try {
+        const userLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
+        const isKorean = userLang.startsWith('ko');
+        const container = document.getElementById('hub-grid');
+        if (!container) return;
+
+        // If Korean user, move /ko/tracks to the top preserving relative order
+        if (isKorean) {
+          document.documentElement.lang = 'ko';
+          const koCards = Array.from(container.querySelectorAll('a[data-lang="ko"]'));
+          const enCards = Array.from(container.querySelectorAll('a[data-lang="en"]'));
+          const fragment = document.createDocumentFragment();
+          koCards.concat(enCards).forEach(function (card) {
+            fragment.appendChild(card);
+          });
+          container.appendChild(fragment);
+        }
+      } catch (err) {
+        // Fallback: keep default HTML order silently
+      }
+    })();
+  </script>
+</body>
+</html>
