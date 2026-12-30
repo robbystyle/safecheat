@@ -22,104 +22,80 @@ const TRACKING_PARAMS = new Set([
   "affid", "irclickid", "irgwc", "awc", "cjevent", "ref", "ref_",
 ]);
 
-const RSS_FEEDS = [
-  { name: "Slickdeals", url: "https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1", isReddit: false },
-  { name: "Doctor of Credit", url: "https://www.doctorofcredit.com/feed/", isReddit: false },
-  { name: "DealNews Freebies", url: "https://www.dealnews.com/c142/Freebies/?rss=1", isReddit: false },
-  { name: "Clark Deals", url: "https://clarkdeals.com/feed/", isReddit: false },
-  { name: "Brad's Deals", url: "https://www.bradsdeals.com/deals/rss", isReddit: false },
-  { name: "Hip2Save", url: "https://hip2save.com/feed/", isReddit: false },
-  // TIER_1 / TIER_2 보강용 RSS (차단 없는 앱테크·보상·무료/캐시백 소스)
-  { name: "Swagbucks Blog", url: "https://www.swagbucks.com/blog/feed/", isReddit: false },
-  { name: "The Penny Hoarder", url: "https://www.thepennyhoarder.com/feed/", isReddit: false },
-  { name: "Money Saving Mom", url: "https://moneysavingmom.com/feed/", isReddit: false },
-  { name: "Freebie Shark", url: "https://www.freebieshark.com/feed", isReddit: false },
+const AGGREGATOR_AND_SOCIAL_DOMAINS = [
+  "slickdeals.net", "dealnews.com", "hip2save.com", "bradsdeals.com",
+  "clarkdeals.com", "freebieshark.com", "moneysavingmom.com",
+  "thepennyhoarder.com", "doctorofcredit.com",
+  "facebook.com", "twitter.com", "x.com", "pinterest.com", "reddit.com",
 ];
 
-const TIER_BADGES = {
-  TIER_1_DIRECT: "🟢 수익 가능 (직접 코드 발급)",
-  TIER_2_GPT: "🟡 수익 가능 (기존 링크 재사용)",
-  TIER_3_TRAFFIC: "⚪ 수익 없음 (트래픽·애드센스용)",
-};
+function isExcludedMerchantHost(hostname) {
+  const h = String(hostname || "").toLowerCase().replace(/^www\./, "");
+  if (!h) return true;
+  return AGGREGATOR_AND_SOCIAL_DOMAINS.some((d) => h === d || h.endsWith(`.${d}`));
+}
 
-function sendJson(status, payload) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization",
-    },
+function isAffiliateDomainHost(hostname) {
+  const h = String(hostname || "").toLowerCase().replace(/^www\./, "");
+  return Object.keys(AFFILIATE_RULES).some((domain) => {
+    const norm = domain.toLowerCase().replace(/^www\./, "");
+    return h === norm || h.endsWith(`.${norm}`);
   });
 }
 
-function decodeXmlEntities(str) {
-  return String(str || "")
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+function pickBestExternalUrlFromHtml(html) {
+  const candidates = [];
+  const regex = /href=["'](https?:\/\/[^"'\s>]+)["']/gi;
+  let match;
+  while ((match = regex.exec(String(html || ""))) !== null) {
+    const raw = match[1].replace(/&amp;/g, "&");
+    try {
+      const u = new URL(raw);
+      if (isExcludedMerchantHost(u.hostname)) continue;
+      if (/\.(png|jpe?g|gif|webp|svg|css|js|ico)(\?|$)/i.test(u.pathname)) continue;
+      candidates.push({ url: raw, isAffiliate: isAffiliateDomainHost(u.hostname) });
+    } catch (_) {}
+  }
+  const preferred = candidates.find((c) => c.isAffiliate);
+  return preferred ? preferred.url : (candidates[0]?.url || "");
 }
 
-function parseRssXml(xmlText, sourceName) {
-  const items = [];
-  const itemRegex = /<(?:item|entry)\b[^>]*>([\s\S]*?)<\/(?:item|entry)>/gi;
-  let match;
+async function extractMerchantUrl(item) {
+  // 1) RSS description 원본 HTML에서 외부 상점 링크 우선 추출
+  const fromDesc = pickBestExternalUrlFromHtml(item.rawDescription || item.description || "");
+  if (fromDesc) return fromDesc;
 
-  while ((match = itemRegex.exec(xmlText)) !== null) {
-    const block = match[1];
-    const titleMatch = block.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const title = decodeXmlEntities(titleMatch ? titleMatch[1] : "");
-
-    let link = "";
-    const atomLinkMatch = block.match(/<link[^>]*href=["']([^"']+)["'][^>]*\/?>/i);
-    const rssLinkMatch = block.match(/<link[^>]*>([\s\S]*?)<\/link>/i);
-    if (atomLinkMatch && atomLinkMatch[1]) {
-      link = atomLinkMatch[1].trim();
-    } else if (rssLinkMatch && rssLinkMatch[1]) {
-      link = decodeXmlEntities(rssLinkMatch[1]).trim();
-    }
+  // 2) 수집처 페이지 HTML fetch (타임아웃 4초)
+  if (!item.link) return "";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const resp = await fetch(item.link, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
+    });
+    if (!resp.ok) return "";
+    const html = await resp.text();
+    return pickBestExternalUrlFromHtml(html);
+  } catch (_) {
+    return "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
     const descMatch = block.match(/<(?:description|content|summary)[^>]*>([\s\S]*?)<\/(?:description|content|summary)>/i);
+    const rawDescription = descMatch ? descMatch[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") : "";
     const description = decodeXmlEntities(descMatch ? descMatch[1] : "").slice(0, 1500);
 
     if (title && link) {
-      items.push({ source: sourceName, title, link, description });
+      items.push({ source: sourceName, title, link, description, rawDescription });
     }
   }
   return items;
 }
-
-async function resolveFinalUrl(rawUrl) {
-  if (!rawUrl) return "";
-  try {
-    const resp = await fetch(rawUrl, {
-      method: "GET",
-      redirect: "follow",
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
-    });
-    return resp.url || rawUrl;
-  } catch (_) {
-    return "";
-  }
-}
-
-function stripTrackingParams(rawUrl) {
-  try {
-    const parsed = new URL(rawUrl);
-    const keysToDelete = [];
-    for (const key of parsed.searchParams.keys()) {
-      const lower = key.toLowerCase();
-      if (lower.startsWith("utm_") || TRACKING_PARAMS.has(lower)) {
-        keysToDelete.push(key);
-      }
     }
     keysToDelete.forEach((k) => parsed.searchParams.delete(k));
     return parsed.toString();
@@ -416,6 +392,7 @@ Strict Consumer-Defense Rules for fields (if NOT DROP):
   * Simple, instant payout/discount: "🟢 +$10.00 · 2 mins" or "🟢 40% OFF · Instant"
   * Has min cashout, limited qty, app install, or new-user limit: "🟡 +$5.00 · $25 Min Cashout"
   * Has auto-renew trial trap, steep min spend, or coupon-splitting catch: "🔴 Trap Alert · Auto-Renew"
+  * MANDATORY SWEEPSTAKES RULE: Random-draw offers (sweepstakes, giveaway, raffle, contest, lucky winner, random draw) have NO guaranteed payout even if free to enter. NEVER start them with "🟢" (Clean Offer). You MUST start reward_badge with either "🔴 Trap Alert · Low Win Odds" or "🟡 Check Conditions · Sweepstakes".
 - payout_method: Short text (e.g. "PayPal ($1 Min)", "Crypto", "Retail Discount").
 - no_id_needed: boolean.
 - summary: EXACTLY divided by "\\n---DETAILS---\\n":
@@ -565,11 +542,11 @@ async function runCrawlPipeline(env) {
       let finalStatus = ai.tier === "TIER_3_TRAFFIC" ? "active" : "pending";
       let isApprovedHotDeal = false;
       let discountScore = 0;
-
-      // Hot Deals 전용: 최종 상품 URL 추적 -> 추적 파라미터 제거 -> AFFILIATE_RULES 딥링크 변환
+      // Hot Deals 전용: 본문 내 실제 상점 URL 추출 -> 리다이렉트 추적 -> 추적 파라미터 제거 -> AFFILIATE_RULES 딥링크 변환
       if (safeCategory === "Hot Deals") {
-        const resolvedUrl = await resolveFinalUrl(item.link);
-        const cleanUrl = stripTrackingParams(resolvedUrl);
+        const merchantCandidate = await extractMerchantUrl(item);
+        const resolvedUrl = await resolveFinalUrl(merchantCandidate || item.link);
+        const cleanUrl = stripTrackingParams(resolvedUrl || merchantCandidate || item.link);
         const deepLink = matchAffiliateDeepLink(cleanUrl);
         discountScore = extractDiscountScore(ai.title || item.title, ai.reward || ai.reward_badge);
 
