@@ -3,10 +3,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-  <meta name='impact-site-verification' value='cf268d4b-36c7-40fe-95af-83eea8898c51'>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>PerkDrop - Daily Beermoney, Sign-Up Bonuses & Freebies</title>
-<meta name="description" content="Curated daily sign-up bonuses, instant PayPal reward apps, and 100% legit freebies. Track your daily rewards without logging in.">
+<title>DealScanner - Scam-Filtered Deals, Sign-Up Bonuses &amp; Real Value Scanner</title>
+<meta name="description" content="Independent consumer-defense deal scanner. We strip away 'Up to $100' hype and expose hidden catches like min cashout thresholds, auto-renew traps, shipping fees, and membership limits.">
 <meta name="robots" content="index, follow">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -24,20 +23,25 @@
   body { background: var(--bg); color: var(--text); max-width: 520px; margin: 0 auto; min-height: 100vh; padding-bottom: 96px; }
 
   .sticky-top-wrapper { position: sticky; top: 0; z-index: 100; background: var(--card); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }
-  header { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  header { padding: 13px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   header h1 { font-size: 19px; font-weight: 800; color: var(--primary); letter-spacing: -0.4px; }
-  .live-badge { font-size: 11px; background: #dcfce7; color: #15803d; padding: 4px 9px; border-radius: 999px; font-weight: 700; }
+  .live-badge { font-size: 10.5px; background: #dcfce7; color: #15803d; padding: 4px 9px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
 
-  /* Daily & Total Tracked Rewards Bar */
+  /* Daily & Total Tracked Rewards Bar + Goal Progress */
   .tracker-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
     padding: 10px 16px;
     background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
     color: #f8fafc;
     font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .tracker-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
   }
   .tracker-info { font-weight: 700; line-height: 1.35; }
   .tracker-info span { color: #fde047; }
@@ -53,6 +57,10 @@
     cursor: pointer;
     white-space: nowrap;
   }
+  .goal-wrap { display: flex; flex-direction: column; gap: 4px; }
+  .goal-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: #cbd5e1; font-weight: 600; }
+  .goal-track { width: 100%; height: 6px; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; }
+  .goal-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #4ade80); border-radius: 999px; transition: width 0.35s ease; }
 
   .tabs { display: flex; gap: 7px; padding: 10px 14px; background: var(--card); overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
@@ -96,6 +104,31 @@
     gap: 10px;
   }
   .card.is-done { opacity: 0.72; border-color: #86efac; background: #f0fdf4; }
+  .card.is-dead { opacity: 0.78; border-color: #fca5a5; }
+
+  /* DealScanner Status Strip */
+  .scan-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .scan-clean { background: #dcfce7; color: #166534; }
+  .scan-warn { background: #fef9c3; color: #854d0e; }
+  .scan-trap { background: #fee2e2; color: #991b1b; }
+
+  .dead-deal-banner {
+    background: #fef2f2;
+    border: 1px solid #fca5a5;
+    color: #b91c1c;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 7px 10px;
+    border-radius: 8px;
+  }
 
   .badge-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .badge { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
@@ -104,6 +137,7 @@
   .badge-payout { background: #dcfce7; color: #15803d; }
   .badge-noid { background: #f3e8ff; color: #7e22ce; }
   .badge-top { background: #fee2e2; color: #b91c1c; }
+  .badge-age { margin-left: auto; background: #f1f5f9; color: #475569; font-weight: 700; }
 
   .title { font-size: 16px; font-weight: 800; line-height: 1.38; color: var(--text); }
   .tldr-box {
@@ -115,6 +149,23 @@
     padding: 10px 12px;
     border-radius: 10px;
     white-space: pre-line;
+  }
+  .trap-box {
+    font-size: 12px;
+    line-height: 1.48;
+    font-weight: 700;
+    color: #991b1b;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-left: 4px solid #dc2626;
+    padding: 9px 11px;
+    border-radius: 8px;
+  }
+  .trap-box.is-warn {
+    color: #854d0e;
+    background: #fefce8;
+    border-color: #fde047;
+    border-left-color: #eab308;
   }
 
   /* Accordion Guide */
@@ -161,6 +212,20 @@
   }
   .btn-claim.copied { background: var(--success); }
 
+  .btn-cal-reminder {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-align: center;
+    text-decoration: none;
+    background: #fff7ed;
+    color: #c2410c;
+    border: 1px solid #fdba74;
+  }
+
   /* Bottom Utility Row */
   .card-footer-row {
     display: flex;
@@ -194,6 +259,7 @@
     cursor: pointer;
   }
   .btn-vote.voted { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+  .btn-vote.voted-expired { border-color: #dc2626; color: #dc2626; background: #fef2f2; }
 
   .empty { text-align: center; color: var(--sub); padding: 48px 20px; font-size: 14px; }
 
@@ -205,7 +271,7 @@
     line-height: 1.5;
   }
 
-  /* History Modal */
+  /* Modals */
   .modal-overlay {
     display: none;
     position: fixed;
@@ -251,7 +317,6 @@
   .history-meta a { color: var(--primary); font-weight: 700; text-decoration: none; }
   .btn-del-history { border: none; background: #fee2e2; color: #b91c1c; padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
 
-  /* Hot Deals Cashback Tip */
   .cashback-tip {
     font-size: 11.5px;
     line-height: 1.45;
@@ -261,13 +326,8 @@
     border-radius: 8px;
     padding: 8px 10px;
   }
-  .cashback-tip a {
-    color: #1d4ed8;
-    font-weight: 800;
-    text-decoration: underline;
-  }
+  .cashback-tip a { color: #1d4ed8; font-weight: 800; text-decoration: underline; }
 
-  /* 7-day expired Hot Deals notice badge */
   .expired-notice {
     font-size: 11.5px;
     line-height: 1.45;
@@ -277,40 +337,12 @@
     border-radius: 8px;
     padding: 8px 10px;
   }
-  .expired-notice a {
-    color: #b45309;
-    font-weight: 800;
-    text-decoration: underline;
-    cursor: pointer;
-  }
+  .expired-notice a { color: #b45309; font-weight: 800; text-decoration: underline; cursor: pointer; }
 
-  .footer-links {
-    margin-top: 8px;
-    display: flex;
-    justify-content: center;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .footer-links button {
-    background: none;
-    border: none;
-    color: #475569;
-    font-size: 11px;
-    font-weight: 700;
-    text-decoration: underline;
-    cursor: pointer;
-  }
-  .local-note {
-    font-size: 11px;
-    color: #64748b;
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 10px;
-    line-height: 1.4;
-  }
+  .footer-links { margin-top: 8px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .footer-links button { background: none; border: none; color: #475569; font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; }
+  .local-note { font-size: 11px; color: #64748b; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; line-height: 1.4; }
 
-  /* Tier 3 -> Tier 1/2 Conversion Toast Banner */
   .upsell-toast {
     position: fixed;
     left: 50%;
@@ -334,16 +366,8 @@
     cursor: pointer;
     text-align: center;
   }
-  .upsell-toast.show {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translate(-50%, 0);
-  }
-  .upsell-toast-link {
-    color: #fde047;
-    font-weight: 800;
-    text-decoration: underline;
-  }
+  .upsell-toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+  .upsell-toast-link { color: #fde047; font-weight: 800; text-decoration: underline; }
 
   @media (min-width: 768px) {
     body { max-width: 1120px; padding: 0 20px 80px; }
@@ -358,15 +382,26 @@
 
 <div class="sticky-top-wrapper">
   <header>
-    <h1>💸 PerkDrop</h1>
-    <span class="live-badge">● Live Updates</span>
+    <h1>🔍 DealScanner</h1>
+    <span class="live-badge">● Scam &amp; Fluff Filter Active</span>
   </header>
 
   <div class="tracker-bar">
-    <div class="tracker-info" id="trackerDisplay">
-      Personal Tracker | Today: <span>$0.00</span> · Total: <span>$0.00</span>
+    <div class="tracker-top-row">
+      <div class="tracker-info" id="trackerDisplay">
+        Personal Tracker | Today: <span>$0.00</span> · Total: <span>$0.00</span>
+      </div>
+      <button type="button" class="btn-history" id="openHistoryBtn">📋 My History (0)</button>
     </div>
-    <button type="button" class="btn-history" id="openHistoryBtn">📋 My History (0)</button>
+    <div class="goal-wrap">
+      <div class="goal-meta">
+        <span id="goalLabel">Next Milestone: ☕ Coffee ($5)</span>
+        <span id="goalPct">0%</span>
+      </div>
+      <div class="goal-track">
+        <div class="goal-fill" id="goalFill"></div>
+      </div>
+    </div>
   </div>
 
   <div class="tabs" id="categoryTabs">
@@ -391,7 +426,7 @@
 </div>
 
 <main class="feed" id="feed">
-  <div class="empty">Loading today's verified deals...</div>
+  <div class="empty">Scanning today's verified deals...</div>
 </main>
 
 <footer class="site-footer">
@@ -412,7 +447,7 @@
 <div class="modal-overlay" id="infoModal">
   <div class="modal-box">
     <div class="modal-header">
-      <span id="infoModalTitle">About PerkDrop</span>
+      <span id="infoModalTitle">About DealScanner</span>
       <button type="button" class="modal-close" id="closeInfoBtn">✕</button>
     </div>
     <div class="modal-body" id="infoModalBody" style="font-size:13px;line-height:1.6;color:#334155;"></div>
@@ -427,7 +462,7 @@
       <button type="button" class="modal-close" id="closeHistoryBtn">✕</button>
     </div>
     <div class="modal-body">
-      <div class="local-note">Stored locally in your browser to track your own sign-ups — PerkDrop does not issue payouts.</div>
+      <div class="local-note">Stored locally in your browser to track your own sign-ups — DealScanner does not issue payouts.</div>
       <div id="historyList" style="display:flex;flex-direction:column;gap:10px;"></div>
     </div>
   </div>
@@ -446,6 +481,13 @@
 
   const HISTORY_KEY = 'perkdrop_completed_history_v1';
   const VOTES_KEY = 'perkdrop_user_votes_v1';
+
+  const MILESTONES = [
+    { label: '☕ Coffee ($5)', target: 5 },
+    { label: '🍔 Lunch Combo ($15)', target: 15 },
+    { label: '🎁 $50 Gift Card', target: 50 },
+    { label: '🎧 $150 Tech Gear', target: 150 },
+  ];
 
   let eventsData = [];
   let selectedCat = 'All';
@@ -511,6 +553,79 @@
     if (histBtn) {
       histBtn.textContent = `📋 My History (${history.length})`;
     }
+
+    // 실물 목표 달성 프로그레스 바 계산
+    const goal = MILESTONES.find((m) => totalSum < m.target) || MILESTONES[MILESTONES.length - 1];
+    const pct = Math.min(100, Math.round((totalSum / goal.target) * 100));
+    const goalLabel = document.getElementById('goalLabel');
+    const goalPct = document.getElementById('goalPct');
+    const goalFill = document.getElementById('goalFill');
+    if (goalLabel) {
+      goalLabel.textContent = totalSum >= goal.target
+        ? `🎉 Unlocked: ${goal.label}!`
+        : `Next Milestone: ${goal.label}`;
+    }
+    if (goalPct) goalPct.textContent = `${pct}%`;
+    if (goalFill) goalFill.style.width = `${pct}%`;
+  }
+
+  function formatRelativeAge(dateStr) {
+    const ts = Date.parse(dateStr || '');
+    if (!Number.isFinite(ts)) return '';
+    const diffMs = Math.max(0, Date.now() - ts);
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 5) return 'Just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    return `${days}d ago`;
+  }
+
+  function parseTldrAndCatch(tldrText) {
+    const lines = String(tldrText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const bodyLines = [];
+    let catchLine = '';
+    for (const line of lines) {
+      if (/^catch\s*:/i.test(line)) {
+        catchLine = line.replace(/^catch\s*:\s*/i, '').trim();
+      } else {
+        bodyLines.push(line);
+      }
+    }
+    return { body: bodyLines.join('\n'), catchLine };
+  }
+
+  function getScanStatus(rewardBadge, catchLine) {
+    const badge = String(rewardBadge || '');
+    const trapHint = /(auto-renew|trap|trial|subscription|membership|cancel|min\s*spend|shipping\s*fee)/i.test(`${badge} ${catchLine}`);
+    if (badge.startsWith('🔴') || /(auto-renew|trap\s*alert)/i.test(badge)) {
+      return { cls: 'scan-trap', label: '🔴 Trap Alert · Read Catch First', isTrap: true, isWarn: false };
+    }
+    if (badge.startsWith('🟡') || trapHint) {
+      return { cls: 'scan-warn', label: '🟡 Check Conditions', isTrap: false, isWarn: true };
+    }
+    return { cls: 'scan-clean', label: '🟢 Clean Offer · Easy Claim', isTrap: false, isWarn: false };
+  }
+
+  function buildCancelCalendarUrl(title) {
+    const start = new Date(Date.now() + 6 * 24 * 60 * 60 * 1000);
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    const fmt = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+    const cleanTitle = String(title || 'Offer').replace(/^\[(Global|US)\]\s*/i, '');
+    const params = new URLSearchParams({
+      action: 'TEMPLATE',
+      text: `Cancel Subscription: ${cleanTitle}`,
+      dates: `${fmt(start)}/${fmt(end)}`,
+      details: 'Reminder set via DealScanner to cancel before auto-renewal charges.',
+    });
+    return `https://calendar.google.com/calendar/render?${params.toString()}`;
+  }
+
+  function isDeadDeal(ev) {
+    const working = Number(ev.votes_working || 0);
+    const expired = Number(ev.votes_expired || 0);
+    return expired >= 3 || expired > working;
   }
 
   function toggleDone(ev) {
@@ -532,7 +647,6 @@
     saveHistory(history);
     renderFeed();
 
-    // 티어 3(100% Freebies / Hot Deals) 완료 체크 시 티어 1·2 유도 토스트 노출
     const isTier3 = ev.tier === 'TIER_3_TRAFFIC' && (ev.category === '100% Freebies' || ev.category === 'Hot Deals');
     if (isNowDone && isTier3) {
       showUpsellToast();
@@ -594,6 +708,11 @@
       const bPinned = b.is_pinned ? 1 : 0;
       if (aPinned !== bPinned) return bPinned - aPinned;
 
+      // Dead Deal로 판정된 딜은 항상 후순위로 이동
+      const aDead = isDeadDeal(a) ? 1 : 0;
+      const bDead = isDeadDeal(b) ? 1 : 0;
+      if (aDead !== bDead) return aDead - bDead;
+
       if (sortMode === 'featured') {
         const aTop = a.tier === 'TIER_1_DIRECT' ? 1 : 0;
         const bTop = b.tier === 'TIER_1_DIRECT' ? 1 : 0;
@@ -611,19 +730,29 @@
     list.forEach((ev) => {
       const idStr = String(ev.id);
       const isDone = doneSet.has(idStr);
+      const dead = isDeadDeal(ev);
       const { tldr, details } = splitSummary(ev.summary);
+      const { body: tldrBody, catchLine } = parseTldrAndCatch(tldr);
       const refCode = String(ev.referral_code || '').trim();
       const targetUrl = ev.url || ev.original_url || '#';
       const regionMatch = String(ev.title || '').match(/^\[(Global|US)\]/i);
       const regionBadge = regionMatch ? `[${regionMatch[1]}]` : '[US]';
       const cleanTitle = String(ev.title || '').replace(/^\[(Global|US)\]\s*/i, '');
       const rewardBadge = ev.reward_badge || (Number(ev.reward_value || 0) > 0 ? `+$${Number(ev.reward_value).toFixed(2)}` : ev.reward || 'Deal');
+      const scanStatus = getScanStatus(rewardBadge, catchLine);
       const myVote = userVotes[idStr] || '';
+      const ageLabel = formatRelativeAge(ev.created_at);
+      const needsCancelReminder = /(trial|auto-renew|subscription|membership|cancel)/i.test(`${ev.title || ''} ${ev.summary || ''}`);
       const isOldHotDeal = !ev.is_pinned && ev.category === 'Hot Deals' && (Date.now() - (Date.parse(ev.created_at || 0) || Date.now()) > 7 * 24 * 60 * 60 * 1000);
 
       const card = document.createElement('article');
-      card.className = `card ${isDone ? 'is-done' : ''}`;
+      card.className = `card ${isDone ? 'is-done' : ''} ${dead ? 'is-dead' : ''}`;
       card.innerHTML = `
+        <div class="scan-strip ${scanStatus.cls}">
+          <span>${scanStatus.label}</span>
+          ${ageLabel ? `<span style="font-weight:700;opacity:0.85;">${escapeHtml(ageLabel)}</span>` : ''}
+        </div>
+        ${dead ? '<div class="dead-deal-banner">⚠️ Likely Expired / Dead Deal (Reported by users)</div>' : ''}
         <div class="badge-row">
           ${ev.is_pinned ? '<span class="badge badge-top">📌 PINNED</span>' : ''}
           ${ev.tier === 'TIER_1_DIRECT' ? '<span class="badge badge-top">🔥 TOP PICK</span>' : ''}
@@ -639,7 +768,8 @@
             <a data-jump-hotdeals="1">View latest Hot Deals →</a>
           </div>
         ` : ''}
-        ${tldr ? `<div class="tldr-box">${escapeHtml(tldr)}</div>` : ''}
+        ${tldrBody ? `<div class="tldr-box">${escapeHtml(tldrBody)}</div>` : ''}
+        ${catchLine ? `<div class="trap-box ${scanStatus.isTrap ? '' : 'is-warn'}">🔍 Trap Check: ${escapeHtml(catchLine)}</div>` : ''}
         ${(ev.tier === 'TIER_3_TRAFFIC' && ev.category === 'Hot Deals') ? `
           <div class="cashback-tip">
             💡 Save Extra: Check <a href="${escapeHtml(RAKUTEN_TIP_URL)}" target="_blank" rel="noopener noreferrer">Rakuten</a> or <a href="${escapeHtml(TOPCASHBACK_TIP_URL)}" target="_blank" rel="noopener noreferrer">TopCashback</a> before checkout to claim a welcome bonus &amp; extra cashback.
@@ -655,6 +785,11 @@
         <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="btn-claim" data-claim-id="${escapeHtml(idStr)}" data-ref-code="${escapeHtml(refCode)}">
           ${refCode ? `Copy Code &amp; Claim ↗` : `Claim Offer ↗`}
         </a>
+        ${needsCancelReminder ? `
+          <a href="${escapeHtml(buildCancelCalendarUrl(ev.title))}" target="_blank" rel="noopener noreferrer" class="btn-cal-reminder">
+            📅 Set Cancel Reminder (6 days from now)
+          </a>
+        ` : ''}
         <div class="card-footer-row">
           <button type="button" class="btn-done ${isDone ? 'active' : ''}" data-done-id="${escapeHtml(idStr)}">
             ${isDone ? '✓ Done' : '✓ Mark Done'}
@@ -663,7 +798,7 @@
             <button type="button" class="btn-vote ${myVote === 'working' ? 'voted' : ''}" data-vote-id="${escapeHtml(idStr)}" data-vote-type="working">
               👍 ${Number(ev.votes_working || 0)}
             </button>
-            <button type="button" class="btn-vote ${myVote === 'expired' ? 'voted' : ''}" data-vote-id="${escapeHtml(idStr)}" data-vote-type="expired">
+            <button type="button" class="btn-vote ${myVote === 'expired' ? 'voted-expired' : ''}" data-vote-id="${escapeHtml(idStr)}" data-vote-type="expired">
               👎 ${Number(ev.votes_expired || 0)}
             </button>
           </div>
@@ -675,18 +810,27 @@
 
   async function handleVoteClick(eventId, voteType) {
     const userVotes = loadVotes();
-    if (userVotes[eventId]) return;
+    const prevVote = userVotes[eventId] || '';
+    let action = 'add';
+
+    if (prevVote === voteType) {
+      action = 'remove';
+    } else if (prevVote && prevVote !== voteType) {
+      action = 'switch';
+    }
 
     try {
       const resp = await fetch(VOTE_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event_id: eventId, vote: voteType }),
+        body: JSON.stringify({ event_id: eventId, vote: voteType, action }),
       });
       const data = await resp.json();
       if (data.ok) {
-        userVotes[eventId] = voteType;
+        if (action === 'remove') delete userVotes[eventId];
+        else userVotes[eventId] = voteType;
         saveVotes(userVotes);
+
         const ev = eventsData.find((item) => String(item.id) === String(eventId));
         if (ev) {
           ev.votes_working = data.votes_working;
@@ -729,20 +873,17 @@
     updateTrackerUI();
     loadEvents();
 
-    // Category tabs
     document.getElementById('categoryTabs').addEventListener('click', (e) => {
       const btn = e.target.closest('.tab');
       if (!btn) return;
       selectCategory(btn.dataset.cat);
     });
 
-    // Hide completed checkbox
     document.getElementById('hideCompletedChk').addEventListener('change', (e) => {
       hideCompleted = e.target.checked;
       renderFeed();
     });
 
-    // Sort buttons
     const sortFeaturedBtn = document.getElementById('sortFeaturedBtn');
     const sortLatestBtn = document.getElementById('sortLatestBtn');
     sortFeaturedBtn.addEventListener('click', () => {
@@ -758,7 +899,6 @@
       renderFeed();
     });
 
-    // History modal
     const modal = document.getElementById('historyModal');
     document.getElementById('openHistoryBtn').addEventListener('click', () => {
       renderHistoryModal();
@@ -778,7 +918,6 @@
       renderFeed();
     });
 
-    // Upsell toast click -> switch to Top Sign-Up ($10+) & scroll top
     const upsellToast = document.getElementById('upsellToast');
     upsellToast.addEventListener('click', () => {
       upsellToast.classList.remove('show');
@@ -786,7 +925,6 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    // Feed delegated interactions
     document.getElementById('feed').addEventListener('click', (e) => {
       const guideBtn = e.target.closest('[data-guide-toggle]');
       if (guideBtn) {
@@ -827,19 +965,18 @@
       }
     });
 
-    // Footer Info Modal (About / Privacy Policy / Contact)
     const INFO_CONTENT = {
       about: {
-        title: 'About PerkDrop',
-        body: '<p>PerkDrop curates daily sign-up bonuses, reward app promotions, official freebies, and hot shopping deals for global users. We do not directly issue cash payouts; all rewards are fulfilled by the respective third-party platforms.</p>',
+        title: 'About DealScanner',
+        body: '<p>DealScanner is an independent consumer-defense deal scanner that filters out marketing hype like "Up to $100" and exposes hidden catches including minimum cashout thresholds, auto-renew traps, shipping fees, and membership restrictions. We do not directly issue cash payouts; all rewards are fulfilled by the respective third-party platforms.</p>',
       },
       privacy: {
         title: 'Privacy Policy',
-        body: '<p>PerkDrop does not require account registration or store your personal reward log on our servers. Your completed checklist and tracked totals are saved locally in your browser via <code>localStorage</code>. External merchant links may use affiliate tracking cookies.</p>',
+        body: '<p>DealScanner does not require account registration or store your personal reward log on our servers. Your completed checklist and tracked totals are saved locally in your browser via <code>localStorage</code>. External merchant links may use affiliate tracking cookies.</p>',
       },
       contact: {
         title: 'Contact Us',
-        body: '<p>For partnership inquiries, deal corrections, or removal requests, please email us at:<br><strong>tapifykit@gmail.com</strong></p>',
+        body: '<p>For partnership inquiries, deal corrections, or removal requests, please email us at:<br><strong>contact@tapifykit.com</strong></p>',
       },
     };
     const infoModal = document.getElementById('infoModal');
