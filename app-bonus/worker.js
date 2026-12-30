@@ -174,6 +174,14 @@ function escapeHtmlServer(str) {
 // 타인 추천 코드/링크 포함 여부 감지
 const REFERRAL_KEYWORD_REGEX = /(추천인|추천코드|초대코드|referral\s*code|invite\s*code|referral\s*link|invite\s*link)/i;
 
+// 미국 신용카드·전통 은행계좌 오퍼 원천 차단 필터 (Rakuten/캐시백 언급 여부와 무관하게 DROP)
+const BLOCKED_FINANCIAL_REGEX = /\b(credit\s*card|checking\s*bonus|savings\s*bonus|ssn|credit\s*history|credit\s*score|apr)\b/i;
+
+function isBlockedFinancialOffer(item) {
+  const combined = `${item.title || ""} ${item.description || ""}`;
+  return BLOCKED_FINANCIAL_REGEX.test(combined);
+}
+
 function hasExternalReferral(item) {
   const combined = `${item.title || ""} ${item.description || ""} ${item.link || ""}`;
   return REFERRAL_KEYWORD_REGEX.test(combined);
@@ -386,7 +394,7 @@ async function analyzeItemWithGemini(item, env) {
   const systemPrompt = `You are a strict consumer-defense fact-checker and monetization curator for "DealScanner", a global English web app that cuts through marketing hype ("Up to $100") and exposes hidden catches.
 
 Classify the post into one of:
-- "DROP": Discard ONLY if it is clearly spam, completely expired, pure unrelated news/politics, or a US-only bank/credit-card/SSN product with zero way to pair with a reward/cashback link.
+- "DROP": Discard if it is clearly spam, completely expired, pure unrelated news/politics, OR if it mentions ANY US credit card / traditional bank account requirement (credit card, checking bonus, savings bonus, SSN, credit history, credit score, APR) — EVEN IF Rakuten or cashback is also mentioned.
 - "TIER_1_DIRECT": Official sign-up bonus, promo code, crypto/PayPal/Wise/global reward app, or referral promotion where the operator can join globally and share their own referral code/link.
 - "TIER_2_GPT": Classify into TIER_2_GPT whenever the post mentions ANY of: Swagbucks, Freecash, Rakuten, Temu, TopCashback, cashback, surveys, reward apps, side hustles, ways to make extra money, gift card earnings, game offers, app installs, or shopping deals that can be paired with an existing referral link.
 - "TIER_3_TRAFFIC": 100% official brand freebies, free games (Steam/Epic), or standalone retail/grocery coupons/clearance discounts with no reward/cashback angle.
@@ -521,6 +529,12 @@ async function runCrawlPipeline(env) {
 
   for (const item of batch) {
     try {
+      // 미국 신용카드·은행계좌 오퍼는 Rakuten/캐시백 언급 여부와 무관하게 원천 DROP
+      if (isBlockedFinancialOffer(item)) {
+        droppedCount += 1;
+        continue;
+      }
+
       // 타인 추천 코드·링크 포함 글은 공개 목록/사이트맵/일일 상한에서 제외하고 비공개 RADAR로 집계
       if (hasExternalReferral(item)) {
         await recordRadarHit(env, supabaseUrl, serviceKey, item, upperTierKeywords);
@@ -676,8 +690,8 @@ async function handleVote(request, env) {
     const rows = await getResp.json();
     if (!rows || rows.length === 0) return sendJson(404, { ok: false, error: "Event not found" });
 
-    let nextWorking = Number(rows[0].votes_working || 0);
-    let nextExpired = Number(rows[0].votes_expired || 0);
+    let nextWorking = Number(rows[0].votes_working ?? 0) || 0;
+    let nextExpired = Number(rows[0].votes_expired ?? 0) || 0;
 
     if (action === "remove") {
       if (voteType === "votes_working") nextWorking = Math.max(0, nextWorking - 1);
