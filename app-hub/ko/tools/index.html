@@ -1,3 +1,4 @@
+
 <script>
   /**
    * ==========================================================================
@@ -10,36 +11,26 @@
     /* --- [복사용 빈 템플릿: 주석을 해제하고 맨 위에 붙여넣어 사용하세요] ---
     {
       num: "", // 비워두면 자동 최신 번호 부여 (예: #03)
-      category: "유틸리티", // 예: "앱테크", "유틸리티"
+      category: "유틸리티", // 예: "혜택판독", "유틸리티"
       title: "새 도구 제목을 입력하세요",
       description: "도구에 대한 간단한 설명을 1~2줄로 입력하세요.",
       tags: ["태그1", "태그2", "무료"],
       coverUrl: "",
       emoji: "✨",
       isNew: true,
-      primaryAction: {
-        label: "바로가기",
-        url: "https://",
-        theme: "blue" // "blue" | "green"
-      },
-      extraActions: []
+      url: "https://"
     },
     ------------------------------------------------------------------------ */
     {
       num: "#02",
-      category: "앱테크",
-      title: "줍줍타임 — 실시간 앱테크·이벤트 혜택 모음",
-      description: "매일 쏟아지는 앱테크 퀴즈 정답, 선착순 포인트, 간편 이벤트 혜택을 한곳에 모아 실시간으로 업데이트합니다. 놓치기 쉬운 자투리 혜택을 빠르고 편하게 챙겨가세요.",
-      tags: ["실시간", "앱테크", "포인트", "이벤트"],
+      category: "혜택판독",
+      title: "딜스캐너 (DealScanner) — 과장 광고·숨은 조건 판독기",
+      description: "카드·통신사·쇼핑 이벤트의 과장 광고와 숨은 조건을 꼼꼼하게 걸러내고, 실제로 체감할 수 있는 진짜 혜택만 한눈에 정리해 드립니다.",
+      tags: ["혜택판독", "딜스캐너", "조건분석", "실속혜택"],
       coverUrl: "",
-      emoji: "🎁",
+      emoji: "🔍",
       isNew: true,
-      primaryAction: {
-        label: "줍줍타임 바로가기",
-        url: "https://saving.tapifykit.com/",
-        theme: "green"
-      },
-      extraActions: []
+      url: "https://saving.tapifykit.com/"
     },
     {
       num: "#01",
@@ -64,10 +55,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TapifyKit 허브 — 무료 웹앱 · 앱테크</title>
-  <meta property="og:title" content="TapifyKit 허브 — 무료 웹앱 · 앱테크" />
-  <meta name="twitter:title" content="TapifyKit 허브 — 무료 웹앱 · 앱테크" />
-  <meta name="description" content="일상에 바로 쓰는 무료 유틸리티 웹앱, 실시간 앱테크·혜택 모음(줍줍타임)을 한곳에서 빠르게 만나보세요." />
+  <title>TapifyKit 허브 — 무료 웹앱 · 딜스캐너</title>
+  <meta property="og:title" content="TapifyKit 허브 — 무료 웹앱 · 딜스캐너" />
+  <meta name="twitter:title" content="TapifyKit 허브 — 무료 웹앱 · 딜스캐너" />
+  <meta name="description" content="일상에 바로 쓰는 무료 유틸리티 웹앱과 과장 광고·숨은 조건을 걸러내는 실질 혜택 판독기(딜스캐너)를 한곳에서 빠르게 만나보세요." />
   <style>
     /* ==========================================================================
        1. 디자인 토큰 (허브 B: 경쾌하고 실용적인 밝은 라이트 모드 런처 톤)
@@ -718,8 +709,8 @@
     <!-- 히어로 소개 -->
     <section class="hero">
       <div class="hero-pill">✨ 설치 없이 바로 쓰는 실용 런처</div>
-      <h1>무료 웹앱 &amp; 앱테크 모음</h1>
-      <p>일상에서 바로 아끼고 버는 실시간 혜택(줍줍타임)과<br />가볍게 쓰는 무료 유틸리티 도구를 번호별로 정리했습니다.</p>
+      <h1>무료 웹앱 &amp; 혜택 판독기</h1>
+      <p>과장 광고·숨은 조건을 걸러내는 실질 혜택 판독기(딜스캐너)와<br />가볍게 쓰는 무료 유틸리티 도구를 번호별로 정리했습니다.</p>
     </section>
 
     <!-- 검색 및 카테고리 탭 -->
@@ -830,7 +821,9 @@
     }
 
     function getCategoryStyleClass(category) {
-      if (category === "앱테크") return { badge: "cat-apptech", thumb: "thumb-fallback-app" };
+      if (category === "혜택판독" || category === "딜스캐너" || category === "앱테크") {
+        return { badge: "cat-apptech", thumb: "thumb-fallback-app" };
+      }
       if (category === "유틸리티") return { badge: "cat-util", thumb: "thumb-fallback-util" };
       return { badge: "cat-pdf", thumb: "thumb-fallback-pdf" };
     }
@@ -1006,7 +999,7 @@
             .map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`)
             .join("");
 
-          const targetUrl = item.primaryAction ? item.primaryAction.url : "";
+          const targetUrl = (item.url || (item.primaryAction && item.primaryAction.url) || "").trim();
           const noParam = getCleanNoParam(item.num);
           const shareUrl = buildHubShareUrl(item.num);
 
