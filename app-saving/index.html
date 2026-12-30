@@ -529,6 +529,41 @@
       color: var(--primary);
       font-weight: 700;
     }
+    .footer-left, .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-vote {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .btn-vote.up-active {
+      border-color: var(--tier1);
+      background: var(--tier1-bg);
+      color: var(--tier1);
+    }
+    .btn-vote.down-active {
+      border-color: var(--danger);
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+    .expired-warn-badge {
+      background: var(--trap-danger-bg);
+      border: 1px solid var(--trap-danger-border);
+      color: var(--trap-danger);
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
     .empty {
       text-align: center;
       color: var(--muted);
@@ -752,6 +787,7 @@
     const SUPABASE_ANON_KEY = "sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz";
     const STORAGE_HISTORY_KEY = "app_saving_history_v1";
     const STORAGE_SAVE_KEY = "app_saving_saved_ids_v1";
+    const STORAGE_VOTE_KEY = "app_saving_votes_v1";
 
     let allPosts = [];
     let currentCat = "전체";
@@ -770,8 +806,7 @@
 
     // TIER_2 쿠팡 팁 노출 이중 필터 (쇼핑 품목 포함 AND 비쇼핑·여행 제외)
     const NON_SHOPPING_EXCLUDE_REGEX = /(박람회|웨딩|객실|호텔|리조트|펜션|항공|숙박|여행|투어|오션뷰|상담|대출|보험|카드발급|응모|추첨)/;
-    const SUBSCRIPTION_KEYWORD_REGEX = /(구독|자동결제|멤버십|무료체험)/;
-
+    const SUBSCRIPTION_KEYWORD_REGEX = /(정기구독|자동결제|무료체험|정기결제|유료멤버십|멤버십\s*해지)/;
     function loadHistory() {
       try {
         const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
@@ -803,6 +838,32 @@
       try {
         localStorage.setItem(STORAGE_SAVE_KEY, JSON.stringify([...set]));
       } catch (_) {}
+    }
+
+    function loadVoteMap() {
+      try {
+        const raw = localStorage.getItem(STORAGE_VOTE_KEY);
+        const parsed = JSON.parse(raw || "{}");
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveVoteMap(map) {
+      try {
+        localStorage.setItem(STORAGE_VOTE_KEY, JSON.stringify(map));
+      } catch (_) {}
+    }
+
+    function normalizePercentText(str) {
+      return String(str || "").replace(/(\d+(?:\.\d+)?)\s*퍼센트/g, "$1%");
+    }
+
+    function isExpiredReported(ev) {
+      const up = Number(ev.votes_working || 0);
+      const down = Number(ev.votes_expired || 0);
+      return down >= 3 || down > up;
     }
 
     function todayDateStr() {
@@ -858,24 +919,25 @@
 
     function formatElapsedLabel(dateStr) {
       if (!dateStr) return "";
-      const ts = Date.parse(dateStr);
-      if (!Number.isFinite(ts)) return "";
-      const diffMs = Math.max(0, Date.now() - ts);
-      const diffMin = Math.floor(diffMs / 60000);
-      if (diffMin < 60) return "방금 뜸";
-      const diffHour = Math.floor(diffMin / 60);
-      if (diffHour < 24) return `${diffHour}시간 전`;
-      const diffDay = Math.floor(diffHour / 24);
-      return `${diffDay}일 전`;
-    }
-
-    // 구형 데이터 폴백: 제목/요약에서 금액 자동 추출
-    function extractFallbackAmount(text) {
+    // 구형 데이터 폴백: 제목/요약에서 순수 혜택 금액만 추출 (상품 판매가 오인 방지)
+    function extractFallbackAmount(text, category = "") {
       const s = String(text || "");
-      const manMatch = s.match(/(\d+(?:\.\d+)?)\s*만\s*원/);
-      if (manMatch) return Math.round(parseFloat(manMatch[1]) * 10000);
-      const wonMatch = s.match(/(\d{1,3}(?:,\d{3})+|\d{3,6})\s*(원|P|포인트|캐시)/i);
-      if (wonMatch) return Math.round(Number(wonMatch[1].replace(/,/g, ""))) || 0;
+      // '특가 핫딜'에서 판매가("~원에 구매", "~원에 판매")가 절약액으로 오인되는 것 방지
+      if (category === "특가 핫딜" && /(구매|판매|결제|최저가|정가)/.test(s) && !/(포인트|캐시|적립금|쿠폰|할인\s*액|페이백|캐시백)/.test(s)) {
+        return 0;
+      }
+      const benefitPattern = /(포인트|캐시|적립금|쿠폰|할인|페이백|캐시백|지급|증정)/;
+      if (!benefitPattern.test(s)) return 0;
+
+      const manBenefitMatch = s.match(/(\d+(?:\.\d+)?)\s*만\s*원\s*(?:할인|적립|지급|캐시백|페이백|쿠폰|포인트|캐시)/);
+      if (manBenefitMatch) return Math.round(parseFloat(manBenefitMatch[1]) * 10000);
+
+      const wonBenefitMatch = s.match(/(\d{1,3}(?:,\d{3})+|\d{2,6})\s*(?:원|P|포인트|캐시)\s*(?:할인|적립|지급|캐시백|페이백|쿠폰|즉시)/i);
+      if (wonBenefitMatch) return Math.round(Number(wonBenefitMatch[1].replace(/,/g, ""))) || 0;
+
+      const prefixBenefitMatch = s.match(/(?:할인|적립|쿠폰|포인트|캐시|캐시백|페이백)\s*(\d{1,3}(?:,\d{3})+|\d{2,6})\s*원/);
+      if (prefixBenefitMatch) return Math.round(Number(prefixBenefitMatch[1].replace(/,/g, ""))) || 0;
+
       return 0;
     }
 
@@ -924,11 +986,11 @@
       if (parsed && typeof parsed === "object") {
         const defaultSteps = buildFallbackSteps(ev, isTier1);
         const steps = Array.isArray(parsed.steps) && parsed.steps.length >= 4
-          ? parsed.steps.slice(0, 4).map((s) => String(s || "").trim())
+          ? parsed.steps.slice(0, 4).map((s) => normalizePercentText(String(s || "").trim()))
           : defaultSteps;
 
-        const benefitSummary = String(parsed.benefit_summary || "").trim() || "상세 혜택은 이동 페이지에서 확인하세요.";
-        const fallbackAmt = extractFallbackAmount(`${ev.title || ""} ${benefitSummary}`);
+        const benefitSummary = normalizePercentText(String(parsed.benefit_summary || "").trim()) || "상세 혜택은 이동 페이지에서 확인하세요.";
+        const fallbackAmt = extractFallbackAmount(`${ev.title || ""} ${benefitSummary}`, ev.category);
         const hasRealWorth = parsed.real_worth !== undefined && parsed.real_worth !== null && String(parsed.real_worth).trim() !== "";
         const realWorth = hasRealWorth ? Math.max(0, Math.round(Number(parsed.real_worth) || 0)) : fallbackAmt;
         const trapLevel = ["SAFE", "CAUTION", "TRAP"].includes(String(parsed.trap_level || "").toUpperCase())
@@ -937,10 +999,10 @@
         const effortTag = String(parsed.effort_tag || "").trim() || "⏱️ 1분 소요";
 
         return {
-          benefitBadge: String(parsed.benefit_badge || "").trim(),
+          benefitBadge: normalizePercentText(String(parsed.benefit_badge || "").trim()),
           benefitSummary,
-          howToDo: String(parsed.how_to_do || "").trim() || (isTier1 ? "제휴몰 공식 페이지에서 해당 상품·쿠폰 조건을 확인 후 진행합니다." : "안내 페이지에서 참여 조건을 확인 후 진행합니다."),
-          catchNote: String(parsed.catch_note || "").trim() || "재고·가격·이벤트 조건이 수시로 변동될 수 있습니다.",
+          howToDo: normalizePercentText(String(parsed.how_to_do || "").trim()) || (isTier1 ? "제휴몰 공식 페이지에서 해당 상품·쿠폰 조건을 확인 후 진행합니다." : "안내 페이지에서 참여 조건을 확인 후 진행합니다."),
+          catchNote: normalizePercentText(String(parsed.catch_note || "").trim()) || "재고·가격·이벤트 조건이 수시로 변동될 수 있습니다.",
           realWorth,
           effortTag,
           trapLevel,
@@ -949,10 +1011,10 @@
       }
 
       // 기존 일반 텍스트 description 하위 호환
-      const fallbackAmt = extractFallbackAmount(`${ev.title || ""} ${rawDesc}`);
+      const fallbackAmt = extractFallbackAmount(`${ev.title || ""} ${rawDesc}`, ev.category);
       return {
         benefitBadge: "",
-        benefitSummary: rawDesc || "상세 혜택과 참여 조건을 이동 페이지에서 확인하세요.",
+        benefitSummary: normalizePercentText(rawDesc) || "상세 혜택과 참여 조건을 이동 페이지에서 확인하세요.",
         howToDo: isTier1
           ? "하단 버튼으로 제휴 공식 페이지에 접속해 할인·쿠폰 적용 후 이용합니다."
           : "하단 버튼으로 원문 안내 페이지에 접속해 조건을 확인 후 참여합니다.",
@@ -982,57 +1044,46 @@
         "참여를 마쳤다면 카드 하단 완료 표시를 눌러 체감 절약 내역에 남겨 둡니다.",
       ];
     }
+    async function toggleVote(postId, type) {
+      const post = allPosts.find((p) => p.id === postId);
+      if (!post) return;
+      const voteMap = loadVoteMap();
+      const prevType = voteMap[postId] || "";
 
-    function shouldShowCoupangTip(ev, content) {
-      // 반드시 "특가 핫딜" 카테고리이고 TIER_2(affiliate_url 없음)일 때만 노출
-      if (ev.category !== "특가 핫딜") return false;
-      const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
-      if (isTier1) return false;
-      const combined = `${ev.title || ""} ${content.benefitSummary || ""} ${content.howToDo || ""}`;
-      const hasNonShopping = NON_SHOPPING_EXCLUDE_REGEX.test(combined);
-      return !hasNonShopping;
-    }
-
-    function toggleHistory(post) {
-      const history = loadHistory();
-      const idx = history.findIndex((it) => it.id === post.id);
-      if (idx >= 0) {
-        history.splice(idx, 1);
+      // 낙관적 UI 업데이트
+      let up = Math.max(0, Number(post.votes_working || 0));
+      let down = Math.max(0, Number(post.votes_expired || 0));
+      if (prevType === type) {
+        if (type === "up") up = Math.max(0, up - 1);
+        else down = Math.max(0, down - 1);
+        delete voteMap[postId];
       } else {
-        const content = parsePostContent(post);
-        const worth = Math.max(0, Math.round(Number(content.realWorth) || 0));
-        history.unshift({
-          id: post.id,
-          title: post.title,
-          url: post.affiliate_url || post.origin_url || "#",
-          amount: worth,
-          date: todayDateStr(),
-        });
-        showToast(worth > 0 ? `체감 절약액 +${worth.toLocaleString()}원 기록됨` : "참여 내역에 추가되었습니다.");
+        if (prevType === "up") up = Math.max(0, up - 1);
+        if (prevType === "down") down = Math.max(0, down - 1);
+        if (type === "up") up += 1;
+        else down += 1;
+        voteMap[postId] = type;
       }
-      saveHistory(history);
+      post.votes_working = up;
+      post.votes_expired = down;
+      saveVoteMap(voteMap);
       renderPosts();
-    }
 
-    function renderHistoryModal() {
-      const listEl = document.getElementById("historyList");
-      const history = loadHistory();
-      if (history.length === 0) {
-        listEl.innerHTML = `<div class="empty" style="padding:20px;">아직 참여 기록이 없습니다.</div>`;
-        return;
-      }
-      listEl.innerHTML = history.map((it) => {
-        const amt = Number(it.amount || 0);
-        return `
-        <div class="history-item">
-          <div>
-            <div class="history-meta">${escapeHtml(it.date)}${amt > 0 ? ` · 체감 +${amt.toLocaleString()}원` : ""}</div>
-            <a class="history-title" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(it.title)}</a>
-          </div>
-          <button class="btn-remove" data-remove-id="${escapeHtml(it.id)}">삭제</button>
-        </div>
-      `;
-      }).join("");
+      try {
+        const resp = await fetch("/api/vote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: postId, type, prevType }),
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (data.ok) {
+            post.votes_working = data.votes_working;
+            post.votes_expired = data.votes_expired;
+            renderPosts();
+          }
+        }
+      } catch (_) {}
     }
 
     function renderPosts() {
@@ -1040,6 +1091,7 @@
       const history = loadHistory();
       const doneSet = new Set(history.map((it) => it.id));
       const savedSet = loadSavedSet();
+      const voteMap = loadVoteMap();
 
       let filtered = allPosts.filter((p) => {
         if (hideDone && doneSet.has(p.id)) return false;
@@ -1050,6 +1102,9 @@
 
       filtered = [...filtered].sort((a, b) => {
         if (Boolean(a.is_pinned) !== Boolean(b.is_pinned)) return a.is_pinned ? -1 : 1;
+        const aExp = isExpiredReported(a);
+        const bExp = isExpiredReported(b);
+        if (aExp !== bExp) return aExp ? 1 : -1;
         if (currentSort === "tier") {
           const aTier = a.tier === "TIER_1" ? 0 : 1;
           const bTier = b.tier === "TIER_1" ? 0 : 1;
@@ -1068,6 +1123,8 @@
         const isDone = doneSet.has(ev.id);
         const isSaved = savedSet.has(ev.id);
         const isOld = !ev.is_pinned && isOlderThan7Days(ev.published_at);
+        const isExpRep = isExpiredReported(ev);
+        const myVote = voteMap[ev.id] || "";
         const freshLabel = formatElapsedLabel(ev.published_at);
         const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
         const content = parsePostContent(ev);
@@ -1078,6 +1135,11 @@
 
         return `
           <article class="card ${isDone ? "done" : ""}">
+            ${isExpRep ? `
+              <div class="expired-warn-badge">
+                ⚠️ 종료·조건 변경 제보 다수 (참여 전 반드시 확인하세요)
+              </div>
+            ` : ""}
             ${isOld ? `
               <div class="expired-banner">
                 <span>⏳ 게시 후 7일이 지난 정보입니다. 가격이나 재고, 이벤트 조건이 바뀌었을 수 있습니다.</span>
@@ -1086,7 +1148,7 @@
             ` : ""}
             <div class="badge-row">
               ${ev.is_pinned ? `<span class="badge">📌 고정</span>` : ""}
-              ${isTier1 ? `<span class="badge badge-tier1">제휴 직링크</span>` : ""}
+              ${isTier1 ? `<span class="badge badge-tier1">공식몰 특가</span>` : ""}
               <span class="${getCategoryBadgeClass(ev.category)}">${escapeHtml(ev.category)}</span>
               ${freshLabel ? `<span class="fresh-badge">${escapeHtml(freshLabel)}</span>` : ""}
             </div>
@@ -1094,11 +1156,11 @@
               <span>${trapMeta.text}</span>
               <span class="scan-meta">
                 <span class="scan-chip">${escapeHtml(content.effortTag)}</span>
-                <span class="scan-chip">체감 +${Number(content.realWorth || 0).toLocaleString()}원</span>
+                ${Number(content.realWorth || 0) > 0 ? `<span class="scan-chip">체감 +${Number(content.realWorth).toLocaleString()}원</span>` : ""}
               </span>
             </div>
             <div class="card-title-row">
-              <h2>${escapeHtml(ev.title)}</h2>
+              <h2>${escapeHtml(normalizePercentText(ev.title))}</h2>
               ${content.benefitBadge ? `<span class="benefit-pill">${escapeHtml(content.benefitBadge)}</span>` : ""}
             </div>
             <div class="summary-box">
@@ -1133,12 +1195,22 @@
               </a>
             ` : ""}
             <div class="card-footer">
-              <button class="btn-sub ${isDone ? "done-active" : ""}" data-done-id="${escapeHtml(ev.id)}">
-                ${isDone ? "✓ 완료됨" : "완료 표시"}
-              </button>
-              <button class="btn-sub ${isSaved ? "saved-active" : ""}" data-save-id="${escapeHtml(ev.id)}">
-                ${isSaved ? "저장됨" : "저장"}
-              </button>
+              <div class="footer-left">
+                <button class="btn-sub ${isDone ? "done-active" : ""}" data-done-id="${escapeHtml(ev.id)}">
+                  ${isDone ? "✓ 완료됨" : "완료 표시"}
+                </button>
+                <button class="btn-sub ${isSaved ? "saved-active" : ""}" data-save-id="${escapeHtml(ev.id)}">
+                  ${isSaved ? "저장됨" : "저장"}
+                </button>
+              </div>
+              <div class="footer-right">
+                <button class="btn-vote ${myVote === "up" ? "up-active" : ""}" data-vote-id="${escapeHtml(ev.id)}" data-vote-type="up">
+                  👍 ${Number(ev.votes_working || 0)}
+                </button>
+                <button class="btn-vote ${myVote === "down" ? "down-active" : ""}" data-vote-id="${escapeHtml(ev.id)}" data-vote-type="down">
+                  👎 ${Number(ev.votes_expired || 0)}
+                </button>
+              </div>
             </div>
           </article>
         `;
@@ -1164,7 +1236,7 @@
     async function loadPosts() {
       try {
         const resp = await fetch(
-          `${SUPABASE_URL}/rest/v1/saving_posts?select=id,title,description,origin_url,affiliate_url,tier,category,is_pinned,published_at&order=is_pinned.desc,published_at.desc&limit=100`,
+          `${SUPABASE_URL}/rest/v1/saving_posts?select=id,title,description,origin_url,affiliate_url,tier,category,is_pinned,published_at,votes_working,votes_expired&order=is_pinned.desc,published_at.desc&limit=100`,
           { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
         );
         if (!resp.ok) throw new Error("fetch failed");
@@ -1213,6 +1285,11 @@
         else savedSet.add(id);
         saveSavedSet(savedSet);
         renderPosts();
+        return;
+      }
+      const voteBtn = e.target.closest("[data-vote-id]");
+      if (voteBtn) {
+        toggleVote(voteBtn.dataset.voteId, voteBtn.dataset.voteType);
       }
     });
 
