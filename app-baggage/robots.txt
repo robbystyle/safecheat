@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://baggage.tapifykit.com/sitemap.xml
