@@ -249,15 +249,23 @@
 
   .vote-group { display: inline-flex; gap: 6px; }
   .btn-vote {
+    min-height: 36px;
+    min-width: 54px;
+    padding: 7px 12px;
+    touch-action: manipulation;
     background: #f8fafc;
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 5px 9px;
     font-size: 11px;
     font-weight: 700;
     color: #475569;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
   }
+  .btn-vote * { pointer-events: none; }
   .btn-vote.voted { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
   .btn-vote.voted-expired { border-color: #dc2626; color: #dc2626; background: #fef2f2; }
 
@@ -487,6 +495,8 @@
     { label: '🍔 Lunch Combo ($15)', target: 15 },
     { label: '🎁 $50 Gift Card', target: 50 },
     { label: '🎧 $150 Tech Gear', target: 150 },
+    { label: '💎 $500 Cash Stash', target: 500 },
+    { label: '✈️ $1,000 Travel Fund', target: 1000 },
   ];
 
   let eventsData = [];
@@ -594,12 +604,12 @@
       }
     }
     return { body: bodyLines.join('\n'), catchLine };
-  }
-
-  function getScanStatus(rewardBadge, catchLine) {
+  function getScanStatus(rewardBadge, catchLine, title) {
     const badge = String(rewardBadge || '');
-    const trapHint = /(auto-renew|trap|trial|subscription|membership|cancel|min\s*spend|shipping\s*fee)/i.test(`${badge} ${catchLine}`);
-    if (badge.startsWith('🔴') || /(auto-renew|trap\s*alert)/i.test(badge)) {
+    const combined = `${badge} ${catchLine || ''} ${title || ''}`;
+    const hardTrapHint = /\b(ssn|credit\s*card|credit\s*history|high\s*minimum\s*spend|deposit\s*required|auto-renew|trap\s*alert)\b/i.test(combined);
+    const trapHint = /(auto-renew|trap|trial|subscription|membership|cancel|min\s*spend|shipping\s*fee)/i.test(combined);
+    if (badge.startsWith('🔴') || hardTrapHint) {
       return { cls: 'scan-trap', label: '🔴 Trap Alert · Read Catch First', isTrap: true, isWarn: false };
     }
     if (badge.startsWith('🟡') || trapHint) {
@@ -739,7 +749,7 @@
       const regionBadge = regionMatch ? `[${regionMatch[1]}]` : '[US]';
       const cleanTitle = String(ev.title || '').replace(/^\[(Global|US)\]\s*/i, '');
       const rewardBadge = ev.reward_badge || (Number(ev.reward_value || 0) > 0 ? `+$${Number(ev.reward_value).toFixed(2)}` : ev.reward || 'Deal');
-      const scanStatus = getScanStatus(rewardBadge, catchLine);
+      const scanStatus = getScanStatus(rewardBadge, catchLine, ev.title);
       const myVote = userVotes[idStr] || '';
       const ageLabel = formatRelativeAge(ev.created_at);
       const needsCancelReminder = /(trial|auto-renew|subscription|membership|cancel)/i.test(`${ev.title || ''} ${ev.summary || ''}`);
@@ -819,6 +829,37 @@
       action = 'switch';
     }
 
+    // Optimistic UI: API 응답 전 화면 숫자와 버튼 활성화 상태를 먼저 즉시 반영
+    const ev = eventsData.find((item) => String(item.id) === String(eventId));
+    if (ev) {
+      let nextWorking = Number(ev.votes_working ?? 0) || 0;
+      let nextExpired = Number(ev.votes_expired ?? 0) || 0;
+
+      if (action === 'remove') {
+        if (voteType === 'working') nextWorking = Math.max(0, nextWorking - 1);
+        else nextExpired = Math.max(0, nextExpired - 1);
+        delete userVotes[eventId];
+      } else if (action === 'switch') {
+        if (voteType === 'working') {
+          nextWorking += 1;
+          nextExpired = Math.max(0, nextExpired - 1);
+        } else {
+          nextExpired += 1;
+          nextWorking = Math.max(0, nextWorking - 1);
+        }
+        userVotes[eventId] = voteType;
+      } else {
+        if (voteType === 'working') nextWorking += 1;
+        else nextExpired += 1;
+        userVotes[eventId] = voteType;
+      }
+
+      ev.votes_working = nextWorking;
+      ev.votes_expired = nextExpired;
+      saveVotes(userVotes);
+      renderFeed();
+    }
+
     try {
       const resp = await fetch(VOTE_API_URL, {
         method: 'POST',
@@ -826,16 +867,9 @@
         body: JSON.stringify({ event_id: eventId, vote: voteType, action }),
       });
       const data = await resp.json();
-      if (data.ok) {
-        if (action === 'remove') delete userVotes[eventId];
-        else userVotes[eventId] = voteType;
-        saveVotes(userVotes);
-
-        const ev = eventsData.find((item) => String(item.id) === String(eventId));
-        if (ev) {
-          ev.votes_working = data.votes_working;
-          ev.votes_expired = data.votes_expired;
-        }
+      if (data.ok && ev) {
+        ev.votes_working = Number(data.votes_working ?? 0) || 0;
+        ev.votes_expired = Number(data.votes_expired ?? 0) || 0;
         renderFeed();
       }
     } catch (_) {}
