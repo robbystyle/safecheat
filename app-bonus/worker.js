@@ -1,9 +1,9 @@
 /**
- * Global Beermoney / Freebies Curation Worker
+ * DealScanner - Global Consumer-Defense Deal & Freebie Scanner Worker
  * - SSR for index.html (Fast LCP + SEO)
  * - Scheduled Cron: RSS Feeds (dedupe + round-robin + slice(0, 15))
- * - AI Filter & Summary: gemini-3.5-flash-lite with 503 fallback
- * - Crowd Vote API: POST /api/vote
+ * - AI Fact-Check & Summary: gemini-3.5-flash-lite with 503 fallback
+ * - Vote Toggle API: POST /api/vote (add | remove | switch)
  */
 
 const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
@@ -26,6 +26,9 @@ const RSS_FEEDS = [
   { name: "Slickdeals", url: "https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1", isReddit: false },
   { name: "Doctor of Credit", url: "https://www.doctorofcredit.com/feed/", isReddit: false },
   { name: "DealNews Freebies", url: "https://www.dealnews.com/c142/Freebies/?rss=1", isReddit: false },
+  { name: "Clark Deals", url: "https://clarkdeals.com/feed/", isReddit: false },
+  { name: "Brad's Deals", url: "https://www.bradsdeals.com/deals/rss", isReddit: false },
+  { name: "Hip2Save", url: "https://hip2save.com/feed/", isReddit: false },
   // TIER_1 / TIER_2 보강용 RSS (차단 없는 앱테크·보상·무료/캐시백 소스)
   { name: "Swagbucks Blog", url: "https://www.swagbucks.com/blog/feed/", isReddit: false },
   { name: "The Penny Hoarder", url: "https://www.thepennyhoarder.com/feed/", isReddit: false },
@@ -100,7 +103,7 @@ async function resolveFinalUrl(rawUrl) {
     const resp = await fetch(rawUrl, {
       method: "GET",
       redirect: "follow",
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; GlobalBeermoneyCurator/1.0)" },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
     });
     return resp.url || rawUrl;
   } catch (_) {
@@ -181,7 +184,7 @@ function normalizeServiceFromItem(item) {
     const host = new URL(item.link).hostname.toLowerCase().replace(/^www\./, "");
     const parts = host.split(".");
     const baseName = parts.length >= 2 ? parts[parts.length - 2] : host;
-    const isAggregator = /(slickdeals|dealnews|doctorofcredit|freebieshark|moneysavingmom|thepennyhoarder|reddit)/i.test(baseName);
+    const isAggregator = /(slickdeals|dealnews|doctorofcredit|freebieshark|moneysavingmom|thepennyhoarder|reddit|clarkdeals|bradsdeals|hip2save)/i.test(baseName);
     if (!isAggregator && baseName) {
       return { key: baseName, name: baseName.charAt(0).toUpperCase() + baseName.slice(1) };
     }
@@ -380,41 +383,46 @@ async function analyzeItemWithGemini(item, env) {
   const apiKey = (env.GEMINI_API_KEY || "").trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY 환경변수가 없습니다.");
 
-  const systemPrompt = `You are a monetization curator for a South Korean resident operator running a global English Beermoney / Reward App / Freebies web app.
+  const systemPrompt = `You are a strict consumer-defense fact-checker and monetization curator for "DealScanner", a global English web app that cuts through marketing hype ("Up to $100") and exposes hidden catches.
 
 Classify the post into one of:
 - "DROP": Discard ONLY if it is clearly spam, completely expired, pure unrelated news/politics, or a US-only bank/credit-card/SSN product with zero way to pair with a reward/cashback link.
 - "TIER_1_DIRECT": Official sign-up bonus, promo code, crypto/PayPal/Wise/global reward app, or referral promotion where the operator can join globally and share their own referral code/link.
-- "TIER_2_GPT": Be VERY generous! Classify into TIER_2_GPT whenever the post mentions ANY of: Swagbucks, Freecash, Rakuten, Temu, TopCashback, cashback, surveys, reward apps, side hustles, ways to make extra money, gift card earnings, game offers, app installs, or shopping deals that can be paired with an existing referral link (Swagbucks, Rakuten, Temu, Freecash).
+- "TIER_2_GPT": Classify into TIER_2_GPT whenever the post mentions ANY of: Swagbucks, Freecash, Rakuten, Temu, TopCashback, cashback, surveys, reward apps, side hustles, ways to make extra money, gift card earnings, game offers, app installs, or shopping deals that can be paired with an existing referral link.
 - "TIER_3_TRAFFIC": 100% official brand freebies, free games (Steam/Epic), or standalone retail/grocery coupons/clearance discounts with no reward/cashback angle.
 
-Rules for fields (if NOT DROP):
+Strict Consumer-Defense Rules for fields (if NOT DROP):
 - Remove the original author's personal referral code/links completely.
 - title: Natural English starting with "[Global]" or "[US]".
 - category: MUST be strictly one of "Top Sign-Up ($10+)", "1-Min Tasks", "100% Freebies", "PayPal / Instant", "Hot Deals":
-  * "Hot Deals": Paid shopping discounts, price drops, coupons, clearance deals (e.g. "$32 OFF", Amazon/Best Buy deals requiring purchase).
-  * "100% Freebies": No-purchase-needed freebies, free samples, sweepstakes, giveaways, SNS events, free games.
-  * "Top Sign-Up ($10+)": ONLY for TIER_1_DIRECT or TIER_2_GPT sign-up bonuses with payout >= $10. NEVER use for TIER_3_TRAFFIC or freebies/sweepstakes.
+  * "Hot Deals": Paid shopping discounts, price drops, coupons, clearance deals.
+  * "100% Freebies": No-purchase-needed freebies, free samples, sweepstakes, giveaways, free games.
+  * "Top Sign-Up ($10+)": ONLY for TIER_1_DIRECT or TIER_2_GPT sign-up bonuses with guaranteed reward_value >= 10. NEVER use for TIER_3_TRAFFIC or freebies/sweepstakes.
   * "1-Min Tasks": Quick tasks, surveys, or low-effort micro-bonuses.
   * "PayPal / Instant": PayPal/instant-payout reward apps and cashback.
-- reward: Short English reward headline (e.g. "$10 Sign-Up Bonus" or "Free Game").
-- reward_value: Numeric USD estimate (e.g. 10.00, 0 if unknown/freebie).
-- reward_badge: Short badge text (e.g. "+$10.00 · 3 mins" or "FREE · 1 min").
-- payout_method: Short text (e.g. "PayPal ($1 Min)", "Crypto", "Freebie / No Payout").
+- reward: Short English reward headline (e.g. "$10 Sign-Up Bonus" or "40% Off Instant").
+- reward_value: STRICTLY the realistic, GUARANTEED cash value or net savings (USD numeric) an average user actually gets after meeting basic conditions.
+  * NEVER use inflated marketing ceilings like "Up to $100" or lottery/sweepstakes jackpots (use 0 for sweepstakes/unknown).
+  * For Hot Deals, enter ONLY the actual net dollar discount saved (e.g. 15.00 if $15 off).
+- reward_badge: MUST start with a traffic-light emoji followed by real value and key condition:
+  * Simple, instant payout/discount: "🟢 +$10.00 · 2 mins" or "🟢 40% OFF · Instant"
+  * Has min cashout, limited qty, app install, or new-user limit: "🟡 +$5.00 · $25 Min Cashout"
+  * Has auto-renew trial trap, steep min spend, or coupon-splitting catch: "🔴 Trap Alert · Auto-Renew"
+- payout_method: Short text (e.g. "PayPal ($1 Min)", "Crypto", "Retail Discount").
 - no_id_needed: boolean.
 - summary: EXACTLY divided by "\\n---DETAILS---\\n":
   * Above ---DETAILS---: 3 concise lines:
     What you get: ...
     How to do it: ...
-    Catch: ...
+    Catch: (Write ONE sharp, honest sentence exposing the #1 hidden catch companies bury in fine print — e.g., minimum cashout threshold, pending wait period, auto-renew fee after free trial, new-users-only, shipping fee, Prime-only, etc.)
   * Below ---DETAILS---: Step 1 to Step 4 short checklist for beginners.
 - end_date: YYYY-MM-DD in EST/UTC if known, else null.
 - monetization_badge: Exact Korean string:
   * TIER_1_DIRECT -> "🟢 수익 가능 (직접 코드 발급)"
   * TIER_2_GPT -> "🟡 수익 가능 (기존 링크 재사용)"
   * TIER_3_TRAFFIC -> "⚪ 수익 없음 (트래픽·애드센스용)"
-- korean_summary: 2 lines in Korean explaining what app/event it is, reward amount, and key condition.
-- korean_operator_guide: 1-2 lines in Korean telling the operator which referral link/code to attach (e.g. "프리캐쉬/스웨그벅스 기존 링크를 붙여넣으세요" or "공식 원문 링크를 유지하세요").
+- korean_summary: 2 lines in Korean explaining what app/event it is, real reward amount, and key condition.
+- korean_operator_guide: 1-2 lines in Korean telling the operator which referral link/code to attach.
 
 Return strictly valid JSON:
 {
@@ -471,7 +479,7 @@ async function runCrawlPipeline(env) {
   for (const feed of RSS_FEEDS) {
     try {
       const resp = await fetch(feed.url, {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; GlobalBeermoneyCurator/1.0)" },
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
       });
       if (!resp.ok) {
         errors.push(`RSS ${feed.name}: HTTP ${resp.status}`);
@@ -552,13 +560,11 @@ async function runCrawlPipeline(env) {
         discountScore = extractDiscountScore(ai.title || item.title, ai.reward || ai.reward_badge);
 
         if (deepLink) {
-          // 승인 상점 딥링크 매칭 성공 시 TIER_3가 아닌 등급으로 즉시 자동 게시 (Save Extra 숨김)
           finalTier = "TIER_2_GPT";
           finalUrl = deepLink;
           finalStatus = "active";
           isApprovedHotDeal = true;
         } else {
-          // 미승인 상점이거나 최종 URL 추출 실패 시 대기함(PENDING)으로 보내지 않고 TIER_3 자동 게시
           finalTier = "TIER_3_TRAFFIC";
           finalUrl = cleanUrl || item.link;
           finalStatus = "active";
@@ -646,6 +652,7 @@ async function runCrawlPipeline(env) {
   };
 }
 
+// 투표 토글 백엔드: action = "add" | "remove" | "switch"
 async function handleVote(request, env) {
   if (request.method === "OPTIONS") return sendJson(204, {});
   if (request.method !== "POST") return sendJson(405, { ok: false, error: "Method Not Allowed" });
@@ -654,6 +661,8 @@ async function handleVote(request, env) {
     const body = await request.json().catch(() => ({}));
     const eventId = String(body.event_id || "").trim();
     const voteType = body.vote === "expired" ? "votes_expired" : "votes_working";
+    const oppositeType = voteType === "votes_expired" ? "votes_working" : "votes_expired";
+    const action = body.action === "remove" || body.action === "switch" ? body.action : "add";
     if (!eventId) return sendJson(400, { ok: false, error: "event_id required" });
 
     const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
@@ -667,7 +676,26 @@ async function handleVote(request, env) {
     const rows = await getResp.json();
     if (!rows || rows.length === 0) return sendJson(404, { ok: false, error: "Event not found" });
 
-    const nextCount = Number(rows[0][voteType] || 0) + 1;
+    let nextWorking = Number(rows[0].votes_working || 0);
+    let nextExpired = Number(rows[0].votes_expired || 0);
+
+    if (action === "remove") {
+      if (voteType === "votes_working") nextWorking = Math.max(0, nextWorking - 1);
+      else nextExpired = Math.max(0, nextExpired - 1);
+    } else if (action === "switch") {
+      if (voteType === "votes_working") {
+        nextWorking += 1;
+        nextExpired = Math.max(0, nextExpired - 1);
+      } else {
+        nextExpired += 1;
+        nextWorking = Math.max(0, nextWorking - 1);
+      }
+    } else {
+      if (voteType === "votes_working") nextWorking += 1;
+      else nextExpired += 1;
+    }
+
+    const patchPayload = { votes_working: nextWorking, votes_expired: nextExpired };
     const patchResp = await fetch(`${supabaseUrl}/rest/v1/events_global?id=eq.${encodeURIComponent(eventId)}`, {
       method: "PATCH",
       headers: {
@@ -676,15 +704,15 @@ async function handleVote(request, env) {
         "Content-Type": "application/json",
         Prefer: "return=representation",
       },
-      body: JSON.stringify({ [voteType]: nextCount }),
+      body: JSON.stringify(patchPayload),
     });
 
     if (!patchResp.ok) return sendJson(502, { ok: false, error: "Failed to update vote" });
     const updated = await patchResp.json();
     return sendJson(200, {
       ok: true,
-      votes_working: updated?.[0]?.votes_working || 0,
-      votes_expired: updated?.[0]?.votes_expired || 0,
+      votes_working: updated?.[0]?.votes_working ?? nextWorking,
+      votes_expired: updated?.[0]?.votes_expired ?? nextExpired,
     });
   } catch (err) {
     return sendJson(500, { ok: false, error: err.message || String(err) });
@@ -703,7 +731,6 @@ async function handleMainSsr(request, env) {
     const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
     const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
 
-    // 개별 딜(?deal=...)이 is_pinned가 아닌 7일 경과 Hot Deals인 경우 색인 제외(noindex,follow)
     if (dealId) {
       const dealResp = await fetch(
         `${supabaseUrl}/rest/v1/events_global?id=eq.${encodeURIComponent(dealId)}&select=category,is_pinned,created_at&limit=1`,
@@ -735,7 +762,7 @@ async function handleMainSsr(request, env) {
           return `<article class="card"><div class="badge-row"><span class="badge badge-reward">${escapeHtmlServer(ev.reward_badge || ev.category || "Deal")}</span></div><h2 class="title">${cleanTitle}</h2>${tldr ? `<div class="tldr-box">${tldr}</div>` : ""}<a href="${href}" target="_blank" rel="noopener noreferrer" class="btn-claim">Claim Offer ↗</a></article>`;
         }).join("");
         html = html.replace(
-          '<div class="empty">Loading today\'s verified deals...</div>',
+          '<div class="empty">Scanning today\'s verified deals...</div>',
           ssrCards
         );
       }
@@ -765,7 +792,6 @@ async function handleSitemap(env) {
     if (resp.ok) {
       const rows = await resp.json();
       for (const row of Array.isArray(rows) ? rows : []) {
-        // is_pinned가 아닌 Hot Deals 중 7일 경과 글은 사이트맵에서 제외
         if (!row.is_pinned && row.category === "Hot Deals" && isOlderThanDays(row.created_at, 7)) continue;
         const lastmod = row.created_at ? String(row.created_at).slice(0, 10) : "";
         urls.push(`<url><loc>${escapeHtmlServer(baseUrl)}/?deal=${encodeURIComponent(row.id)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}</url>`);
