@@ -5,8 +5,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="index, follow" />
-  <title>오늘의 앱테크 · 줍줍 혜택 모음</title>
-  <meta name="description" content="즉시 지급 포인트·쿠폰, 추첨 이벤트, 특가 핫딜을 하루 상한에 맞춰 깔끔하게 정리해 드립니다." />
+  <title>딜스캐너 (DealScanner) · 실질 혜택 판독기</title>
+  <meta name="description" content="과장 광고와 숨은 조건을 걸러내고, 일반 소비자가 실제로 챙길 수 있는 체감 혜택만 냉정하게 판독합니다." />
   <style>
     :root {
       --bg: #f3f6fb;
@@ -28,6 +28,16 @@
       --badge-hl-bg: #0f172a;
       --warn: #b45309;
       --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --trap-safe: #047857;
+      --trap-safe-bg: #ecfdf5;
+      --trap-safe-border: #a7f3d0;
+      --trap-caution: #b45309;
+      --trap-caution-bg: #fffbeb;
+      --trap-caution-border: #fde68a;
+      --trap-danger: #b91c1c;
+      --trap-danger-bg: #fef2f2;
+      --trap-danger-border: #fecaca;
       --tracker-bg: #0f172a;
       --tracker-text: #f8fafc;
       --tracker-accent: #facc15;
@@ -56,6 +66,16 @@
         --badge-hl-bg: #facc15;
         --warn: #fbbf24;
         --warn-bg: #451a03;
+        --warn-border: #78350f;
+        --trap-safe: #34d399;
+        --trap-safe-bg: #064e3b;
+        --trap-safe-border: #065f46;
+        --trap-caution: #fbbf24;
+        --trap-caution-bg: #451a03;
+        --trap-caution-border: #78350f;
+        --trap-danger: #f87171;
+        --trap-danger-bg: #450a0a;
+        --trap-danger-border: #7f1d1d;
         --tracker-bg: #020617;
         --danger: #f87171;
         --danger-bg: #450a0a;
@@ -82,14 +102,25 @@
       align-items: center;
       gap: 10px;
     }
+    .brand-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
     .brand {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       font-size: 1.15rem;
       font-weight: 800;
-      color: var(--primary);
+      color: var(--text);
       letter-spacing: -0.02em;
+    }
+    .brand-accent { color: var(--primary); }
+    .brand-sub {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--muted);
     }
     .live-pill {
       font-size: 0.72rem;
@@ -99,15 +130,21 @@
       padding: 4px 10px;
       border-radius: 999px;
       white-space: nowrap;
+      flex-shrink: 0;
     }
     .tracker-bar {
       background: var(--tracker-bg);
       color: var(--tracker-text);
-      padding: 10px 16px;
+      padding: 12px 16px;
     }
     .tracker-inner {
       max-width: 680px;
       margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tracker-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -115,14 +152,41 @@
       font-size: 0.82rem;
       font-weight: 700;
     }
-    .tracker-inner .hl { color: var(--tracker-accent); }
+    .tracker-top .hl { color: var(--tracker-accent); }
+    .goal-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .goal-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.73rem;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    .goal-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .goal-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #34d399, #facc15);
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
     .btn-history {
       background: rgba(255, 255, 255, 0.14);
       color: #ffffff;
       border: 1px solid rgba(255, 255, 255, 0.2);
       padding: 6px 11px;
       border-radius: 9px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
@@ -135,7 +199,7 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 8px 12px;
+      padding: 9px 12px;
     }
     .filters {
       display: flex;
@@ -224,6 +288,62 @@
     .badge-cat-deal { background: var(--cat-deal-bg); color: var(--cat-deal); }
     .badge-cat-instant { background: var(--cat-instant-bg); color: var(--cat-instant); }
     .badge-cat-raffle { background: var(--cat-raffle-bg); color: var(--cat-raffle); }
+    .fresh-badge {
+      font-size: 0.71rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-left: auto;
+      white-space: nowrap;
+    }
+    .scan-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+      border: 1px solid transparent;
+    }
+    .scan-strip.safe {
+      background: var(--trap-safe-bg);
+      color: var(--trap-safe);
+      border-color: var(--trap-safe-border);
+    }
+    .scan-strip.caution {
+      background: var(--trap-caution-bg);
+      color: var(--trap-caution);
+      border-color: var(--trap-caution-border);
+    }
+    .scan-strip.trap {
+      background: var(--trap-danger-bg);
+      color: var(--trap-danger);
+      border-color: var(--trap-danger-border);
+    }
+    .scan-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .scan-chip {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.75);
+      color: #0f172a;
+      white-space: nowrap;
+    }
+    @media (prefers-color-scheme: dark) {
+      .scan-chip {
+        background: rgba(15, 23, 42, 0.55);
+        color: #f8fafc;
+      }
+    }
     .benefit-pill {
       font-size: 0.74rem;
       font-weight: 800;
@@ -277,16 +397,20 @@
       line-height: 1.45;
     }
     .sum-how-icon { color: var(--tier1); font-weight: 800; flex-shrink: 0; }
-    .sum-catch {
-      font-size: 0.76rem;
-      color: var(--muted);
-      line-height: 1.4;
-      padding-top: 6px;
-      border-top: 1px dashed var(--border);
+    .catch-box {
+      background: var(--trap-danger-bg);
+      border: 1px solid var(--trap-danger-border);
+      color: var(--trap-danger);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-size: 0.81rem;
+      font-weight: 700;
+      line-height: 1.45;
     }
     .tip-card {
       background: var(--warn-bg);
-      border: 1px solid #fde68a;
+      border: 1px solid var(--warn-border);
       border-radius: 12px;
       padding: 12px;
       margin-bottom: 10px;
@@ -334,7 +458,7 @@
     .step-num { font-weight: 800; color: var(--primary); margin-right: 4px; }
     .expired-banner {
       background: var(--warn-bg);
-      border: 1px solid #fde68a;
+      border: 1px solid var(--warn-border);
       color: var(--warn);
       border-radius: 10px;
       padding: 8px 11px;
@@ -359,10 +483,24 @@
       font-weight: 700;
       padding: 11px 14px;
       border-radius: 12px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
     .btn-link.tier1 {
       background: var(--tier1);
+    }
+    .btn-calendar {
+      display: block;
+      width: 100%;
+      text-align: center;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn);
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 800;
+      padding: 9px 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
     }
     .card-footer {
       display: flex;
@@ -518,17 +656,31 @@
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">💸 오늘의 줍줍 혜택</div>
-      <span class="live-pill">● 실시간 업데이트</span>
+      <div class="brand-wrap">
+        <div class="brand">🔍 딜스캐너 <span class="brand-accent">(DealScanner)</span></div>
+        <div class="brand-sub">과장 광고·숨은 조건 걸러내는 실질 혜택 판독기</div>
+      </div>
+      <span class="live-pill">● 실시간 판독 중</span>
     </div>
   </header>
 
   <div class="tracker-bar">
     <div class="tracker-inner">
-      <div>
-        내 참여 기록 | 오늘: <span class="hl" id="todayCount">0원</span> · 누적: <span class="hl" id="totalCount">0원</span>
+      <div class="tracker-top">
+        <div>
+          오늘 체감 절약액: <span class="hl" id="todayCount">0원</span> · 누적 체감 절약액: <span class="hl" id="totalCount">0원</span>
+        </div>
+        <button class="btn-history" id="openHistoryBtn">참여 내역 (<span id="historyBadge">0</span>)</button>
       </div>
-      <button class="btn-history" id="openHistoryBtn">참여 내역 (<span id="historyBadge">0</span>)</button>
+      <div class="goal-wrap">
+        <div class="goal-meta">
+          <span id="goalLabel">다음 목표: ☕ 아메리카노 1잔 (4,500원)</span>
+          <span id="goalPercent">0%</span>
+        </div>
+        <div class="goal-track">
+          <div class="goal-fill" id="goalFill"></div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -544,7 +696,7 @@
     <div class="control-row">
       <label class="hide-done-label">
         <input type="checkbox" id="hideDoneCheck" />
-        완료한 글 숨기기
+        완료한 판독 숨기기
       </label>
       <div class="sort-group">
         <button class="sort-btn active" data-sort="tier">혜택순</button>
@@ -558,7 +710,7 @@
 
     <footer>
       <div class="disclosure" style="text-align:left;">
-        <p>안내: 이 게시물에는 제휴·추천 링크가 포함될 수 있으며, 이를 통해 일정액의 수수료를 제공받을 수 있습니다.</p>
+        <p>안내: 딜스캐너는 포인트를 직접 지급하지 않는 독립 소비자 방어 도구이며, 게시물에는 제휴·추천 링크가 포함될 수 있습니다. 이를 통해 일정액의 수수료를 제공받을 수 있습니다.</p>
         <p style="margin-top:4px;">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
       </div>
       <div class="policy-links">
@@ -573,11 +725,11 @@
   <div class="modal-backdrop" id="historyModal">
     <div class="modal">
       <div class="modal-head">
-        <h3>📋 참여 내역 (기기 내 저장)</h3>
+        <h3>📋 내 체감 절약 내역 (기기 내 저장)</h3>
         <button class="btn-close" id="closeHistoryBtn" aria-label="닫기">×</button>
       </div>
       <div class="modal-note">
-        이 기록은 본인 브라우저에만 저장되는 개인 메모이며, 본 사이트가 직접 포인트나 현금을 지급하지 않습니다.
+        이 기록은 본인 브라우저에만 저장되는 개인 메모이며, 딜스캐너가 직접 포인트나 현금을 지급하지 않습니다.
       </div>
       <div id="historyList"></div>
     </div>
@@ -593,7 +745,7 @@
     </div>
   </div>
 
-  <div class="toast" id="toastMsg">내 참여 기록에 추가되었습니다.</div>
+  <div class="toast" id="toastMsg">체감 절약 내역에 추가되었습니다.</div>
 
   <script>
     const SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
@@ -608,9 +760,17 @@
     let benefitTipUrl1 = "#";
     let contactEmail = "";
 
+    // 실물 목표 달성 단계
+    const SAVINGS_GOALS = [
+      { label: "☕ 아메리카노 1잔", target: 4500 },
+      { label: "🍔 버거 세트", target: 10000 },
+      { label: "🍗 치킨 1마리", target: 20000 },
+      { label: "🥩 외식 상품권", target: 50000 },
+    ];
+
     // TIER_2 쿠팡 팁 노출 이중 필터 (쇼핑 품목 포함 AND 비쇼핑·여행 제외)
-    const SHOPPING_ITEM_REGEX = /(원|할인|특가|쇼핑|배송|세트|팩|개입|g|kg|ml|L|식품|가전|생활|뷰티|의류|잡화|스토어|마트|몰)/;
     const NON_SHOPPING_EXCLUDE_REGEX = /(박람회|웨딩|객실|호텔|리조트|펜션|항공|숙박|여행|투어|오션뷰|상담|대출|보험|카드발급|응모|추첨)/;
+    const SUBSCRIPTION_KEYWORD_REGEX = /(구독|자동결제|멤버십|무료체험)/;
 
     function loadHistory() {
       try {
@@ -661,6 +821,18 @@
       document.getElementById("todayCount").textContent = `${todaySum.toLocaleString()}원`;
       document.getElementById("totalCount").textContent = `${totalSum.toLocaleString()}원`;
       document.getElementById("historyBadge").textContent = String(history.length);
+
+      const nextGoal = SAVINGS_GOALS.find((g) => totalSum < g.target) || SAVINGS_GOALS[SAVINGS_GOALS.length - 1];
+      const pct = Math.min(100, Math.round((totalSum / nextGoal.target) * 100));
+      const labelEl = document.getElementById("goalLabel");
+      if (totalSum >= SAVINGS_GOALS[SAVINGS_GOALS.length - 1].target) {
+        labelEl.textContent = `목표 달성! ${nextGoal.label} (${nextGoal.target.toLocaleString()}원 돌파)`;
+      } else {
+        const remain = nextGoal.target - totalSum;
+        labelEl.textContent = `다음 목표: ${nextGoal.label} ${nextGoal.target.toLocaleString()}원 (${remain.toLocaleString()}원 남음)`;
+      }
+      document.getElementById("goalPercent").textContent = `${pct}%`;
+      document.getElementById("goalFill").style.width = `${pct}%`;
     }
 
     function showToast(msg) {
@@ -684,13 +856,58 @@
       return Number.isFinite(ts) && Date.now() - ts > 7 * 24 * 60 * 60 * 1000;
     }
 
+    function formatElapsedLabel(dateStr) {
+      if (!dateStr) return "";
+      const ts = Date.parse(dateStr);
+      if (!Number.isFinite(ts)) return "";
+      const diffMs = Math.max(0, Date.now() - ts);
+      const diffMin = Math.floor(diffMs / 60000);
+      if (diffMin < 60) return "방금 뜸";
+      const diffHour = Math.floor(diffMin / 60);
+      if (diffHour < 24) return `${diffHour}시간 전`;
+      const diffDay = Math.floor(diffHour / 24);
+      return `${diffDay}일 전`;
+    }
+
+    // 구형 데이터 폴백: 제목/요약에서 금액 자동 추출
+    function extractFallbackAmount(text) {
+      const s = String(text || "");
+      const manMatch = s.match(/(\d+(?:\.\d+)?)\s*만\s*원/);
+      if (manMatch) return Math.round(parseFloat(manMatch[1]) * 10000);
+      const wonMatch = s.match(/(\d{1,3}(?:,\d{3})+|\d{3,6})\s*(원|P|포인트|캐시)/i);
+      if (wonMatch) return Math.round(Number(wonMatch[1].replace(/,/g, ""))) || 0;
+      return 0;
+    }
+
     function getCategoryBadgeClass(cat) {
       if (cat === "특가 핫딜") return "badge badge-cat-deal";
       if (cat === "추첨 이벤트") return "badge badge-cat-raffle";
       return "badge badge-cat-instant";
     }
 
-    // DB description JSON 안전 파싱 (기존 일반 텍스트 하위 호환)
+    function getTrapStripMeta(trapLevel) {
+      const level = String(trapLevel || "CAUTION").toUpperCase();
+      if (level === "SAFE") {
+        return { cls: "safe", text: "🟢 조건 단순 · 바로 참여" };
+      }
+      if (level === "TRAP") {
+        return { cls: "trap", text: "🔴 함정 주의 · 결제/쿠폰 조건 필독" };
+      }
+      return { cls: "caution", text: "🟡 선착순·조건 확인" };
+    }
+
+    function buildGoogleCalendarUrl(title) {
+      const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      const dayStr = `${yyyy}${mm}${dd}`;
+      const eventTitle = `[딜스캐너] 해지 확인: ${title}`;
+      const details = "무료체험·멤버십 자동결제 전환 전 해지 여부를 확인하세요.";
+      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(eventTitle)}&dates=${dayStr}/${dayStr}&details=${encodeURIComponent(details)}`;
+    }
+
+    // DB description JSON 안전 파싱 (기존 일반 텍스트 및 구형 JSON 하위 호환)
     function parsePostContent(ev) {
       const rawDesc = String(ev.description || "").trim();
       const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
@@ -710,16 +927,29 @@
           ? parsed.steps.slice(0, 4).map((s) => String(s || "").trim())
           : defaultSteps;
 
+        const benefitSummary = String(parsed.benefit_summary || "").trim() || "상세 혜택은 이동 페이지에서 확인하세요.";
+        const fallbackAmt = extractFallbackAmount(`${ev.title || ""} ${benefitSummary}`);
+        const hasRealWorth = parsed.real_worth !== undefined && parsed.real_worth !== null && String(parsed.real_worth).trim() !== "";
+        const realWorth = hasRealWorth ? Math.max(0, Math.round(Number(parsed.real_worth) || 0)) : fallbackAmt;
+        const trapLevel = ["SAFE", "CAUTION", "TRAP"].includes(String(parsed.trap_level || "").toUpperCase())
+          ? String(parsed.trap_level).toUpperCase()
+          : "CAUTION";
+        const effortTag = String(parsed.effort_tag || "").trim() || "⏱️ 1분 소요";
+
         return {
           benefitBadge: String(parsed.benefit_badge || "").trim(),
-          benefitSummary: String(parsed.benefit_summary || "").trim() || "상세 혜택은 이동 페이지에서 확인하세요.",
+          benefitSummary,
           howToDo: String(parsed.how_to_do || "").trim() || (isTier1 ? "제휴몰 공식 페이지에서 해당 상품·쿠폰 조건을 확인 후 진행합니다." : "안내 페이지에서 참여 조건을 확인 후 진행합니다."),
           catchNote: String(parsed.catch_note || "").trim() || "재고·가격·이벤트 조건이 수시로 변동될 수 있습니다.",
+          realWorth,
+          effortTag,
+          trapLevel,
           steps,
         };
       }
 
       // 기존 일반 텍스트 description 하위 호환
+      const fallbackAmt = extractFallbackAmount(`${ev.title || ""} ${rawDesc}`);
       return {
         benefitBadge: "",
         benefitSummary: rawDesc || "상세 혜택과 참여 조건을 이동 페이지에서 확인하세요.",
@@ -729,6 +959,9 @@
         catchNote: ev.category === "특가 핫딜"
           ? "재고·가격·할인율이 수시로 변동될 수 있습니다."
           : "선착순 마감 및 계정·기기별 참여 제한이 있을 수 있습니다.",
+        realWorth: fallbackAmt,
+        effortTag: "⏱️ 1분 소요",
+        trapLevel: "CAUTION",
         steps: buildFallbackSteps(ev, isTier1),
       };
     }
@@ -746,7 +979,7 @@
         step1,
         "참여 대상, 진행 기간, 선착순·재고 조건 등 세부 유의사항을 확인합니다.",
         step3,
-        "참여를 마쳤다면 카드 하단 완료 표시를 눌러 내 참여 기록에 남겨 둡니다.",
+        "참여를 마쳤다면 카드 하단 완료 표시를 눌러 체감 절약 내역에 남겨 둡니다.",
       ];
     }
 
@@ -766,14 +999,16 @@
       if (idx >= 0) {
         history.splice(idx, 1);
       } else {
+        const content = parsePostContent(post);
+        const worth = Math.max(0, Math.round(Number(content.realWorth) || 0));
         history.unshift({
           id: post.id,
           title: post.title,
           url: post.affiliate_url || post.origin_url || "#",
-          amount: 0,
+          amount: worth,
           date: todayDateStr(),
         });
-        showToast("내 참여 기록에 추가되었습니다.");
+        showToast(worth > 0 ? `체감 절약액 +${worth.toLocaleString()}원 기록됨` : "참여 내역에 추가되었습니다.");
       }
       saveHistory(history);
       renderPosts();
@@ -786,15 +1021,18 @@
         listEl.innerHTML = `<div class="empty" style="padding:20px;">아직 참여 기록이 없습니다.</div>`;
         return;
       }
-      listEl.innerHTML = history.map((it) => `
+      listEl.innerHTML = history.map((it) => {
+        const amt = Number(it.amount || 0);
+        return `
         <div class="history-item">
           <div>
-            <div class="history-meta">${escapeHtml(it.date)}</div>
+            <div class="history-meta">${escapeHtml(it.date)}${amt > 0 ? ` · 체감 +${amt.toLocaleString()}원` : ""}</div>
             <a class="history-title" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(it.title)}</a>
           </div>
           <button class="btn-remove" data-remove-id="${escapeHtml(it.id)}">삭제</button>
         </div>
-      `).join("");
+      `;
+      }).join("");
     }
 
     function renderPosts() {
@@ -821,7 +1059,7 @@
       });
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="empty">표시할 혜택 정보가 없습니다.</div>`;
+        container.innerHTML = `<div class="empty">표시할 판독 결과가 없습니다.</div>`;
         return;
       }
 
@@ -830,10 +1068,12 @@
         const isDone = doneSet.has(ev.id);
         const isSaved = savedSet.has(ev.id);
         const isOld = !ev.is_pinned && isOlderThan7Days(ev.published_at);
-        const dateLabel = ev.published_at ? String(ev.published_at).slice(0, 10) : "";
+        const freshLabel = formatElapsedLabel(ev.published_at);
         const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
         const content = parsePostContent(ev);
+        const trapMeta = getTrapStripMeta(content.trapLevel);
         const showCoupangTip = shouldShowCoupangTip(ev, content);
+        const showCalendarBtn = SUBSCRIPTION_KEYWORD_REGEX.test(`${ev.title || ""} ${content.catchNote || ""}`);
         const ctaLabel = isTier1 ? "제휴몰 특가 바로가기 ↗" : "원문 혜택 확인하기 ↗";
 
         return `
@@ -841,14 +1081,21 @@
             ${isOld ? `
               <div class="expired-banner">
                 <span>⏳ 게시 후 7일이 지난 정보입니다. 가격이나 재고, 이벤트 조건이 바뀌었을 수 있습니다.</span>
-                <a href="./">최신 목록 보기</a>
+                <a href="./">최신 판독 보기</a>
               </div>
             ` : ""}
             <div class="badge-row">
               ${ev.is_pinned ? `<span class="badge">📌 고정</span>` : ""}
-              ${isTier1 ? `<span class="badge badge-tier1">제휴 혜택</span>` : ""}
+              ${isTier1 ? `<span class="badge badge-tier1">제휴 직링크</span>` : ""}
               <span class="${getCategoryBadgeClass(ev.category)}">${escapeHtml(ev.category)}</span>
-              <span style="font-size:0.72rem;color:var(--muted);margin-left:auto;">${dateLabel}</span>
+              ${freshLabel ? `<span class="fresh-badge">${escapeHtml(freshLabel)}</span>` : ""}
+            </div>
+            <div class="scan-strip ${trapMeta.cls}">
+              <span>${trapMeta.text}</span>
+              <span class="scan-meta">
+                <span class="scan-chip">${escapeHtml(content.effortTag)}</span>
+                <span class="scan-chip">체감 +${Number(content.realWorth || 0).toLocaleString()}원</span>
+              </span>
             </div>
             <div class="card-title-row">
               <h2>${escapeHtml(ev.title)}</h2>
@@ -860,11 +1107,13 @@
                 <span class="sum-how-icon">✓</span>
                 <span>${escapeHtml(content.howToDo)}</span>
               </div>
-              <div class="sum-catch">※ ${escapeHtml(content.catchNote)}</div>
+            </div>
+            <div class="catch-box">
+              🔍 숨은 조건 판독: ${escapeHtml(content.catchNote)}
             </div>
             ${showCoupangTip ? `
               <div class="tip-card">
-                <div class="tip-card-title">💡 추가 혜택 팁</div>
+                <div class="tip-card-title">💡 가격 비교 체크</div>
                 <div class="tip-card-desc">원문 확인 전, 생필품·할인 상품 가격을 쿠팡에서 먼저 비교해 보세요.</div>
                 <a class="tip-card-btn" href="${escapeHtml(benefitTipUrl1)}" target="_blank" rel="noopener noreferrer">쿠팡 오늘의 특가·로켓배송 보기 ↗</a>
               </div>
@@ -878,6 +1127,11 @@
             <a class="btn-link ${isTier1 ? "tier1" : ""}" href="${href}" target="_blank" rel="noopener noreferrer">
               ${ctaLabel}
             </a>
+            ${showCalendarBtn ? `
+              <a class="btn-calendar" href="${escapeHtml(buildGoogleCalendarUrl(ev.title))}" target="_blank" rel="noopener noreferrer">
+                📅 해지 알림 구글 캘린더 등록 (7일 뒤)
+              </a>
+            ` : ""}
             <div class="card-footer">
               <button class="btn-sub ${isDone ? "done-active" : ""}" data-done-id="${escapeHtml(ev.id)}">
                 ${isDone ? "✓ 완료됨" : "완료 표시"}
@@ -986,11 +1240,11 @@
     const policyMap = {
       about: {
         title: "소개",
-        body: "본 사이트는 네이버 API 허브 응답 데이터를 바탕으로 즉시 지급 포인트·쿠폰, 추첨 이벤트, 특가 핫딜 정보를 깔끔하게 정리해 드리는 큐레이션 서비스입니다."
+        body: "딜스캐너(DealScanner)는 기업의 과장 광고와 숨은 조건을 걸러내고, 일반 소비자가 실제로 챙길 수 있는 체감 혜택만 정리해 주는 독립 소비자 방어 도구입니다."
       },
       privacy: {
         title: "개인정보처리방침",
-        body: "본 사이트는 별도의 회원가입을 요구하지 않습니다. 개인 참여 기록은 사용자의 브라우저 localStorage에만 저장되며 서버로 전송되지 않습니다. 외부 제휴 링크(쿠팡 파트너스 등) 이용 시 해당 플랫폼의 쿠키 정책이 적용될 수 있습니다."
+        body: "본 사이트는 별도의 회원가입을 요구하지 않습니다. 개인 체감 절약 기록은 사용자의 브라우저 localStorage에만 저장되며 서버로 전송되지 않습니다. 외부 제휴 링크(쿠팡 파트너스 등) 이용 시 해당 플랫폼의 쿠키 정책이 적용될 수 있습니다."
       },
       contact: {
         title: "문의",
