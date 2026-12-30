@@ -156,7 +156,7 @@
         <div class="row">
           <div>
             <h1>app-saving 관리자 콘솔</h1>
-            <p>블로그·웹문서·쇼핑 3종 수집 및 RADAR·고정글 관리</p>
+            <p>구글 알리미 RSS 수집 및 RADAR·고정글 관리</p>
           </div>
           <button class="btn-ghost" id="logoutBtn">로그아웃</button>
         </div>
@@ -174,7 +174,7 @@
             <div class="stat-label">RADAR 후보</div>
           </div>
         </div>
-        <button class="btn-block" id="runBtn">지금 수집 실행 (블로그 + 웹 + 쇼핑)</button>
+        <button class="btn-block" id="runBtn">지금 수집 실행 (RSS 8종)</button>
         <pre id="resultBox">대기 중...</pre>
       </section>
 
@@ -190,6 +190,12 @@
             <option value="즉시 지급(포인트·쿠폰)">즉시 지급(포인트·쿠폰)</option>
             <option value="특가 핫딜">특가 핫딜</option>
             <option value="추첨 이벤트">추첨 이벤트</option>
+          </select>
+          <label>신호등 판독 (trap_level)</label>
+          <select id="pTrapLevel">
+            <option value="SAFE" selected>🟢 초록불 (조건 없는 실속 혜택)</option>
+            <option value="CAUTION">🟡 노란불 (선착순·조건 확인)</option>
+            <option value="TRAP">🔴 빨간불 (함정·고난도 조건 주의)</option>
           </select>
           <label>제휴 / 추천인 링크 (입력 시 자동 TIER_1)</label>
           <input type="url" id="pAffiliate" placeholder="https://..." />
@@ -391,7 +397,7 @@
 
     runBtn.addEventListener("click", async () => {
       runBtn.disabled = true;
-      resultBox.textContent = "블로그·웹문서·쇼핑 3종 수집 실행 중...";
+      resultBox.textContent = "RSS 8종 수집 실행 중...";
       try {
         const resp = await fetch("/api/run-crawl", {
           method: "POST",
@@ -418,6 +424,7 @@
           body: JSON.stringify({
             title: document.getElementById("pTitle").value.trim(),
             category: document.getElementById("pCategory").value,
+            trap_level: document.getElementById("pTrapLevel").value,
             affiliate_url: document.getElementById("pAffiliate").value.trim(),
             origin_url: document.getElementById("pOrigin").value.trim(),
             description: document.getElementById("pDesc").value.trim(),
@@ -433,6 +440,7 @@
         postMsg.style.color = "var(--ok)";
         postMsg.textContent = "등록되었습니다.";
         e.target.reset();
+        document.getElementById("pTrapLevel").value = "SAFE";
         document.getElementById("pPinned").checked = true;
         await loadOverview();
       } catch (err) {
@@ -466,7 +474,6 @@
       }
     });
 
-    // 이미 세션 토큰이 있으면 바로 입장 시도
     if (getToken()) {
       showDashboard();
     }
