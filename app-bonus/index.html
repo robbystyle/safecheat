@@ -620,8 +620,19 @@
     return { cls: 'scan-clean', label: '🟢 Clean Offer · Easy Claim', isTrap: false, isWarn: false };
   }
 
-  function buildCancelCalendarUrl(title) {
-    const start = new Date(Date.now() + 6 * 24 * 60 * 60 * 1000);
+  function getCancelReminderDays(text) {
+    const src = String(text || '');
+    if (/\b(3\s*months?|90\s*days?)\b/i.test(src)) return 85;
+    if (/\b(2\s*months?|60\s*days?)\b/i.test(src)) return 55;
+    if (/\b(1\s*month|30\s*days?)\b/i.test(src)) return 27;
+    if (/\b(2\s*weeks?|14\s*days?)\b/i.test(src)) return 12;
+    if (/\b(1\s*week|7\s*days?)\b/i.test(src)) return 6;
+    return 6;
+  }
+
+  function buildCancelCalendarUrl(title, daysFromNow) {
+    const safeDays = Math.max(1, Number(daysFromNow || 6));
+    const start = new Date(Date.now() + safeDays * 24 * 60 * 60 * 1000);
     const end = new Date(start.getTime() + 60 * 60 * 1000);
     const fmt = (d) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
     const cleanTitle = String(title || 'Offer').replace(/^\[(Global|US)\]\s*/i, '');
@@ -730,6 +741,9 @@
         const aTop = a.tier === 'TIER_1_DIRECT' ? 1 : 0;
         const bTop = b.tier === 'TIER_1_DIRECT' ? 1 : 0;
         if (aTop !== bTop) return bTop - aTop;
+        const aVal = Number(a.reward_value || 0);
+        const bVal = Number(b.reward_value || 0);
+        if (aVal !== bVal) return bVal - aVal;
       }
       return (Date.parse(b.created_at || 0) || 0) - (Date.parse(a.created_at || 0) || 0);
     });
@@ -756,6 +770,7 @@
       const myVote = userVotes[idStr] || '';
       const ageLabel = formatRelativeAge(ev.created_at);
       const needsCancelReminder = /\b(free\s*trial|auto-?renew|subscription|recurring\s*charge|cancel\s*anytime|cancel\s*before)\b/i.test(`${ev.title || ''} ${ev.summary || ''}`);
+      const cancelDays = needsCancelReminder ? getCancelReminderDays(`${ev.title || ''} ${ev.summary || ''}`) : 6;
       const isOldHotDeal = !ev.is_pinned && ev.category === 'Hot Deals' && (Date.now() - (Date.parse(ev.created_at || 0) || Date.now()) > 7 * 24 * 60 * 60 * 1000);
 
       const card = document.createElement('article');
@@ -798,8 +813,8 @@
           ${refCode ? `Copy Code &amp; Claim ↗` : `Claim Offer ↗`}
         </a>
         ${needsCancelReminder ? `
-          <a href="${escapeHtml(buildCancelCalendarUrl(ev.title))}" target="_blank" rel="noopener noreferrer" class="btn-cal-reminder">
-            📅 Set Cancel Reminder (6 days from now)
+          <a href="${escapeHtml(buildCancelCalendarUrl(ev.title, cancelDays))}" target="_blank" rel="noopener noreferrer" class="btn-cal-reminder">
+            📅 Set Cancel Reminder (${cancelDays} days from now)
           </a>
         ` : ''}
         <div class="card-footer-row">
