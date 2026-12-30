@@ -919,6 +919,24 @@
 
     function formatElapsedLabel(dateStr) {
       if (!dateStr) return "";
+      const ts = Date.parse(dateStr);
+      if (!Number.isFinite(ts)) return "";
+      const diffMs = Math.max(0, Date.now() - ts);
+      const diffHours = Math.floor(diffMs / (60 * 60 * 1000));
+      if (diffHours < 1) return "방금 뜸";
+      if (diffHours < 24) return `${diffHours}시간 전`;
+      const diffDays = Math.floor(diffHours / 24);
+      return `${diffDays}일 전`;
+    }
+
+    function shouldShowCoupangTip(ev, content) {
+      const isTier2 = !(ev.tier === "TIER_1" && Boolean(ev.affiliate_url));
+      if (ev.category !== "특가 핫딜" || !isTier2) return false;
+      const text = `${ev.title || ""} ${content?.benefitSummary || ""} ${content?.howToDo || ""}`;
+      if (NON_SHOPPING_EXCLUDE_REGEX.test(text)) return false;
+      return Boolean(benefitTipUrl1 && benefitTipUrl1 !== "#");
+    }
+
     // 구형 데이터 폴백: 제목/요약에서 순수 혜택 금액만 추출 (상품 판매가 오인 방지)
     function extractFallbackAmount(text, category = "") {
       const s = String(text || "");
@@ -1235,10 +1253,18 @@
 
     async function loadPosts() {
       try {
-        const resp = await fetch(
+        const headers = { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` };
+        let resp = await fetch(
           `${SUPABASE_URL}/rest/v1/saving_posts?select=id,title,description,origin_url,affiliate_url,tier,category,is_pinned,published_at,votes_working,votes_expired&order=is_pinned.desc,published_at.desc&limit=100`,
-          { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
+          { headers }
         );
+        if (!resp.ok) {
+          // votes_working, votes_expired 컬럼이 아직 없는 경우 기존 컬럼으로 자동 폴백 재조회
+          resp = await fetch(
+            `${SUPABASE_URL}/rest/v1/saving_posts?select=id,title,description,origin_url,affiliate_url,tier,category,is_pinned,published_at&order=is_pinned.desc,published_at.desc&limit=100`,
+            { headers }
+          );
+        }
         if (!resp.ok) throw new Error("fetch failed");
         allPosts = await resp.json();
         renderPosts();
