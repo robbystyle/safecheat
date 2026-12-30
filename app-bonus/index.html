@@ -635,9 +635,10 @@
   }
 
   function isDeadDeal(ev) {
+    if (ev.is_pinned) return false;
     const working = Number(ev.votes_working || 0);
     const expired = Number(ev.votes_expired || 0);
-    return expired >= 3 || expired > working;
+    return expired >= 10 && expired > working * 2;
   }
 
   function toggleDone(ev) {
@@ -760,11 +761,10 @@
       const card = document.createElement('article');
       card.className = `card ${isDone ? 'is-done' : ''} ${dead ? 'is-dead' : ''}`;
       card.innerHTML = `
-        <div class="scan-strip ${scanStatus.cls}">
-          <span>${scanStatus.label}</span>
+        <div class="scan-strip ${dead ? 'scan-trap' : scanStatus.cls}">
+          <span>${dead ? '⚠️ Possible Expiration · Verify Before Claiming' : scanStatus.label}</span>
           ${ageLabel ? `<span style="font-weight:700;opacity:0.85;">${escapeHtml(ageLabel)}</span>` : ''}
         </div>
-        ${dead ? '<div class="dead-deal-banner">⚠️ Likely Expired / Dead Deal (Reported by users)</div>' : ''}
         <div class="badge-row">
           ${ev.is_pinned ? '<span class="badge badge-top">📌 PINNED</span>' : ''}
           ${ev.tier === 'TIER_1_DIRECT' ? '<span class="badge badge-top">🔥 TOP PICK</span>' : ''}
