@@ -859,7 +859,7 @@ async function handleMainSsr(request, env) {
   let html = await assetResp.text();
 
   try {
-    const url = `${getSupabaseUrl(env)}/rest/v1/saving_posts?select=id,title,description,origin_url,affiliate_url,tier,category,is_pinned,published_at&order=is_pinned.desc,published_at.desc&limit=30`;
+    const url = `${getSupabaseUrl(env)}/rest/v1/saving_posts?select=id,title,description,origin_url,affiliate_url,tier,category,is_pinned,published_at,votes_working,votes_expired&order=is_pinned.desc,published_at.desc&limit=30`;
     const resp = await fetch(url, { headers: supabaseHeaders(env) });
     if (resp.ok) {
       const posts = await resp.json();
@@ -922,6 +922,68 @@ export default {
         benefitTipUrl1: env.COUPANG_PARTNERS_SIMPLE_URL || "#",
         contactEmail: env.CONTACT_EMAIL || "",
       });
+    }
+
+    if (path === "/api/vote" && request.method === "POST") {
+      try {
+        const body = await request.json().catch(() => ({}));
+        const id = String(body.id || "").trim();
+        const type = String(body.type || "").trim(); // "up" | "down"
+        const prevType = String(body.prevType || "").trim(); // "" | "up" | "down"
+        if (!id || (type !== "up" && type !== "down")) {
+          return Response.json({ ok: false, error: "Invalid vote request" }, { status: 400 });
+        }
+
+        const baseUrl = getSupabaseUrl(env);
+        const getResp = await fetch(
+          `${baseUrl}/rest/v1/saving_posts?select=id,votes_working,votes_expired&id=eq.${encodeURIComponent(id)}&limit=1`,
+          { headers: supabaseHeaders(env) }
+        );
+        if (!getResp.ok) {
+          return Response.json({ ok: false, error: "Failed to fetch post" }, { status: 500 });
+        }
+        const rows = await getResp.json();
+        if (!Array.isArray(rows) || rows.length === 0) {
+          return Response.json({ ok: false, error: "Post not found" }, { status: 404 });
+        }
+
+        let up = Math.max(0, Number(rows[0].votes_working || 0));
+        let down = Math.max(0, Number(rows[0].votes_expired || 0));
+
+        if (prevType === type) {
+          // 같은 버튼 재클릭 -> 취소 (-1)
+          if (type === "up") up = Math.max(0, up - 1);
+          else down = Math.max(0, down - 1);
+        } else {
+          // 반대 버튼에서 전환 시 기존 표 취소 (-1)
+          if (prevType === "up") up = Math.max(0, up - 1);
+          if (prevType === "down") down = Math.max(0, down - 1);
+          // 새 표 추가 (+1)
+          if (type === "up") up += 1;
+          else down += 1;
+        }
+
+        const patchResp = await fetch(
+          `${baseUrl}/rest/v1/saving_posts?id=eq.${encodeURIComponent(id)}`,
+          {
+            method: "PATCH",
+            headers: supabaseHeaders(env),
+            body: JSON.stringify({ votes_working: up, votes_expired: down }),
+          }
+        );
+        if (!patchResp.ok) {
+          return Response.json({ ok: false, error: "Failed to update vote" }, { status: 500 });
+        }
+
+        return Response.json({
+          ok: true,
+          votes_working: up,
+          votes_expired: down,
+          activeVote: prevType === type ? "" : type,
+        });
+      } catch (err) {
+        return Response.json({ ok: false, error: err.message || String(err) }, { status: 500 });
+      }
     }
 
     if (path === "/sitemap.xml") {
