@@ -458,13 +458,18 @@ async function fetchExistingUrlsSet(env) {
   return urlSet;
 }
 
-async function callGemini(model, promptText, apiKey, aiGatewayUrl) {
+async function callGemini(model, promptText, apiKey, aiGatewayUrl, aiGatewayToken) {
   const baseUrl = String(aiGatewayUrl || "").trim().replace(/\/$/, "")
     || "https://generativelanguage.googleapis.com";
   const geminiUrl = `${baseUrl}/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const headers = { "Content-Type": "application/json" };
+  const token = String(aiGatewayToken || "").trim();
+  if (token) {
+    headers["cf-aig-authorization"] = `Bearer ${token}`;
+  }
   return fetch(geminiUrl, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: promptText }] }],
       generationConfig: {
@@ -479,6 +484,7 @@ async function analyzeItemWithGemini(item, env) {
   const apiKey = (env.GEMINI_API_KEY || "").trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY 환경변수가 없습니다.");
   const aiGatewayUrl = (env.AI_GATEWAY_URL || "").trim();
+  const aiGatewayToken = (env.AI_GATEWAY_TOKEN || "").trim();
 
   const systemPrompt = `You are a strict consumer-defense fact-checker and monetization curator for "DealScanner", a global English web app that cuts through marketing hype ("Up to $100") and exposes hidden catches.
 
@@ -546,12 +552,12 @@ Return strictly valid JSON:
   const promptText = `${systemPrompt}\n\n---\n${userContent}`;
 
   let usedModel = GEMINI_MODEL;
-  let resp = await callGemini(usedModel, promptText, apiKey, aiGatewayUrl);
+  let resp = await callGemini(usedModel, promptText, apiKey, aiGatewayUrl, aiGatewayToken);
 
   // 503 과부하 시 폴백 모델로 1회 재시도
   if (resp.status === 503) {
     usedModel = GEMINI_FALLBACK_MODEL;
-    resp = await callGemini(usedModel, promptText, apiKey, aiGatewayUrl);
+    resp = await callGemini(usedModel, promptText, apiKey, aiGatewayUrl, aiGatewayToken);
   }
 
   if (!resp.ok) {
