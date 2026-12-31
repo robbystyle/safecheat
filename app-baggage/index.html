@@ -3,17 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>공항 수하물 규격 시뮬레이터 (시안 100% 일치 버전)</title>
+  <title>공항 수하물 규격 시뮬레이터 (시안 정밀 재현)</title>
   <style>
     :root {
-      --bg-outer: #11161b;
-      --bg-shell: #171f26;
-      --panel-top: #26313c;
-      --panel-bot: #1c252e;
-      --border-light: rgba(255, 255, 255, 0.13);
-      --border-dark: rgba(0, 0, 0, 0.65);
+      --bg-outer: #0d1216;
       --cyan: #38d2f2;
-      --cyan-glow: rgba(56, 210, 242, 0.5);
+      --cyan-glow: rgba(56, 210, 242, 0.55);
       --green: #10b981;
       --red: #ef4444;
       --text-main: #f1f5f9;
@@ -23,21 +18,21 @@
     body { background: var(--bg-outer); color: var(--text-main); display: flex; justify-content: center; padding: 10px; min-height: 100vh; }
     .app-shell {
       width: 100%; max-width: 412px;
-      background: linear-gradient(180deg, #1b242c 0%, #141b22 100%);
-      border: 1px solid #2e3b47; border-radius: 28px;
+      background: linear-gradient(180deg, #182027 0%, #11171d 100%);
+      border: 1px solid #2c3844; border-radius: 28px;
       padding: 14px 12px 18px; display: flex; flex-direction: column; gap: 14px;
-      box-shadow: 0 25px 60px rgba(0,0,0,0.8), inset 0 1px 0 rgba(255,255,255,0.12);
+      box-shadow: 0 25px 60px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.12);
     }
 
-    /* 1. 상단 X-ray 캐리어 뷰포트 (배경 블렌딩 유지) */
+    /* 1. 상단 X-ray 캐리어 뷰포트 */
     .viewport-card {
       position: relative;
-      background: radial-gradient(circle at 50% 44%, #132533 0%, #09121a 68%, #151d24 100%);
-      border: 1px solid #2d3a46; border-radius: 20px;
+      background: radial-gradient(circle at 50% 44%, #122432 0%, #081118 68%, #131b22 100%);
+      border: 1px solid #2b3844; border-radius: 20px;
       padding: 8px 8px 14px; display: flex; flex-direction: column; align-items: center;
-      box-shadow: inset 0 2px 14px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.08);
+      box-shadow: inset 0 2px 14px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.08);
     }
-    .luggage-stage { position: relative; width: 240px; height: 275px; }
+    .luggage-stage { position: relative; width: 240px; height: 270px; }
     .luggage-wrapper { position: relative; width: 100%; height: 100%; }
     .luggage-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 0.25s ease; mix-blend-mode: lighten; }
     .layer-front { clip-path: polygon(0% 0%, 60% 0%, 60% 100%, 0% 100%); transform-origin: 60% 55%; }
@@ -62,81 +57,69 @@
     .leg-pass { background: linear-gradient(180deg, rgba(16,185,129,0.22), rgba(16,185,129,0.08)); border-color: #10b981; color: #6ee7b7; }
     .leg-over { background: linear-gradient(180deg, rgba(239,68,68,0.25), rgba(239,68,68,0.1)); border-color: #ef4444; color: #fca5a5; }
     .section-title { font-size: 12px; font-weight: 800; color: #e2e8f0; margin-bottom: 7px; text-shadow: 0 1px 2px rgba(0,0,0,0.7); }
-    /* 2. 공항 스플릿 플랩 전광판 (메탈 슬레이트 + 상단 검색창 + 여백 최적화) */
+
+    /* 2. 공항 스플릿 플랩 전광판 */
     .board-card {
-      background: linear-gradient(180deg, #252f38 0%, #1a2229 100%);
-      border: 1px solid #384654; border-radius: 14px; padding: 10px;
+      background: linear-gradient(180deg, #232d36 0%, #182027 100%);
+      border: 1px solid #364452; border-radius: 14px; padding: 10px;
       box-shadow: 0 6px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12);
     }
     .board-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 9px; }
     .board-tabs { display: flex; gap: 4px; }
-    .tab-chip {
-      font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 6px;
-      background: linear-gradient(180deg, #2d3945, #202932); color: var(--text-sub);
-      border: 1px solid #3b4a59; box-shadow: 0 1px 2px rgba(0,0,0,0.4);
-    }
+    .tab-chip { font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: linear-gradient(180deg, #2c3844, #1f2831); color: var(--text-sub); border: 1px solid #3a4958; }
     .tab-chip.active { background: linear-gradient(180deg, #3c4c5c, #2a3642); color: #fff; border-color: #64748b; }
-    .board-search {
-      flex: 1; max-width: 115px; background: #141b21; border: 1px solid #2e3b47; border-radius: 6px;
-      padding: 4px 7px; font-size: 10px; color: #94a3b8; display: flex; align-items: center; gap: 4px;
-      box-shadow: inset 0 1px 3px rgba(0,0,0,0.7);
-    }
-    .airline-row { padding: 7px 0; border-top: 1px solid #2c3844; }
+    .board-search { flex: 1; max-width: 115px; background: #131a20; border: 1px solid #2d3a46; border-radius: 6px; padding: 4px 7px; font-size: 10px; color: #94a3b8; box-shadow: inset 0 1px 3px rgba(0,0,0,0.7); }
+    .airline-row { padding: 7px 0; border-top: 1px solid #2a3642; }
     .airline-row:first-of-type { border-top: none; padding-top: 0; }
-    .airline-name { font-size: 9px; font-weight: 800; color: #94a3b8; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .airline-name { font-size: 9px; font-weight: 800; color: #94a3b8; margin-bottom: 4px; }
     .flap-line { display: flex; align-items: center; justify-content: space-between; gap: 3px; }
     .flap-group { display: flex; align-items: center; gap: 1.5px; }
-    .flap-digit {
-      position: relative; display: inline-flex; align-items: center; justify-content: center;
-      width: 15px; height: 22px;
-      background: linear-gradient(180deg, #2a343e 0%, #1c242b 49%, #0e1318 51%, #202830 100%);
-      border: 1px solid #3a4754; border-radius: 3px;
-      font-family: "SF Mono", monospace; font-size: 12px; font-weight: 800; color: #f8fafc;
-      box-shadow: 0 2px 3px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.1);
-    }
+    .flap-digit { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 22px; background: linear-gradient(180deg, #2a343e 0%, #1c242b 49%, #0e1318 51%, #202830 100%); border: 1px solid #3a4754; border-radius: 3px; font-family: monospace; font-size: 12px; font-weight: 800; color: #f8fafc; box-shadow: 0 2px 3px rgba(0,0,0,0.55); }
     .flap-digit::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #000; }
     .flap-unit { font-size: 9.5px; color: #94a3b8; margin: 0 1.5px; font-weight: 700; }
-    .status-pill { font-size: 9px; font-weight: 800; padding: 4px 6px; border-radius: 5px; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,0.35); }
+    .status-pill { font-size: 9px; font-weight: 800; padding: 4px 6px; border-radius: 5px; white-space: nowrap; }
     .st-pass { background: linear-gradient(180deg, #1b4d3e, #12362b); color: #6ee7b7; border: 1px solid #2dd4bf; }
     .st-over { background: linear-gradient(180deg, #5c2124, #3d1518); color: #fca5a5; border: 1px solid #f87171; }
     .st-sel { background: linear-gradient(180deg, #1f5c49, #143f32); color: #a7f3d0; border: 1px solid #34d399; }
-
-    /* 3. GATE RESCUE - 두꺼운 입체 수하물 택 + 검정 스트랩 + 8각형 스탬프 */
-    .tags-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 10px; }
+    /* 3. GATE RESCUE - X-ray 회로 패턴 입체 수하물 택 */
+    .tags-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; }
     .luggage-tag {
       position: relative;
-      background: linear-gradient(165deg, #2b3742 0%, #1d262e 100%);
-      border: 1px solid #415160; border-bottom: 3px solid #10161b; border-radius: 13px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 10px),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 10px),
+        linear-gradient(165deg, #28333e 0%, #192129 100%);
+      border: 1px solid #3f4e5e; border-bottom: 3px solid #0e1318; border-radius: 14px;
       padding: 20px 10px 12px; cursor: pointer; text-align: left; color: var(--text-main);
-      box-shadow: 0 10px 18px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.18);
+      box-shadow: 0 10px 18px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.18);
       transition: all 0.2s ease;
     }
-    /* 상단 검정 스트랩 끈 */
     .luggage-tag::before {
-      content: ""; position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
-      width: 14px; height: 18px; border: 3px solid #0b0f13; border-radius: 50%;
-      box-shadow: 0 0 0 1px #3e4d5c;
+      content: ""; position: absolute; top: -15px; left: 50%; transform: translateX(-50%);
+      width: 12px; height: 22px; border: 3px solid #0a0e12; border-radius: 999px;
+      box-shadow: 0 0 0 1px #475569;
     }
     .tag-hole {
       position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
       width: 10px; height: 10px; border-radius: 50%;
-      background: #11171c; border: 2px solid #526475; box-shadow: inset 0 1px 2px #000;
+      background: #0d1217; border: 2px solid #586a7c; box-shadow: inset 0 1px 2px #000;
     }
     .tag-barcode {
       height: 8px; width: 58%; margin: 0 auto 9px; opacity: 0.45;
       background: repeating-linear-gradient(90deg, #cbd5e1 0px, #cbd5e1 2px, transparent 2px, transparent 4px, #cbd5e1 4px, #cbd5e1 5px, transparent 5px, transparent 8px);
     }
     .luggage-tag.active {
-      background: linear-gradient(165deg, #1b433a 0%, #112b25 100%);
-      border-color: #34d399; border-bottom-color: #081a16;
+      background:
+        repeating-linear-gradient(90deg, rgba(52,211,153,0.05) 0px, rgba(52,211,153,0.05) 1px, transparent 1px, transparent 10px),
+        linear-gradient(165deg, #183e36 0%, #0f2722 100%);
+      border-color: #34d399; border-bottom-color: #071714;
       box-shadow: 0 10px 20px rgba(16,185,129,0.22), inset 0 1px 0 rgba(255,255,255,0.22);
     }
     .tag-body { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-    .tag-icon-box { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .tag-title { font-size: 11px; font-weight: 800; line-height: 1.25; color: #f8fafc; }
     .tag-stamp {
       font-size: 8.5px; font-weight: 900; padding: 4px 6px;
-      background: linear-gradient(180deg, #32404d, #222c36);
+      background: linear-gradient(180deg, #32404d, #202933);
       border: 1.5px solid #5c6f82; color: #cbd5e1;
       clip-path: polygon(12% 0%, 88% 0%, 100% 25%, 100% 75%, 88% 100%, 12% 100%, 0% 75%, 0% 25%);
       transform: rotate(-10deg); white-space: nowrap;
@@ -146,102 +129,99 @@
       border-color: #34d399; color: #a7f3d0;
     }
 
-    /* 4. 디지털 캘리퍼스 슬라이더 (메탈 베벨 + 클램프 노브) */
+    /* 4. 디지털 캘리퍼스 슬라이더 (장단 눈금 + 사다리꼴 발광 노브) */
     .caliper-card {
-      background: linear-gradient(180deg, #242e37 0%, #192128 100%);
-      border: 1px solid #374552; border-radius: 14px; padding: 11px;
+      background: linear-gradient(180deg, #222b34 0%, #171e25 100%);
+      border: 1px solid #354350; border-radius: 14px; padding: 11px;
       display: flex; flex-direction: column; gap: 10px;
       box-shadow: 0 6px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12);
     }
     .brand-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .brand-btn {
-      background: linear-gradient(180deg, #323f4b 0%, #222c35 100%);
-      border: 1px solid #465666; border-bottom: 2px solid #12181d; border-radius: 8px;
+      background: linear-gradient(180deg, #313e4a 0%, #202932 100%);
+      border: 1px solid #455565; border-bottom: 2px solid #11171c; border-radius: 8px;
       padding: 6px 4px; color: #e2e8f0; font-size: 10px; font-weight: 700; cursor: pointer;
       display: flex; align-items: center; justify-content: center; gap: 4px;
       box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.14);
     }
-    .brand-btn.active {
-      background: linear-gradient(180deg, #274963 0%, #193145 100%);
-      border-color: var(--cyan); color: #fff;
-    }
+    .brand-btn.active { background: linear-gradient(180deg, #274963 0%, #193145 100%); border-color: var(--cyan); color: #fff; }
     .caliper-row { display: grid; grid-template-columns: 68px 1fr 52px; align-items: center; gap: 8px; }
     .caliper-label { font-size: 10px; font-weight: 800; color: #cbd5e1; }
-    .ruler-wrap { position: relative; height: 24px; display: flex; align-items: center; }
+    .ruler-wrap { position: relative; height: 26px; display: flex; align-items: center; }
     .ruler-ticks {
-      position: absolute; left: 0; right: 0; top: 1px; height: 8px; opacity: 0.6;
-      background-image: repeating-linear-gradient(90deg, #94a3b8 0px, #94a3b8 1px, transparent 1px, transparent 5px);
+      position: absolute; left: 0; right: 0; top: 0; height: 9px; opacity: 0.7;
+      background-image:
+        repeating-linear-gradient(90deg, #cbd5e1 0px, #cbd5e1 1px, transparent 1px, transparent 20px),
+        repeating-linear-gradient(90deg, #64748b 0px, #64748b 1px, transparent 1px, transparent 4px);
+      background-size: 100% 9px, 100% 5px;
+      background-repeat: no-repeat;
+      background-position: bottom left;
       pointer-events: none;
     }
     input[type="range"].caliper-range {
       -webkit-appearance: none; width: 100%; height: 6px;
-      background: #12181e; border: 1px solid #2e3b47; border-radius: 3px; margin-top: 8px;
+      background: #10161c; border: 1px solid #2d3a46; border-radius: 3px; margin-top: 9px;
       box-shadow: inset 0 1px 3px #000;
     }
-    /* 금속 클램프가 달린 입체 발광 노브 */
     input[type="range"].caliper-range::-webkit-slider-thumb {
-      -webkit-appearance: none; width: 16px; height: 22px; border-radius: 3px;
-      background: linear-gradient(90deg, #475569 0%, #475569 22%, #38d2f2 25%, #7dd3fc 50%, #38d2f2 75%, #475569 78%, #475569 100%);
-      border: 1px solid #cbd5e1;
-      box-shadow: 0 0 10px var(--cyan-glow), 0 2px 4px rgba(0,0,0,0.8);
+      -webkit-appearance: none; width: 18px; height: 24px;
+      clip-path: polygon(18% 0%, 82% 0%, 100% 100%, 0% 100%);
+      background: linear-gradient(90deg, #475569 0%, #475569 32%, #38d2f2 36%, #e0f7ff 50%, #38d2f2 64%, #475569 68%, #475569 100%);
+      box-shadow: 0 0 12px var(--cyan-glow);
       cursor: pointer;
     }
     .digital-readout {
-      background: linear-gradient(180deg, #11181f, #18212a);
-      border: 1px solid #364554; border-radius: 6px; padding: 4px 6px;
+      background: linear-gradient(180deg, #10171e, #172029);
+      border: 1px solid #354453; border-radius: 6px; padding: 4px 6px;
       text-align: right; font-family: "SF Mono", monospace; font-size: 11px; font-weight: 800; color: var(--cyan);
       box-shadow: inset 0 1px 4px rgba(0,0,0,0.8);
     }
 
-    /* 5. 하단 3D 원근 보안 검색 트레이 + 안전 사선 띠 */
+    /* 5. 하단 3D 원근 플라스틱 보안 검색 트레이 + 원통형 쇠파이프 롤러 */
     .tray-outer {
       position: relative;
-      background: linear-gradient(180deg, #323e4a 0%, #1d252d 100%);
-      border: 1px solid #4b5b6b; border-bottom: 4px solid #10151a;
-      border-radius: 14px 14px 20px 20px; padding: 8px 8px 12px;
-      box-shadow: 0 10px 22px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.2);
+      background: linear-gradient(180deg, #3c4854 0%, #242d36 35%, #192027 100%);
+      border: 1px solid #566676; border-bottom: 4px solid #0d1115;
+      border-radius: 16px 16px 22px 22px; padding: 9px 9px 11px;
+      box-shadow: 0 12px 24px rgba(0,0,0,0.7), inset 0 2px 1px rgba(255,255,255,0.25);
     }
-    /* 상단 노란색/검은색 안전 사선 띠 */
-    .hazard-stripe {
-      height: 5px; border-radius: 3px; margin-bottom: 7px; opacity: 0.75;
-      background: repeating-linear-gradient(-45deg, #eab308 0px, #eab308 6px, #182026 6px, #182026 12px);
-      border: 1px solid #11161b;
-    }
+    .tray-rivet { position: absolute; top: 5px; width: 14px; height: 3px; border-radius: 2px; background: #141a20; box-shadow: 0 1px 0 rgba(255,255,255,0.2); }
+    .rivet-l { left: 16px; }
+    .rivet-r { right: 16px; }
     .tray-inner {
-      background: #121920; border: 1px solid #283440; border-radius: 10px; padding: 7px;
-      box-shadow: inset 0 6px 14px rgba(0,0,0,0.85);
+      background: radial-gradient(circle at 50% 0%, #19222b 0%, #0f151b 100%);
+      border: 2px solid #2b3743; border-top-color: #12181e; border-radius: 11px; padding: 7px;
+      box-shadow: inset 0 8px 16px rgba(0,0,0,0.9);
     }
     .tray-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
     .tray-item {
       position: relative;
-      background: linear-gradient(180deg, #1e2832 0%, #141c24 100%);
-      border: 1px solid #334252; border-radius: 8px; padding: 9px 3px 6px;
+      background: linear-gradient(180deg, #212b35 0%, #141b22 100%);
+      border: 1px solid #354454; border-radius: 8px; padding: 9px 3px 6px;
       text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+      box-shadow: 0 3px 6px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.1);
     }
     .tray-item.warn { border-color: #d97706; }
-    .tray-item.ban { border-color: #ef4444; background: linear-gradient(180deg, #331c20 0%, #1f1215 100%); }
-    /* 우측 상단 체크/경고 뱃지 */
+    .tray-item.ban { border-color: #ef4444; background: linear-gradient(180deg, #361d21 0%, #1f1114 100%); }
     .tray-badge {
       position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; border-radius: 3px;
       font-size: 8px; font-weight: 900; display: flex; align-items: center; justify-content: center;
     }
-    .tb-ok { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid #10b981; }
-    .tb-warn { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+    .tb-ok { background: rgba(16,185,129,0.22); color: #34d399; border: 1px solid #10b981; }
+    .tb-warn { background: rgba(245,158,11,0.22); color: #fbbf24; border: 1px solid #f59e0b; }
     .tb-ban { background: rgba(239,68,68,0.25); color: #fca5a5; border: 1px solid #ef4444; }
     .tray-name { font-size: 9px; font-weight: 800; color: #f1f5f9; }
     .tray-sub { font-size: 7.5px; font-weight: 700; color: #94a3b8; }
     .tray-item.ban .tray-sub { color: #fca5a5; }
     .conveyor-rollers {
-      margin-top: 8px; height: 8px; border-radius: 4px;
-      background: repeating-linear-gradient(90deg, #27333f 0px, #586c80 6px, #192129 12px, #0d1217 16px);
-      border: 1px solid #354452;
+      margin-top: 9px; height: 11px; border-radius: 5px;
+      background: repeating-linear-gradient(90deg, #13191f 0px, #4e6073 4px, #7b90a6 8px, #2b3642 13px, #0b0f13 17px);
+      border: 1px solid #3a4958; box-shadow: inset 0 2px 3px rgba(255,255,255,0.2), 0 3px 6px rgba(0,0,0,0.7);
     }
   </style>
 </head>
 <body>
   <div class="app-shell">
-    <!-- 1. X-Ray 캐리어 뷰포트 -->
     <div class="viewport-card">
       <div class="luggage-stage">
         <div class="luggage-wrapper">
@@ -260,7 +240,6 @@
       </div>
     </div>
 
-    <!-- 2. 공항 스플릿 플랩 전광판 -->
     <div>
       <div class="section-title">Mechanical Airport Split-Flap Departure Board</div>
       <div class="board-card">
@@ -306,7 +285,6 @@
       </div>
     </div>
 
-    <!-- 3. 게이트 구출 입체 수하물 택 (네온 SVG 아이콘 적용) -->
     <div>
       <div class="section-title">GATE RESCUE - Airline Baggage Tag Switches</div>
       <div class="tags-grid">
@@ -315,11 +293,9 @@
           <div class="tag-barcode"></div>
           <div class="tag-body">
             <div style="display:flex; align-items:center; gap:6px;">
-              <div class="tag-icon-box">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
-                </svg>
-              </div>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(52,211,153,0.28)" stroke="#34d399" stroke-width="1.6" stroke-linejoin="round">
+                <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
+              </svg>
               <div class="tag-title">Wear Jacket<br/><span style="color:#94a3b8;font-size:10px;">(-1.2kg)</span></div>
             </div>
             <span class="tag-stamp" id="stampJacket">TRY</span>
@@ -331,11 +307,9 @@
           <div class="tag-barcode"></div>
           <div class="tag-body">
             <div style="display:flex; align-items:center; gap:6px;">
-              <div class="tag-icon-box">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38d2f2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="4" width="18" height="12" rx="2" ry="2"/><line x1="2" y1="20" x2="22" y2="20"/>
-                </svg>
-              </div>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(56,210,242,0.28)" stroke="#38d2f2" stroke-width="1.6" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20l-2-4H4l-2 4z"/>
+              </svg>
               <div class="tag-title">Move Laptop<br/><span style="color:#94a3b8;font-size:10px;">(-1.5kg)</span></div>
             </div>
             <span class="tag-stamp" id="stampLaptop">TRY</span>
@@ -344,22 +318,21 @@
       </div>
     </div>
 
-    <!-- 4. 디지털 캘리퍼스 슬라이더 -->
     <div>
       <div class="section-title">Airport Digital Caliper &amp; Scale Setup</div>
       <div class="caliper-card">
         <div class="brand-row">
-          <button type="button" class="brand-btn active" data-h="55" data-w="40" data-d="20">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#38d2f2" stroke-width="2"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3"/></svg> Rimowa
+          <button type="button" class="brand-btn active" data-h="55" data-w="37" data-d="22">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="rgba(148,163,184,0.35)" stroke="#cbd5e1" stroke-width="1.8"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3M9 10v7M15 10v7"/></svg> Rimowa
           </button>
-          <button type="button" class="brand-btn" data-h="55" data-w="36" data-d="22">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3"/></svg> Samsonite
+          <button type="button" class="brand-btn" data-h="55" data-w="40" data-d="20">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="rgba(148,163,184,0.35)" stroke="#cbd5e1" stroke-width="1.8"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3M9 10v7M15 10v7"/></svg> Samsonite
           </button>
-          <button type="button" class="brand-btn" data-h="55" data-w="37" data-d="22">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3"/></svg> Xiaomi
+          <button type="button" class="brand-btn" data-h="55" data-w="38" data-d="22">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="rgba(249,115,22,0.35)" stroke="#fb923c" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 16V9h5v7M16 9v7"/></svg> Xiaomi
           </button>
           <button type="button" class="brand-btn" data-h="54" data-w="37" data-d="23">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3"/></svg> Muji
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="rgba(148,163,184,0.35)" stroke="#cbd5e1" stroke-width="1.8"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3"/></svg> Muji
           </button>
         </div>
         <div class="caliper-row">
@@ -380,34 +353,34 @@
       </div>
     </div>
 
-    <!-- 5. 하단 3D 원근 보안 검색 트레이 + 안전 사선 띠 + 네온 SVG -->
     <div>
       <div class="section-title">X-Ray Conveyor Security Tray</div>
       <div class="tray-outer">
-        <div class="hazard-stripe"></div>
+        <span class="tray-rivet rivet-l"></span>
+        <span class="tray-rivet rivet-r"></span>
         <div class="tray-inner">
           <div class="tray-grid">
             <div class="tray-item">
               <span class="tray-badge tb-ok">✓</span>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="1.8"><rect x="7" y="4" width="10" height="17" rx="2"/><line x1="10" y1="2" x2="14" y2="2"/><path d="M12 9v6M9 12h6"/></svg>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(52,211,153,0.3)" stroke="#34d399" stroke-width="1.6"><rect x="7" y="4" width="10" height="17" rx="2"/><line x1="10" y1="2" x2="14" y2="2"/><path d="M12 9v6M9 12h6"/></svg>
               <span class="tray-name">Power Bank</span>
               <span class="tray-sub">Cabin Only</span>
             </div>
             <div class="tray-item">
               <span class="tray-badge tb-ok">✓</span>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#38d2f2" stroke-width="1.8"><path d="M9 3h6v3H9zM7 8h10l1 13H6L7 8z"/></svg>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(56,210,242,0.3)" stroke="#38d2f2" stroke-width="1.6"><path d="M9 3h6v3H9zM7 8h10l1 13H6L7 8z"/></svg>
               <span class="tray-name">Liquids</span>
               <span class="tray-sub">100ml Max</span>
             </div>
             <div class="tray-item warn">
               <span class="tray-badge tb-warn">!</span>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="1.8"><rect x="7" y="10" width="10" height="11" rx="1.5"/><path d="M12 3c1.5 2 2 3.5 0 5-2-1.5-1.5-3 0-5z"/></svg>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(251,191,36,0.3)" stroke="#fbbf24" stroke-width="1.6"><rect x="7" y="10" width="10" height="11" rx="1.5"/><path d="M12 3c1.5 2 2 3.5 0 5-2-1.5-1.5-3 0-5z"/></svg>
               <span class="tray-name">Lighter</span>
               <span class="tray-sub">1 Max</span>
             </div>
             <div class="tray-item ban">
               <span class="tray-badge tb-ban">✕</span>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="1.8"><path d="M4 17h12l4-6H8l-4 6z"/><line x1="4" y1="4" x2="20" y2="20"/></svg>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(248,113,113,0.3)" stroke="#f87171" stroke-width="1.6"><path d="M4 17h12l4-6H8l-4 6z"/><line x1="4" y1="4" x2="20" y2="20"/></svg>
               <span class="tray-name">Cordless Iron</span>
               <span class="tray-sub">NO CABIN</span>
             </div>
@@ -421,38 +394,18 @@
     const BASE_H = 55, BASE_W = 40, BASE_D = 20, BASE_KG = 8.2;
     let jacketOut = false, laptopOut = false;
 
-    const rangeH = document.getElementById('rangeH');
-    const rangeW = document.getElementById('rangeW');
-    const rangeD = document.getElementById('rangeD');
-    const valH = document.getElementById('valH');
-    const valW = document.getElementById('valW');
-    const valD = document.getElementById('valD');
-
-    const layerFront = document.getElementById('layerFront');
-    const layerSide = document.getElementById('layerSide');
-    const maskContainer = document.getElementById('maskContainer');
-
-    const livePill = document.getElementById('livePill');
-    const leg1Badge = document.getElementById('leg1Badge');
-    const leg2Badge = document.getElementById('leg2Badge');
-    const kaStatus = document.getElementById('kaStatus');
-    const akStatus = document.getElementById('akStatus');
-
-    const tagJacket = document.getElementById('tagJacket');
-    const tagLaptop = document.getElementById('tagLaptop');
-    const stampJacket = document.getElementById('stampJacket');
-    const stampLaptop = document.getElementById('stampLaptop');
-    const maskJacket = document.getElementById('maskJacket');
-    const maskLaptop = document.getElementById('maskLaptop');
+    const rangeH = document.getElementById('rangeH'), rangeW = document.getElementById('rangeW'), rangeD = document.getElementById('rangeD');
+    const valH = document.getElementById('valH'), valW = document.getElementById('valW'), valD = document.getElementById('valD');
+    const layerFront = document.getElementById('layerFront'), layerSide = document.getElementById('layerSide'), maskContainer = document.getElementById('maskContainer');
+    const livePill = document.getElementById('livePill'), leg1Badge = document.getElementById('leg1Badge'), leg2Badge = document.getElementById('leg2Badge');
+    const kaStatus = document.getElementById('kaStatus'), akStatus = document.getElementById('akStatus');
+    const tagJacket = document.getElementById('tagJacket'), tagLaptop = document.getElementById('tagLaptop');
+    const stampJacket = document.getElementById('stampJacket'), stampLaptop = document.getElementById('stampLaptop');
+    const maskJacket = document.getElementById('maskJacket'), maskLaptop = document.getElementById('maskLaptop');
 
     function updateAll() {
-      const h = Number(rangeH.value);
-      const w = Number(rangeW.value);
-      const d = Number(rangeD.value);
-
-      valH.textContent = `${h} cm`;
-      valW.textContent = `${w} cm`;
-      valD.textContent = `${d} cm`;
+      const h = Number(rangeH.value), w = Number(rangeW.value), d = Number(rangeD.value);
+      valH.textContent = `${h} cm`; valW.textContent = `${w} cm`; valD.textContent = `${d} cm`;
 
       const scaleY = 1 + ((h - BASE_H) / BASE_H) * 0.35;
       const scaleW = 1 + ((w - BASE_W) / BASE_W) * 0.35;
@@ -502,24 +455,14 @@
     rangeH.addEventListener('input', updateAll);
     rangeW.addEventListener('input', updateAll);
     rangeD.addEventListener('input', updateAll);
-
-    tagJacket.addEventListener('click', () => {
-      jacketOut = !jacketOut;
-      updateAll();
-    });
-
-    tagLaptop.addEventListener('click', () => {
-      laptopOut = !laptopOut;
-      updateAll();
-    });
+    tagJacket.addEventListener('click', () => { jacketOut = !jacketOut; updateAll(); });
+    tagLaptop.addEventListener('click', () => { laptopOut = !laptopOut; updateAll(); });
 
     document.querySelectorAll('.brand-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.brand-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        rangeH.value = btn.dataset.h;
-        rangeW.value = btn.dataset.w;
-        rangeD.value = btn.dataset.d;
+        rangeH.value = btn.dataset.h; rangeW.value = btn.dataset.w; rangeD.value = btn.dataset.d;
         updateAll();
       });
     });
