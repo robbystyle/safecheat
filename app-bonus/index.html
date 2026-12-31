@@ -524,7 +524,7 @@
     </div>
     <div class="scanner-row">
       <div class="scanner-input-wrap">
-        <input type="text" class="scanner-input" id="scanInput" placeholder="Paste ad text or promo URL (text gives best trap detection)..." />
+        <input type="text" class="scanner-input" id="scanInput" placeholder="Paste promo text, fine print, or deal URL..." />
         <button type="button" class="btn-clear-scan" id="clearScanBtn" aria-label="Clear input">✕</button>
       </div>
       <button type="button" class="btn-scan" id="scanBtn">Scan Deal</button>
@@ -871,6 +871,11 @@
     }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
+      list = list.filter((ev) => {
+        const hay = `${ev.title || ''} ${ev.summary || ''} ${ev.reward_badge || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
     const TIER_RANK = {
       TIER_1_DIRECT: 3,
       TIER_2_GPT: 2,
