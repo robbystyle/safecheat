@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="en" dir="ltr">
 <head>
@@ -89,6 +88,8 @@
   .slider-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 10px; }
   .slider-meta { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; margin-bottom: 8px; }
   input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+  .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; padding: 13px; border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 10px; }
+  .btn-primary:hover { background: var(--primary-dark); }
   .status-wrap { text-align: center; margin-bottom: 14px; }
   .status-pill { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 0.85rem; margin-bottom: 6px; }
   .status-ok { background: var(--ok-bg); color: var(--ok); }
@@ -199,6 +200,8 @@
         <input type="range" id="staySlider" min="1" max="120" value="14">
       </div>
     </div>
+
+    <button type="button" class="btn-primary" id="simBtn">Simulate Stay Days</button>
   </section>
 
   <section class="card" id="resultCard">
@@ -513,7 +516,19 @@ function countInWindow(endMs, windowDays, pastSet, planStart, planEnd) {
   return count;
 }
 
+function syncSliderMax() {
+  const val = document.getElementById('ruleSelect').value;
+  const slider = document.getElementById('staySlider');
+  if (val === '180/365_uk') {
+    slider.max = 180;
+  } else {
+    slider.max = 120;
+    if (Number(slider.value) > 120) slider.value = 120;
+  }
+}
+
 function simulate() {
+  syncSliderMax();
   const { maxStay, windowDays } = getRuleLimits();
   const pastSet = buildPastSet();
   const planEntryMs = toUTC(document.getElementById('planEntry').value) || todayMs;
@@ -522,14 +537,26 @@ function simulate() {
 
   document.getElementById('planExitText').textContent = `${fmtDate(planExitMs)} (${stayLen} ${t.days})`;
 
-  const usedAtExit = countInWindow(planExitMs, windowDays, pastSet, planEntryMs, planExitMs);
-  const remain = Math.max(0, maxStay - usedAtExit);
-  const overDays = Math.max(0, usedAtExit - maxStay);
+  let maxUsedInTrip = 0;
+  for (let d = planEntryMs; d <= planExitMs; d += DAY_MS) {
+    const usedOnDay = countInWindow(d, windowDays, pastSet, planEntryMs, planExitMs);
+    if (usedOnDay > maxUsedInTrip) maxUsedInTrip = usedOnDay;
+  }
+
+  const remain = Math.max(0, maxStay - maxUsedInTrip);
+  const overDays = Math.max(0, maxUsedInTrip - maxStay);
 
   let maxLegalExit = null;
   for (let k = 0; k < 200; k++) {
     const testExit = addDays(planEntryMs, k);
-    if (countInWindow(testExit, windowDays, pastSet, planEntryMs, testExit) <= maxStay) {
+    let ok = true;
+    for (let d = planEntryMs; d <= testExit; d += DAY_MS) {
+      if (countInWindow(d, windowDays, pastSet, planEntryMs, testExit) > maxStay) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) {
       maxLegalExit = testExit;
     } else {
       break;
@@ -554,7 +581,7 @@ function simulate() {
     ? t.ok_sub
     : `${t.over_sub} ${overDays} ${t.days}`;
 
-  document.getElementById('statUsed').textContent = `${usedAtExit} / ${maxStay}`;
+  document.getElementById('statUsed').textContent = `${maxUsedInTrip} / ${maxStay}`;
   document.getElementById('statRemain').textContent = `${remain} ${t.days}`;
   document.getElementById('statMaxExit').textContent = maxLegalExit ? fmtDate(maxLegalExit) : '—';
   document.getElementById('statReentry').textContent = nextReentry;
@@ -582,6 +609,10 @@ function simulate() {
   }
 }
 
+document.getElementById('simBtn').onclick = () => {
+  simulate();
+  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
 document.getElementById('staySlider').addEventListener('input', simulate);
 document.getElementById('planEntry').addEventListener('change', simulate);
 document.getElementById('ruleSelect').addEventListener('change', simulate);
