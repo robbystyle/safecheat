@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>캐리어 3축 독립 변형 (찌그러짐 방지 최종본)</title>
+  <title>X-ray 아이템 빼기/넣기 테스트</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     body {
@@ -15,12 +15,29 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
-      gap: 24px;
+      gap: 20px;
     }
 
     h1 { font-size: 18px; color: #38bdf8; }
 
-    /* 캐리어 무대 영역 (원본 이미지 배경색과 일치시켜 경계선 제거) */
+    /* 무게 상태 배지 */
+    .weight-pill {
+      background: #0f1e2e;
+      border: 1px solid #1e3a5f;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #38bdf8;
+      transition: all 0.25s ease;
+    }
+    .weight-pill.is-over {
+      border-color: #ef4444;
+      color: #fca5a5;
+      background: rgba(127, 29, 29, 0.35);
+    }
+
+    /* 캐리어 무대 */
     .stage {
       position: relative;
       width: 320px;
@@ -29,174 +46,209 @@
       border: 1px solid #1e293b;
       border-radius: 16px;
       overflow: hidden;
+    }
+
+    .luggage-img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    /* 물건 가림막(마스크) 공통 스타일 */
+    .item-mask {
+      position: absolute;
+      /* 원본 캐리어 내부 배경과 자연스럽게 섞이는 반투명 어두운 유리 효과 */
+      background: radial-gradient(ellipse at center, rgba(10, 24, 38, 0.92) 45%, rgba(10, 24, 38, 0.4) 80%, transparent 100%);
+      backdrop-filter: blur(2px);
+      border-radius: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
       display: flex;
       align-items: center;
       justify-content: center;
     }
 
-    .luggage-wrapper {
-      position: relative;
-      width: 100%;
-      height: 100%;
+    /* 물건이 빠졌을 때(active) 가림막이 켜지면서 해당 아이템만 흐리게 가림 */
+    .item-mask.removed {
+      opacity: 1;
+      transform: scale(0.96);
     }
 
-    .luggage-layer {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      pointer-events: none;
-      will-change: transform;
+    .removed-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #38bdf8;
+      background: rgba(7, 16, 24, 0.85);
+      border: 1px dashed #38bdf8;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.3px;
     }
 
-    /* 1) 앞면 영역 (경계선을 60%로 미세 이동해 지퍼 겹침 방지) */
-    .layer-front {
-      clip-path: polygon(0% 0%, 60% 0%, 60% 100%, 0% 100%);
-      transform-origin: 60% 55%;
+    /* 1) 보라색 노트북 위치 좌표 */
+    .mask-laptop {
+      top: 34%;
+      left: 35%;
+      width: 28%;
+      height: 21%;
+      transform: skewY(14deg);
+    }
+    .mask-laptop.removed {
+      transform: skewY(14deg) scale(0.96);
     }
 
-    /* 2) 옆면 영역 (우측 하단 마크 제외하고 자르기) */
-    .layer-side {
-      clip-path: polygon(60% 0%, 100% 0%, 100% 88%, 85% 88%, 85% 100%, 60% 100%);
-      transform-origin: 60% 55%;
-      mix-blend-mode: lighten;
+    /* 2) 초록색 셔츠(재킷) 위치 좌표 */
+    .mask-jacket {
+      top: 52%;
+      left: 26%;
+      width: 28%;
+      height: 14%;
+      transform: rotate(-8deg);
+    }
+    .mask-jacket.removed {
+      transform: rotate(-8deg) scale(0.96);
     }
 
-    .controls {
+    /* 3) 분홍색 신발 위치 좌표 (보너스 테스트용) */
+    .mask-shoes {
+      top: 57%;
+      left: 44%;
+      width: 20%;
+      height: 13%;
+    }
+
+    /* 게이트 구출 토글 스위치 영역 */
+    .rescue-panel {
       width: 100%;
       max-width: 360px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .rescue-btn {
       background: #111c28;
       border: 1px solid #1e293b;
-      border-radius: 16px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .control-item {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .control-header {
-      display: flex;
-      justify-content: space-between;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .control-header span:last-child {
-      color: #38bdf8;
-    }
-
-    input[type="range"] {
-      width: 100%;
-      accent-color: #38bdf8;
-      cursor: pointer;
-    }
-
-    .btn-reset {
-      margin-top: 4px;
-      padding: 10px;
-      border: 1px solid #334155;
-      background: #1e293b;
+      border-radius: 14px;
+      padding: 12px;
       color: #e2e8f0;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 700;
+      text-align: left;
       cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: all 0.2s ease;
     }
-    .btn-reset:hover { background: #334155; }
+    .rescue-btn:hover { border-color: #38bdf8; }
+    .rescue-btn.active {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: #10b981;
+    }
+
+    .rescue-title { font-size: 13px; font-weight: 800; }
+    .rescue-sub { font-size: 11.5px; color: #94a3b8; }
+    .rescue-status {
+      margin-top: 4px;
+      align-self: flex-end;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: #94a3b8;
+    }
+    .rescue-btn.active .rescue-status {
+      background: #10b981;
+      color: #052e16;
+    }
   </style>
 </head>
 <body>
 
-  <h1>🧳 캐리어 3축 독립 변형 (찌그러짐 방지)</h1>
+  <h1>🧳 X-ray 물건 빼기/넣기 테스트</h1>
+
+  <div class="weight-pill is-over" id="weightPill">
+    현재 무게: 8.2 kg (7kg 초과!)
+  </div>
 
   <div class="stage">
-    <div class="luggage-wrapper">
-      <img src="bag.jpg" alt="캐리어 앞면" class="luggage-layer layer-front" id="layerFront" />
-      <img src="bag.jpg" alt="캐리어 옆면" class="luggage-layer layer-side" id="layerSide" />
+    <img src="bag.jpg" alt="X-ray 캐리어" class="luggage-img" />
+
+    <!-- 각 물건 위치에 맞춘 가림막 레이어 -->
+    <div class="item-mask mask-laptop" id="maskLaptop">
+      <span class="removed-tag">LAPTOP OUT</span>
+    </div>
+    <div class="item-mask mask-jacket" id="maskJacket">
+      <span class="removed-tag">JACKET OUT</span>
     </div>
   </div>
 
-  <div class="controls">
-    <div class="control-item">
-      <div class="control-header">
-        <span>높이 (Height)</span>
-        <span id="valH">55 cm</span>
-      </div>
-      <input type="range" id="rangeH" min="40" max="70" value="55" />
-    </div>
+  <div class="rescue-panel">
+    <button type="button" class="rescue-btn" id="btnLaptop">
+      <span class="rescue-title">💻 노트북 꺼내기</span>
+      <span class="rescue-sub">백팩/손으로 이동 (-1.5kg)</span>
+      <span class="rescue-status" id="statusLaptop">TRY</span>
+    </button>
 
-    <div class="control-item">
-      <div class="control-header">
-        <span>가로 폭 (Width)</span>
-        <span id="valW">40 cm</span>
-      </div>
-      <input type="range" id="rangeW" min="25" max="55" value="40" />
-    </div>
-
-    <div class="control-item">
-      <div class="control-header">
-        <span>깊이/두께 (Depth)</span>
-        <span id="valD">20 cm</span>
-      </div>
-      <input type="range" id="rangeD" min="12" max="35" value="20" />
-    </div>
-
-    <button type="button" class="btn-reset" id="btnReset">기본 규격으로 초기화 (55×40×20cm)</button>
+    <button type="button" class="rescue-btn" id="btnJacket">
+      <span class="rescue-title">🧥 재킷 꺼내 입기</span>
+      <span class="rescue-sub">기내 탑승 시 착용 (-1.2kg)</span>
+      <span class="rescue-status" id="statusJacket">TRY</span>
+    </button>
   </div>
 
   <script>
-    const rangeH = document.getElementById('rangeH');
-    const rangeW = document.getElementById('rangeW');
-    const rangeD = document.getElementById('rangeD');
+    const BASE_WEIGHT = 8.2;
+    const LIMIT_WEIGHT = 7.0;
 
-    const valH = document.getElementById('valH');
-    const valW = document.getElementById('valW');
-    const valD = document.getElementById('valD');
+    let laptopRemoved = false;
+    let jacketRemoved = false;
 
-    const layerFront = document.getElementById('layerFront');
-    const layerSide = document.getElementById('layerSide');
+    const weightPill = document.getElementById('weightPill');
+    const maskLaptop = document.getElementById('maskLaptop');
+    const maskJacket = document.getElementById('maskJacket');
+    const btnLaptop = document.getElementById('btnLaptop');
+    const btnJacket = document.getElementById('btnJacket');
+    const statusLaptop = document.getElementById('statusLaptop');
+    const statusJacket = document.getElementById('statusJacket');
 
-    const BASE_H = 55;
-    const BASE_W = 40;
-    const BASE_D = 20;
+    function updateState() {
+      let current = BASE_WEIGHT;
+      if (laptopRemoved) current -= 1.5;
+      if (jacketRemoved) current -= 1.2;
+      current = Math.max(0, Number(current.toFixed(1)));
 
-    function updateLuggage() {
-      const h = Number(rangeH.value);
-      const w = Number(rangeW.value);
-      const d = Number(rangeD.value);
+      maskLaptop.classList.toggle('removed', laptopRemoved);
+      btnLaptop.classList.toggle('active', laptopRemoved);
+      statusLaptop.textContent = laptopRemoved ? 'APPLIED ✓' : 'TRY';
 
-      valH.textContent = `${h} cm`;
-      valW.textContent = `${w} cm`;
-      valD.textContent = `${d} cm`;
+      maskJacket.classList.toggle('removed', jacketRemoved);
+      btnJacket.classList.toggle('active', jacketRemoved);
+      statusJacket.textContent = jacketRemoved ? 'APPLIED ✓' : 'TRY';
 
-      // 치수 변화폭의 35~40%만 시각적으로 반영해 바퀴·로고 찌그러짐 차단
-      const scaleY = 1 + ((h - BASE_H) / BASE_H) * 0.35;
-      const scaleW = 1 + ((w - BASE_W) / BASE_W) * 0.35;
-      const scaleD = 1 + ((d - BASE_D) / BASE_D) * 0.40;
-
-      layerFront.style.transform = `scale(${scaleW}, ${scaleY})`;
-      layerSide.style.transform = `scale(${scaleD}, ${scaleY})`;
+      if (current <= LIMIT_WEIGHT) {
+        weightPill.classList.remove('is-over');
+        weightPill.textContent = `현재 무게: ${current} kg (통과 PASS ✓)`;
+      } else {
+        weightPill.classList.add('is-over');
+        const over = (current - LIMIT_WEIGHT).toFixed(1);
+        weightPill.textContent = `현재 무게: ${current} kg (+${over}kg 초과!)`;
+      }
     }
 
-    rangeH.addEventListener('input', updateLuggage);
-    rangeW.addEventListener('input', updateLuggage);
-    rangeD.addEventListener('input', updateLuggage);
-
-    document.getElementById('btnReset').addEventListener('click', () => {
-      rangeH.value = BASE_H;
-      rangeW.value = BASE_W;
-      rangeD.value = BASE_D;
-      updateLuggage();
+    btnLaptop.addEventListener('click', () => {
+      laptopRemoved = !laptopRemoved;
+      updateState();
     });
 
-    updateLuggage();
+    btnJacket.addEventListener('click', () => {
+      jacketRemoved = !jacketRemoved;
+      updateState();
+    });
+
+    updateState();
   </script>
 </body>
 </html>
