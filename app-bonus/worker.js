@@ -2,7 +2,7 @@
  * DealScanner - Global Consumer-Defense Deal & Freebie Scanner Worker
  * - SSR for index.html (Fast LCP + SEO)
  * - Scheduled Cron: RSS Feeds (dedupe + round-robin + slice(0, 15))
- * - AI Fact-Check & Summary: gemini-3.5-flash-lite with 503 fallback & AI Gateway support
+ * - AI Fact-Check & Summary: OpenRouter (Gemini) with Google AI Studio fallback & 503 retry
  * - Vote Toggle API: POST /api/vote (add | remove | switch)
  * - Live Scan API: POST /api/scan
  */
@@ -12,6 +12,8 @@ const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRK
 const DEFAULT_WEBAPP_BASE_URL = "https://bonus.tapifykit.com";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODEL = "gemini-3-flash-preview";
+const OPENROUTER_MODEL = "google/gemini-2.5-flash-lite";
+const OPENROUTER_FALLBACK_MODEL = "google/gemini-3-flash-preview";
 const MAX_DAILY_HOT_DEALS = 8; // 하루 자동 게시 Hot Deals 상한 (5~10건)
 
 // 승인된 상점 도메인별 딥링크 규칙표 (나중에 승인된 도메인 규칙만 추가하세요)
@@ -458,14 +460,50 @@ async function fetchExistingUrlsSet(env) {
   return urlSet;
 }
 
-async function callGemini(model, promptText, apiKey, aiGatewayUrl, aiGatewayToken) {
-  const baseUrl = String(aiGatewayUrl || "").trim().replace(/\/$/, "")
-    || "https://generativelanguage.googleapis.com";
+/**
+ * 마크다운 코드블록(```json ... ```)이 섞인 AI 응답 문자열을 안전하게 정리해 JSON으로 파싱합니다.
+ */
+function safeParseJsonResponse(rawText) {
+  let cleaned = String(rawText || "{}").trim();
+  const codeBlockMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (codeBlockMatch) {
+    cleaned = codeBlockMatch[1].trim();
+  }
+  return JSON.parse(cleaned || "{}");
+}
+
+/**
+ * Gemini 모델 호출 헬퍼
+ * - env.OPENROUTER_API_KEY가 있으면 OpenRouter Chat Completions API로 호출 (한국 IP 지역 차단 우회)
+ * - 없으면 기존 Google AI Studio (또는 AI Gateway) 엔드포인트로 폴백 호출
+ */
+async function callGemini(model, promptText, env) {
+  const openRouterKey = (env.OPENROUTER_API_KEY || "").trim();
+  if (openRouterKey) {
+    return fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${openRouterKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "https://bonus.tapifykit.com",
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: promptText }],
+        temperature: 0.2,
+        response_format: { type: "json_object" },
+      }),
+    });
+  }
+
+  const apiKey = (env.GEMINI_API_KEY || "").trim();
+  const aiGatewayUrl = (env.AI_GATEWAY_URL || "").trim();
+  const aiGatewayToken = (env.AI_GATEWAY_TOKEN || "").trim();
+  const baseUrl = aiGatewayUrl.replace(/\/$/, "") || "https://generativelanguage.googleapis.com";
   const geminiUrl = `${baseUrl}/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const headers = { "Content-Type": "application/json" };
-  const token = String(aiGatewayToken || "").trim();
-  if (token) {
-    headers["cf-aig-authorization"] = `Bearer ${token}`;
+  if (aiGatewayToken) {
+    headers["cf-aig-authorization"] = `Bearer ${aiGatewayToken}`;
   }
   return fetch(geminiUrl, {
     method: "POST",
@@ -481,10 +519,13 @@ async function callGemini(model, promptText, apiKey, aiGatewayUrl, aiGatewayToke
 }
 
 async function analyzeItemWithGemini(item, env) {
-  const apiKey = (env.GEMINI_API_KEY || "").trim();
-  if (!apiKey) throw new Error("GEMINI_API_KEY 환경변수가 없습니다.");
-  const aiGatewayUrl = (env.AI_GATEWAY_URL || "").trim();
-  const aiGatewayToken = (env.AI_GATEWAY_TOKEN || "").trim();
+  const openRouterKey = (env.OPENROUTER_API_KEY || "").trim();
+  const geminiKey = (env.GEMINI_API_KEY || "").trim();
+  if (!openRouterKey && !geminiKey) {
+    throw new Error("OPENROUTER_API_KEY 또는 GEMINI_API_KEY 환경변수가 없습니다.");
+  }
+
+  const useOpenRouter = Boolean(openRouterKey);
 
   const systemPrompt = `You are a strict consumer-defense fact-checker and monetization curator for "DealScanner", a global English web app that cuts through marketing hype ("Up to $100") and exposes hidden catches.
 
@@ -551,23 +592,26 @@ Return strictly valid JSON:
   const userContent = `Source: ${item.source}\nOriginal Title: ${item.title}\nOriginal URL: ${item.link}\nContent: ${item.description}`;
   const promptText = `${systemPrompt}\n\n---\n${userContent}`;
 
-  let usedModel = GEMINI_MODEL;
-  let resp = await callGemini(usedModel, promptText, apiKey, aiGatewayUrl, aiGatewayToken);
+  let usedModel = useOpenRouter ? OPENROUTER_MODEL : GEMINI_MODEL;
+  let resp = await callGemini(usedModel, promptText, env);
 
   // 503 과부하 시 폴백 모델로 1회 재시도
   if (resp.status === 503) {
-    usedModel = GEMINI_FALLBACK_MODEL;
-    resp = await callGemini(usedModel, promptText, apiKey, aiGatewayUrl, aiGatewayToken);
+    usedModel = useOpenRouter ? OPENROUTER_FALLBACK_MODEL : GEMINI_FALLBACK_MODEL;
+    resp = await callGemini(usedModel, promptText, env);
   }
 
   if (!resp.ok) {
     const errText = await resp.text();
-    throw new Error(`Gemini API 오류 [모델:${usedModel}] (${resp.status}): ${errText.slice(0, 200)}`);
+    const providerLabel = useOpenRouter ? "OpenRouter" : "Gemini";
+    throw new Error(`${providerLabel} API 오류 [모델:${usedModel}] (${resp.status}): ${errText.slice(0, 200)}`);
   }
 
   const data = await resp.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-  return JSON.parse(rawText);
+  const rawText = useOpenRouter
+    ? (data?.choices?.[0]?.message?.content || "{}")
+    : (data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+  return safeParseJsonResponse(rawText);
 }
 
 async function runCrawlPipeline(env) {
@@ -755,7 +799,7 @@ async function runCrawlPipeline(env) {
 
   return {
     ok: true,
-    model: GEMINI_MODEL,
+    model: (env.OPENROUTER_API_KEY || "").trim() ? OPENROUTER_MODEL : GEMINI_MODEL,
     candidates: fetchedItems.length,
     processed: batch.length,
     saved: savedCount,
