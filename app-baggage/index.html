@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>공항 수하물 규격 시뮬레이터 (시안 정밀 재현)</title>
+  <title>공항 수하물 규격 시뮬레이터 (최종 완성본)</title>
   <style>
     :root {
       --bg-outer: #0d1216;
@@ -15,7 +15,7 @@
       --text-sub: #94a3b8;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg-outer); color: var(--text-main); display: flex; justify-content: center; padding: 10px; min-height: 100vh; }
+    body { background: var(--bg-outer); color: var(--text-main); display: flex; justify-content: center; padding: 10px; min-height: 100vh; overflow-x: hidden; }
     .app-shell {
       width: 100%; max-width: 412px;
       background: linear-gradient(180deg, #182027 0%, #11171d 100%);
@@ -24,21 +24,21 @@
       box-shadow: 0 25px 60px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.12);
     }
 
-    /* 1. 상단 X-ray 캐리어 뷰포트 */
+    /* 1. 상단 X-ray 캐리어 뷰포트 (높이 고정으로 UI 밀림 차단) */
     .viewport-card {
-      position: relative;
+      position: relative; height: 355px;
       background: radial-gradient(circle at 50% 44%, #122432 0%, #081118 68%, #131b22 100%);
       border: 1px solid #2b3844; border-radius: 20px;
-      padding: 8px 8px 14px; display: flex; flex-direction: column; align-items: center;
+      padding: 8px 8px 12px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
       box-shadow: inset 0 2px 14px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.08);
     }
-    .luggage-stage { position: relative; width: 240px; height: 270px; }
+    .luggage-stage { position: relative; width: 235px; height: 265px; flex-shrink: 0; }
     .luggage-wrapper { position: relative; width: 100%; height: 100%; }
-    .luggage-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 0.25s ease; mix-blend-mode: lighten; }
+    .luggage-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 0.22s ease; mix-blend-mode: lighten; }
     .layer-front { clip-path: polygon(0% 0%, 60% 0%, 60% 100%, 0% 100%); transform-origin: 60% 55%; }
     .layer-side { clip-path: polygon(60% 0%, 100% 0%, 100% 86%, 84% 86%, 84% 100%, 60% 100%); transform-origin: 60% 55%; }
 
-    .mask-container { position: absolute; inset: 0; pointer-events: none; transform-origin: 60% 55%; transition: transform 0.25s ease; }
+    .mask-container { position: absolute; inset: 0; pointer-events: none; transform-origin: 60% 55%; transition: transform 0.22s ease; }
     .item-mask { position: absolute; background: radial-gradient(ellipse at center, rgba(10, 21, 32, 0.94) 55%, rgba(10, 21, 32, 0.45) 85%, transparent 100%); backdrop-filter: blur(2px); border-radius: 10px; opacity: 0; transition: opacity 0.3s ease; display: flex; align-items: center; justify-content: center; }
     .item-mask.removed { opacity: 1; }
     .removed-badge { font-size: 9px; font-weight: 800; color: var(--cyan); background: rgba(9, 18, 26, 0.9); border: 1px dashed var(--cyan); padding: 2px 6px; border-radius: 4px; }
@@ -46,14 +46,14 @@
     .mask-jacket { top: 52%; left: 25%; width: 29%; height: 14%; transform: rotate(-8deg); }
 
     .live-pill {
-      margin-top: -8px; z-index: 5;
+      z-index: 5; min-width: 215px; text-align: center;
       background: linear-gradient(180deg, #1b3142 0%, #101e29 100%);
       border: 1.5px solid var(--cyan);
       box-shadow: 0 0 16px rgba(56, 210, 242, 0.35), inset 0 1px 0 rgba(255,255,255,0.2);
-      border-radius: 999px; padding: 6px 18px; font-size: 13.5px; font-weight: 800; color: #e0f7ff;
+      border-radius: 999px; padding: 5px 16px; font-size: 13px; font-weight: 800; color: #e0f7ff;
     }
-    .legs-row { margin-top: 10px; display: flex; gap: 6px; width: 100%; justify-content: center; flex-wrap: wrap; }
-    .leg-badge { font-size: 10.5px; font-weight: 700; padding: 5px 10px; border-radius: 999px; border: 1px solid; box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
+    .legs-row { min-height: 28px; display: flex; gap: 6px; width: 100%; justify-content: center; align-items: center; }
+    .leg-badge { font-size: 10px; font-weight: 700; padding: 4px 9px; border-radius: 999px; border: 1px solid; box-shadow: 0 2px 6px rgba(0,0,0,0.4); white-space: nowrap; }
     .leg-pass { background: linear-gradient(180deg, rgba(16,185,129,0.22), rgba(16,185,129,0.08)); border-color: #10b981; color: #6ee7b7; }
     .leg-over { background: linear-gradient(180deg, rgba(239,68,68,0.25), rgba(239,68,68,0.1)); border-color: #ef4444; color: #fca5a5; }
     .section-title { font-size: 12px; font-weight: 800; color: #e2e8f0; margin-bottom: 7px; text-shadow: 0 1px 2px rgba(0,0,0,0.7); }
@@ -81,7 +81,7 @@
     .st-pass { background: linear-gradient(180deg, #1b4d3e, #12362b); color: #6ee7b7; border: 1px solid #2dd4bf; }
     .st-over { background: linear-gradient(180deg, #5c2124, #3d1518); color: #fca5a5; border: 1px solid #f87171; }
     .st-sel { background: linear-gradient(180deg, #1f5c49, #143f32); color: #a7f3d0; border: 1px solid #34d399; }
-    /* 3. GATE RESCUE - X-ray 회로 패턴 입체 수하물 택 */
+    /* 3. GATE RESCUE - 입체 수하물 택 + 3D 스트랩 SVG */
     .tags-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; }
     .luggage-tag {
       position: relative;
@@ -94,18 +94,13 @@
       box-shadow: 0 10px 18px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.18);
       transition: all 0.2s ease;
     }
-    .luggage-tag::before {
-      content: ""; position: absolute; top: -15px; left: 50%; transform: translateX(-50%);
-      width: 12px; height: 22px; border: 3px solid #0a0e12; border-radius: 999px;
-      box-shadow: 0 0 0 1px #475569;
-    }
-    .tag-hole {
-      position: absolute; top: 6px; left: 50%; transform: translateX(-50%);
-      width: 10px; height: 10px; border-radius: 50%;
-      background: #0d1217; border: 2px solid #586a7c; box-shadow: inset 0 1px 2px #000;
+    .tag-strap-svg {
+      position: absolute; top: -16px; left: 50%; transform: translateX(-50%);
+      width: 28px; height: 28px; pointer-events: none; z-index: 3;
+      filter: drop-shadow(0 3px 3px rgba(0,0,0,0.85));
     }
     .tag-barcode {
-      height: 8px; width: 58%; margin: 0 auto 9px; opacity: 0.45;
+      height: 8px; width: 58%; margin: 2px auto 9px; opacity: 0.45;
       background: repeating-linear-gradient(90deg, #cbd5e1 0px, #cbd5e1 2px, transparent 2px, transparent 4px, #cbd5e1 4px, #cbd5e1 5px, transparent 5px, transparent 8px);
     }
     .luggage-tag.active {
@@ -129,7 +124,7 @@
       border-color: #34d399; color: #a7f3d0;
     }
 
-    /* 4. 디지털 캘리퍼스 슬라이더 (장단 눈금 + 사다리꼴 발광 노브) */
+    /* 4. 디지털 캘리퍼스 슬라이더 (검은 날개 제거 + 왼쪽 네온 채움 + 드래그 화면 잠금) */
     .caliper-card {
       background: linear-gradient(180deg, #222b34 0%, #171e25 100%);
       border: 1px solid #354350; border-radius: 14px; padding: 11px;
@@ -160,14 +155,16 @@
     }
     input[type="range"].caliper-range {
       -webkit-appearance: none; width: 100%; height: 6px;
-      background: #10161c; border: 1px solid #2d3a46; border-radius: 3px; margin-top: 9px;
-      box-shadow: inset 0 1px 3px #000;
+      border-radius: 3px; margin-top: 9px; border: 1px solid #2d3a46;
+      background: linear-gradient(90deg, #38d2f2 0%, #38d2f2 var(--pct, 50%), #10161c var(--pct, 50%), #10161c 100%);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
+      touch-action: none;
     }
     input[type="range"].caliper-range::-webkit-slider-thumb {
-      -webkit-appearance: none; width: 18px; height: 24px;
-      clip-path: polygon(18% 0%, 82% 0%, 100% 100%, 0% 100%);
-      background: linear-gradient(90deg, #475569 0%, #475569 32%, #38d2f2 36%, #e0f7ff 50%, #38d2f2 64%, #475569 68%, #475569 100%);
-      box-shadow: 0 0 12px var(--cyan-glow);
+      -webkit-appearance: none; width: 12px; height: 22px; border-radius: 3px;
+      background: linear-gradient(180deg, #e0f7ff 0%, #38d2f2 50%, #0284c7 100%);
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 0 12px rgba(56, 210, 242, 0.75), 0 2px 5px rgba(0,0,0,0.9);
       cursor: pointer;
     }
     .digital-readout {
@@ -177,13 +174,14 @@
       box-shadow: inset 0 1px 4px rgba(0,0,0,0.8);
     }
 
-    /* 5. 하단 3D 원근 플라스틱 보안 검색 트레이 + 원통형 쇠파이프 롤러 */
+    /* 5. 하단 3D 플라스틱 보안 검색 트레이 + 하단 스테인리스 원통 파이프 롤러 벨트 */
+    .tray-wrapper { display: flex; flex-direction: column; }
     .tray-outer {
-      position: relative;
+      position: relative; z-index: 2;
       background: linear-gradient(180deg, #3c4854 0%, #242d36 35%, #192027 100%);
       border: 1px solid #566676; border-bottom: 4px solid #0d1115;
-      border-radius: 16px 16px 22px 22px; padding: 9px 9px 11px;
-      box-shadow: 0 12px 24px rgba(0,0,0,0.7), inset 0 2px 1px rgba(255,255,255,0.25);
+      border-radius: 16px 16px 18px 18px; padding: 9px;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.75), inset 0 2px 1px rgba(255,255,255,0.25);
     }
     .tray-rivet { position: absolute; top: 5px; width: 14px; height: 3px; border-radius: 2px; background: #141a20; box-shadow: 0 1px 0 rgba(255,255,255,0.2); }
     .rivet-l { left: 16px; }
@@ -213,10 +211,21 @@
     .tray-name { font-size: 9px; font-weight: 800; color: #f1f5f9; }
     .tray-sub { font-size: 7.5px; font-weight: 700; color: #94a3b8; }
     .tray-item.ban .tray-sub { color: #fca5a5; }
-    .conveyor-rollers {
-      margin-top: 9px; height: 11px; border-radius: 5px;
-      background: repeating-linear-gradient(90deg, #13191f 0px, #4e6073 4px, #7b90a6 8px, #2b3642 13px, #0b0f13 17px);
-      border: 1px solid #3a4958; box-shadow: inset 0 2px 3px rgba(255,255,255,0.2), 0 3px 6px rgba(0,0,0,0.7);
+
+    /* 바구니 바닥 아래 실제 스테인리스 파이프 롤러 베드 */
+    .conveyor-bed {
+      margin: -4px 6px 0; padding: 8px 10px 6px;
+      background: linear-gradient(180deg, #090d11 0%, #161d24 100%);
+      border: 1px solid #2b3743; border-top: none;
+      border-radius: 0 0 16px 16px;
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px;
+      box-shadow: inset 0 6px 10px rgba(0,0,0,0.95);
+    }
+    .steel-roller {
+      height: 14px; border-radius: 4px;
+      background: linear-gradient(90deg, #1e2730 0%, #64748b 30%, #cbd5e1 48%, #475569 75%, #161d24 100%);
+      border: 1px solid #334155;
+      box-shadow: 0 3px 5px rgba(0,0,0,0.85);
     }
   </style>
 </head>
@@ -289,7 +298,11 @@
       <div class="section-title">GATE RESCUE - Airline Baggage Tag Switches</div>
       <div class="tags-grid">
         <button type="button" class="luggage-tag" id="tagJacket">
-          <span class="tag-hole"></span>
+          <svg class="tag-strap-svg" viewBox="0 0 28 28">
+            <path d="M9 22 C8 10, 10 3, 14 3 C18 3, 20 10, 19 22" fill="none" stroke="#090d11" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M9 22 C8 10, 10 3, 14 3 C18 3, 20 10, 19 22" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 2"/>
+            <circle cx="14" cy="22" r="3.5" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+          </svg>
           <div class="tag-barcode"></div>
           <div class="tag-body">
             <div style="display:flex; align-items:center; gap:6px;">
@@ -303,7 +316,11 @@
         </button>
 
         <button type="button" class="luggage-tag" id="tagLaptop">
-          <span class="tag-hole"></span>
+          <svg class="tag-strap-svg" viewBox="0 0 28 28">
+            <path d="M9 22 C8 10, 10 3, 14 3 C18 3, 20 10, 19 22" fill="none" stroke="#090d11" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M9 22 C8 10, 10 3, 14 3 C18 3, 20 10, 19 22" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 2"/>
+            <circle cx="14" cy="22" r="3.5" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
+          </svg>
           <div class="tag-barcode"></div>
           <div class="tag-body">
             <div style="display:flex; align-items:center; gap:6px;">
@@ -355,38 +372,43 @@
 
     <div>
       <div class="section-title">X-Ray Conveyor Security Tray</div>
-      <div class="tray-outer">
-        <span class="tray-rivet rivet-l"></span>
-        <span class="tray-rivet rivet-r"></span>
-        <div class="tray-inner">
-          <div class="tray-grid">
-            <div class="tray-item">
-              <span class="tray-badge tb-ok">✓</span>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(52,211,153,0.3)" stroke="#34d399" stroke-width="1.6"><rect x="7" y="4" width="10" height="17" rx="2"/><line x1="10" y1="2" x2="14" y2="2"/><path d="M12 9v6M9 12h6"/></svg>
-              <span class="tray-name">Power Bank</span>
-              <span class="tray-sub">Cabin Only</span>
-            </div>
-            <div class="tray-item">
-              <span class="tray-badge tb-ok">✓</span>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(56,210,242,0.3)" stroke="#38d2f2" stroke-width="1.6"><path d="M9 3h6v3H9zM7 8h10l1 13H6L7 8z"/></svg>
-              <span class="tray-name">Liquids</span>
-              <span class="tray-sub">100ml Max</span>
-            </div>
-            <div class="tray-item warn">
-              <span class="tray-badge tb-warn">!</span>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(251,191,36,0.3)" stroke="#fbbf24" stroke-width="1.6"><rect x="7" y="10" width="10" height="11" rx="1.5"/><path d="M12 3c1.5 2 2 3.5 0 5-2-1.5-1.5-3 0-5z"/></svg>
-              <span class="tray-name">Lighter</span>
-              <span class="tray-sub">1 Max</span>
-            </div>
-            <div class="tray-item ban">
-              <span class="tray-badge tb-ban">✕</span>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(248,113,113,0.3)" stroke="#f87171" stroke-width="1.6"><path d="M4 17h12l4-6H8l-4 6z"/><line x1="4" y1="4" x2="20" y2="20"/></svg>
-              <span class="tray-name">Cordless Iron</span>
-              <span class="tray-sub">NO CABIN</span>
+      <div class="tray-wrapper">
+        <div class="tray-outer">
+          <span class="tray-rivet rivet-l"></span>
+          <span class="tray-rivet rivet-r"></span>
+          <div class="tray-inner">
+            <div class="tray-grid">
+              <div class="tray-item">
+                <span class="tray-badge tb-ok">✓</span>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(52,211,153,0.3)" stroke="#34d399" stroke-width="1.6"><rect x="7" y="4" width="10" height="17" rx="2"/><line x1="10" y1="2" x2="14" y2="2"/><path d="M12 9v6M9 12h6"/></svg>
+                <span class="tray-name">Power Bank</span>
+                <span class="tray-sub">Cabin Only</span>
+              </div>
+              <div class="tray-item">
+                <span class="tray-badge tb-ok">✓</span>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(56,210,242,0.3)" stroke="#38d2f2" stroke-width="1.6"><path d="M9 3h6v3H9zM7 8h10l1 13H6L7 8z"/></svg>
+                <span class="tray-name">Liquids</span>
+                <span class="tray-sub">100ml Max</span>
+              </div>
+              <div class="tray-item warn">
+                <span class="tray-badge tb-warn">!</span>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(251,191,36,0.3)" stroke="#fbbf24" stroke-width="1.6"><rect x="7" y="10" width="10" height="11" rx="1.5"/><path d="M12 3c1.5 2 2 3.5 0 5-2-1.5-1.5-3 0-5z"/></svg>
+                <span class="tray-name">Lighter</span>
+                <span class="tray-sub">1 Max</span>
+              </div>
+              <div class="tray-item ban">
+                <span class="tray-badge tb-ban">✕</span>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(248,113,113,0.3)" stroke="#f87171" stroke-width="1.6"><path d="M4 17h12l4-6H8l-4 6z"/><line x1="4" y1="4" x2="20" y2="20"/></svg>
+                <span class="tray-name">Cordless Iron</span>
+                <span class="tray-sub">NO CABIN</span>
+              </div>
             </div>
           </div>
         </div>
-        <div class="conveyor-rollers"></div>
+        <div class="conveyor-bed">
+          <span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span>
+          <span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span>
+        </div>
       </div>
     </div>
   </div>
@@ -394,18 +416,43 @@
     const BASE_H = 55, BASE_W = 40, BASE_D = 20, BASE_KG = 8.2;
     let jacketOut = false, laptopOut = false;
 
-    const rangeH = document.getElementById('rangeH'), rangeW = document.getElementById('rangeW'), rangeD = document.getElementById('rangeD');
-    const valH = document.getElementById('valH'), valW = document.getElementById('valW'), valD = document.getElementById('valD');
-    const layerFront = document.getElementById('layerFront'), layerSide = document.getElementById('layerSide'), maskContainer = document.getElementById('maskContainer');
-    const livePill = document.getElementById('livePill'), leg1Badge = document.getElementById('leg1Badge'), leg2Badge = document.getElementById('leg2Badge');
-    const kaStatus = document.getElementById('kaStatus'), akStatus = document.getElementById('akStatus');
-    const tagJacket = document.getElementById('tagJacket'), tagLaptop = document.getElementById('tagLaptop');
-    const stampJacket = document.getElementById('stampJacket'), stampLaptop = document.getElementById('stampLaptop');
-    const maskJacket = document.getElementById('maskJacket'), maskLaptop = document.getElementById('maskLaptop');
+    const rangeH = document.getElementById('rangeH');
+    const rangeW = document.getElementById('rangeW');
+    const rangeD = document.getElementById('rangeD');
+    const valH = document.getElementById('valH');
+    const valW = document.getElementById('valW');
+    const valD = document.getElementById('valD');
+
+    const layerFront = document.getElementById('layerFront');
+    const layerSide = document.getElementById('layerSide');
+    const maskContainer = document.getElementById('maskContainer');
+
+    const livePill = document.getElementById('livePill');
+    const leg1Badge = document.getElementById('leg1Badge');
+    const leg2Badge = document.getElementById('leg2Badge');
+    const kaStatus = document.getElementById('kaStatus');
+    const akStatus = document.getElementById('akStatus');
+
+    const tagJacket = document.getElementById('tagJacket');
+    const tagLaptop = document.getElementById('tagLaptop');
+    const stampJacket = document.getElementById('stampJacket');
+    const stampLaptop = document.getElementById('stampLaptop');
+    const maskJacket = document.getElementById('maskJacket');
+    const maskLaptop = document.getElementById('maskLaptop');
 
     function updateAll() {
-      const h = Number(rangeH.value), w = Number(rangeW.value), d = Number(rangeD.value);
-      valH.textContent = `${h} cm`; valW.textContent = `${w} cm`; valD.textContent = `${d} cm`;
+      const h = Number(rangeH.value);
+      const w = Number(rangeW.value);
+      const d = Number(rangeD.value);
+
+      valH.textContent = `${h} cm`;
+      valW.textContent = `${w} cm`;
+      valD.textContent = `${d} cm`;
+
+      [rangeH, rangeW, rangeD].forEach(el => {
+        const pct = ((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min))) * 100;
+        el.style.setProperty('--pct', `${pct}%`);
+      });
 
       const scaleY = 1 + ((h - BASE_H) / BASE_H) * 0.35;
       const scaleW = 1 + ((w - BASE_W) / BASE_W) * 0.35;
@@ -455,14 +502,24 @@
     rangeH.addEventListener('input', updateAll);
     rangeW.addEventListener('input', updateAll);
     rangeD.addEventListener('input', updateAll);
-    tagJacket.addEventListener('click', () => { jacketOut = !jacketOut; updateAll(); });
-    tagLaptop.addEventListener('click', () => { laptopOut = !laptopOut; updateAll(); });
+
+    tagJacket.addEventListener('click', () => {
+      jacketOut = !jacketOut;
+      updateAll();
+    });
+
+    tagLaptop.addEventListener('click', () => {
+      laptopOut = !laptopOut;
+      updateAll();
+    });
 
     document.querySelectorAll('.brand-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('.brand-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        rangeH.value = btn.dataset.h; rangeW.value = btn.dataset.w; rangeD.value = btn.dataset.d;
+        rangeH.value = btn.dataset.h;
+        rangeW.value = btn.dataset.w;
+        rangeD.value = btn.dataset.d;
         updateAll();
       });
     });
