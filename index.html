@@ -132,6 +132,27 @@
     </section>
 
     <section class="card">
+      <h2>안전결제 링크 판독기 작동 원리 및 결과 해석 가이드</h2>
+      <p class="art-p">본 판독기는 사용자가 입력한 URL을 단순 문자열 비교로만 검사하지 않고, 실제 접속 경로와 공개 등록 정보를 종합적으로 분석하여 피싱 위험도를 산출합니다. 아래 기준을 이해하면 판독 결과를 훨씬 정확하게 해석하고 신종 사기에도 능동적으로 대응할 수 있습니다.</p>
+
+      <h3 style="font-size:15.5px;font-weight:800;color:#0f172a;margin:16px 0 6px;">1. 루트 도메인 일치 여부 검증 원리</h3>
+      <p class="art-p">피싱 사이트의 가장 흔한 눈속임은 <code>pay.naver.com.safe-check.net</code>처럼 앞부분에 공식 주소를 서브도메인으로 배치하는 방식입니다. 본 도구는 프로토콜과 경로를 분리한 뒤 실제 소유권을 결정하는 최상위 <strong>루트 도메인</strong>만 추출하여 네이버페이(<code>naver.com</code>), 번개페이(<code>bunjang.co.kr</code>), 당근페이(<code>daangn.com</code>) 등 공식 화이트리스트와 정확히 대조합니다.</p>
+
+      <h3 style="font-size:15.5px;font-weight:800;color:#0f172a;margin:16px 0 6px;">2. 도메인 개설 경과일(WHOIS) 및 HTTPS 보안 인증서 확인 기준</h3>
+      <p class="art-p">대형 플랫폼의 공식 도메인은 수년 이상 운영되어 왔지만, 사기범들이 만든 가짜 결제 페이지는 경찰 신고와 차단을 피하기 위해 최근 7일~30일 이내에 급조된 신생 도메인인 경우가 많습니다. 판독기는 공개 WHOIS 등록 정보를 조회해 개설 경과일을 표시하며, 동시에 <strong>HTTPS(SSL) 보안 인증서</strong> 적용 여부도 점검합니다. 다만 무료 인증서로 자물쇠 아이콘을 띄우는 피싱 사이트도 많으므로, HTTPS가 적용되어 있더라도 공식 도메인 미등록 상태라면 절대 안심해서는 안 됩니다.</p>
+
+      <h3 style="font-size:15.5px;font-weight:800;color:#0f172a;margin:16px 0 6px;">3. 단축 URL 및 리디렉션 우회 탐지 방식</h3>
+      <p class="art-p">사기범들은 의심스러운 영문 주소를 감추기 위해 <code>bit.ly</code>, <code>me2.do</code> 같은 단축 URL 서비스나 다중 리디렉션 경로를 활용합니다. 본 서비스는 입력된 주소가 다른 도메인으로 자동 이동하는지 실시간으로 추적해 우회 링크 여부를 경고하고, 사용자가 실제로 도달하게 되는 최종 목적지 도메인을 화면에 명확히 드러냅니다.</p>
+
+      <h3 style="font-size:15.5px;font-weight:800;color:#0f172a;margin:16px 0 6px;">4. '위험' 또는 '주의' 판정 시 행동 요령</h3>
+      <ul class="chk" style="margin-top:6px;">
+        <li><strong style="color:#dc2626">•</strong><span><strong>즉시 송금 중단:</strong> '안전결제 링크'라는 설명과 함께 전달받았으나 '위험' 또는 '주의'가 떴다면 사기 가능성이 매우 높으므로 절대 계좌이체나 카드 정보를 입력하지 마세요.</span></li>
+        <li><strong style="color:#dc2626">•</strong><span><strong>대화 캡처 및 차단:</strong> 판독 결과 복사 버튼을 눌러 상대방에게 확인 요청을 보내거나, 외부 메신저에서 즉시 대화를 중단하고 해당 계정을 플랫폼에 신고하세요.</span></li>
+        <li><strong style="color:#dc2626">•</strong><span><strong>공식 앱 직접 접속:</strong> 정말 구매하고 싶은 물품이라면 링크를 누르지 말고 직접 공식 앱을 열어 상품명과 안전결제 버튼을 찾아 진행해야 합니다.</span></li>
+      </ul>
+    </section>
+
+    <section class="card">
       <h2>피싱 예방 가이드 & 피해 대처 백과</h2>
       <p class="art-p">온라인 중고거래와 스미싱 사기는 수법이 날마다 교묘해지고 있습니다. 아래 상세 가이드를 통해 실제 사기 사례와 공식 도메인 구별법, 피해 발생 시 골든타임 대처 절차를 미리 숙지하세요.</p>
       <div class="guide-grid">
