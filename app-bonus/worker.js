@@ -1,7 +1,7 @@
 /**
  * DealScanner - Global Consumer-Defense Deal & Freebie Scanner Worker
  * - SSR for index.html (Fast LCP + SEO)
- * - Scheduled Cron: RSS Feeds (dedupe + round-robin + slice(0, 15) + full-article extraction)
+ * - Scheduled Cron: RSS Feeds (dedupe + round-robin + slice(0, 8) + full-article extraction)
  * - Auto-publish pipeline across ALL categories (Case A / B / C + Case C daily quota + expiry cleanup)
  * - AI Fact-Check & Summary: OpenRouter (Gemini) with Google AI Studio fallback & 503/JSON retry
  * - Vote Toggle API: POST /api/vote (add | remove | switch)
@@ -174,13 +174,12 @@ async function fetchSourceArticleAndUrl(item) {
   }
 }
 
+// 만료/오류 발생 피드("DealNews", "Clark Deals") 제거
 const RSS_FEEDS = [
   { name: "Slickdeals", url: "https://slickdeals.net/newsearch.php?mode=frontpage&searcharea=deals&searchin=first&rss=1" },
-  { name: "DealNews", url: "https://www.dealnews.com/rss/hot-deals.xml" },
   { name: "FreebieShark", url: "https://www.freebieshark.com/feed" },
   { name: "Hip2Save", url: "https://hip2save.com/feed/" },
   { name: "Brad's Deals", url: "https://www.bradsdeals.com/deals.rss" },
-  { name: "Clark Deals", url: "https://clarkdeals.com/feed/" },
   { name: "Doctor of Credit", url: "https://www.doctorofcredit.com/feed/" },
   { name: "Money Saving Mom", url: "https://moneysavingmom.com/feed/" },
   { name: "The Penny Hoarder", url: "https://www.thepennyhoarder.com/feed/" },
@@ -765,7 +764,7 @@ async function runCrawlPipeline(env) {
     }
   }
 
-  // 라운드 로빈으로 사이트 편중 없이 최대 15건 구성
+  // 라운드 로빈으로 사이트 편중 없이 후보 구성
   const fetchedItems = [];
   let round = 0;
   let added = true;
@@ -780,7 +779,8 @@ async function runCrawlPipeline(env) {
     round += 1;
   }
 
-  const batch = fetchedItems.slice(0, 15);
+  // 서브요청(subrequests) 한도 보호를 위해 최대 8건으로 축소
+  const batch = fetchedItems.slice(0, 8);
   let savedCount = 0;
   let droppedCount = 0;
   let radarCount = 0;
@@ -843,9 +843,14 @@ async function runCrawlPipeline(env) {
         safeCategory = isFreebieOrGiveaway ? "100% Freebies" : "Hot Deals";
       }
 
-      // 6) 전 카테고리 공통: 최종 URL 리다이렉트 추적 -> 트래킹 파라미터 제거 -> 중복 검사 -> 제휴 매칭
+      // 6) 전 카테고리 공통: 중복 리다이렉트 추적 최적화 -> 트래킹 파라미터 제거 -> 중복 검사 -> 제휴 매칭
       const candidateUrl = extractedUrl || item.link;
-      const resolvedUrl = await resolveFinalUrl(candidateUrl);
+      let isDirectAffiliate = false;
+      try {
+        isDirectAffiliate = isAffiliateDomainHost(new URL(candidateUrl).hostname);
+      } catch (_) {}
+      const shouldSkipResolve = candidateUrl === item.link || isDirectAffiliate;
+      const resolvedUrl = shouldSkipResolve ? candidateUrl : await resolveFinalUrl(candidateUrl);
       const cleanUrl = stripTrackingParams(resolvedUrl || candidateUrl) || candidateUrl;
 
       if (existingUrls.has(cleanUrl)) {
