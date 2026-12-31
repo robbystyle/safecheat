@@ -5,10 +5,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="google" content="notranslate">
-<title>Airline Carry-On Baggage Size & Fee Checker (2026)</title>
-<meta name="description" content="Instantly check if your carry-on bag meets 2026 airline size and weight limits for Delta, Ryanair, Lufthansa, Korean Air, Emirates, and more. Free visual comparison tool.">
-<meta property="og:title" content="Airline Carry-On Baggage Size & Fee Checker (2026)">
-<meta property="og:description" content="Visual carry-on size comparator and gate fee estimator for major global airlines.">
+<title>Airline Carry-On Baggage Size & Fee Checker (2027)</title>
+<meta name="description" content="Instantly check if your carry-on bag meets 2027 airline size and weight limits for Delta, Ryanair, Lufthansa, Korean Air, Emirates, and 35+ airlines. Free visual comparison tool.">
+<meta property="og:title" content="Airline Carry-On Baggage Size & Fee Checker (2027)">
+<meta property="og:description" content="Visual carry-on size comparator (Front & Side), multi-leg transfer checker, and gate fee estimator for 35+ global airlines.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://baggage.tapifykit.com/">
 <link rel="canonical" href="https://baggage.tapifykit.com/">
@@ -57,65 +57,108 @@
 </script>
 <style>
   :root {
-    --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #64748b;
+    --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b;
     --primary: #2563eb; --primary-dark: #1d4ed8; --border: #e2e8f0;
-    --ok: #16a34a; --ok-bg: #dcfce7; --fail: #dc2626; --fail-bg: #fee2e2;
-    --warn: #d97706; --warn-bg: #fef3c7;
+    --ok: #15803d; --ok-bg: #dcfce7; --fail: #b91c1c; --fail-bg: #fee2e2;
+    --warn: #b45309; --warn-bg: #fef3c7; --navy: #0f172a;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-  .suggest-bar { display: none; background: #1e293b; color: #fff; font-size: 0.85rem; padding: 10px 16px; text-align: center; }
-  .suggest-bar a { color: #93c5fd; font-weight: 700; text-decoration: underline; margin-left: 6px; }
-  .suggest-bar button { background: none; border: none; color: #94a3b8; margin-left: 12px; cursor: pointer; font-size: 1rem; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .suggest-bar { display: none; background: #0f172a; color: #fff; font-size: 0.85rem; padding: 10px 16px; text-align: center; }
+  .suggest-bar a { color: #93c5fd; font-weight: 700; text-decoration: underline; margin-left: 8px; }
+  .suggest-bar button { background: none; border: none; color: #94a3b8; margin-left: 12px; cursor: pointer; font-size: 1.1rem; vertical-align: middle; }
   header { background: #fff; border-bottom: 1px solid var(--border); padding: 12px 16px; position: sticky; top: 0; z-index: 20; }
-  .head-inner { max-width: 720px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .brand { font-weight: 800; font-size: 1.05rem; color: var(--primary); text-decoration: none; line-height: 1.2; }
+  .head-inner { max-width: 760px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { font-weight: 800; font-size: 1.05rem; color: var(--navy); text-decoration: none; display: flex; align-items: center; gap: 6px; }
+  .brand span { color: var(--primary); }
   .lang-select { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.85rem; background: #fff; color: var(--text); cursor: pointer; }
-  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 40px; }
   .hero { text-align: center; margin-bottom: 20px; }
-  .hero h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+  .hero h1 { font-size: 1.65rem; font-weight: 900; letter-spacing: -0.02em; margin-bottom: 6px; color: var(--navy); }
   .hero p { color: var(--muted); font-size: 0.95rem; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 2px 10px rgba(15,23,42,0.03); margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgba(15,23,42,0.04); margin-bottom: 18px; }
   .field { margin-bottom: 14px; }
-  .field label { display: block; font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+  .field label { display: block; font-size: 0.84rem; font-weight: 700; margin-bottom: 6px; color: var(--navy); }
   select, input[type="number"] { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; font-size: 0.95rem; background: #fff; color: var(--text); }
   select:focus, input:focus { outline: 2px solid #bfdbfe; border-color: var(--primary); }
+  
+  /* 다구간 항공사 선택 영역 */
+  .leg-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .leg-badge { background: var(--navy); color: #fff; font-size: 0.72rem; font-weight: 800; padding: 4px 8px; border-radius: 6px; white-space: nowrap; }
+  .btn-remove-leg { background: #fee2e2; color: #b91c1c; border: none; border-radius: 8px; width: 34px; height: 38px; font-size: 1.1rem; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+  .btn-add-leg { background: #eff6ff; color: var(--primary); border: 1px dashed #93c5fd; width: 100%; padding: 9px; border-radius: 10px; font-size: 0.85rem; font-weight: 700; cursor: pointer; margin-top: 2px; }
+  .btn-add-leg:hover { background: #dbeafe; }
+
   .unit-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; }
   .unit-btn { border: none; background: transparent; padding: 8px; border-radius: 7px; font-weight: 700; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
   .unit-btn.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
   .dims-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
   .dim-col label { font-size: 0.75rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; display: block; }
-  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .preset-btn { background: #f1f5f9; border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+  .preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+  @media (min-width: 560px) { .preset-row { grid-template-columns: repeat(4, 1fr); } }
+  .preset-btn { background: #f8fafc; border: 1px solid var(--border); color: var(--text); padding: 7px 6px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer; line-height: 1.3; text-align: center; }
   .preset-btn:hover { background: #e2e8f0; border-color: #cbd5e1; }
-  .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; padding: 13px; border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 6px; }
+  .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; padding: 14px; border-radius: 12px; font-size: 1rem; font-weight: 800; cursor: pointer; margin-top: 6px; letter-spacing: -0.01em; }
   .btn-primary:hover { background: var(--primary-dark); }
-  .result-head { text-align: center; margin-bottom: 16px; }
-  .status-pill { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 0.85rem; letter-spacing: 0.03em; margin-bottom: 8px; }
-  .status-ok { background: var(--ok-bg); color: var(--ok); }
-  .status-fail { background: var(--fail-bg); color: var(--fail); }
-  .result-title { font-size: 1.25rem; font-weight: 800; }
-  .result-sub { font-size: 0.9rem; color: var(--muted); margin-top: 4px; }
-  .viz-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 16px; }
-  .viz-legend { display: flex; justify-content: center; gap: 16px; font-size: 0.8rem; color: var(--muted); margin-top: 8px; }
+
+  /* 탑승권(Boarding Pass) & 수하물 태그 스타일 결과 카드 */
+  .ticket-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 24px rgba(15,23,42,0.07); margin-bottom: 18px; }
+  .ticket-top { background: var(--navy); color: #fff; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 800; }
+  .ticket-body { padding: 20px; }
+  .stamp-wrap { text-align: center; margin-bottom: 14px; }
+  .stamp-badge { display: inline-block; padding: 6px 18px; border-radius: 8px; font-weight: 900; font-size: 0.95rem; letter-spacing: 0.1em; text-transform: uppercase; border: 3px solid currentColor; transform: rotate(-2deg); }
+  .stamp-ok { color: var(--ok); background: var(--ok-bg); }
+  .stamp-fail { color: var(--fail); background: var(--fail-bg); }
+  .result-title { font-size: 1.2rem; font-weight: 900; text-align: center; margin-top: 10px; color: var(--navy); }
+  .result-sub { font-size: 0.88rem; color: var(--muted); text-align: center; margin-top: 4px; }
+
+  /* 미세 초과 팁 박스 */
+  .tip-box { display: none; background: var(--warn-bg); border: 1px solid #fcd34d; color: #92400e; border-radius: 10px; padding: 11px 14px; font-size: 0.84rem; font-weight: 600; margin-top: 12px; }
+
+  /* 절취선(Perforation) */
+  .perforation { position: relative; border-top: 2px dashed #cbd5e1; margin: 18px -20px; }
+  .perforation::before, .perforation::after { content: ''; position: absolute; top: -11px; width: 20px; height: 20px; background: var(--bg); border-radius: 50%; border: 1px solid #cbd5e1; }
+  .perforation::before { left: -11px; }
+  .perforation::after { right: -11px; }
+
+  /* 정면 + 측면 2면 SVG 시각화 */
+  .viz-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; text-align: center; margin-bottom: 14px; }
+  .viz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: center; }
+  .viz-panel h4 { font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+  .viz-panel svg { width: 100%; max-width: 190px; height: auto; }
+  .viz-legend { display: flex; justify-content: center; gap: 16px; font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
-  .gauge-wrap { margin-bottom: 16px; }
-  .gauge-meta { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
+
+  .gauge-wrap { margin-bottom: 14px; }
+  .gauge-meta { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 700; margin-bottom: 6px; }
   .gauge-track { height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
   .gauge-fill { height: 100%; border-radius: 99px; transition: width 0.3s ease; }
   .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
   .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
-  .stat-box .k { font-size: 0.78rem; color: var(--muted); }
-  .stat-box .v { font-size: 0.98rem; font-weight: 800; margin-top: 2px; }
-  .btn-copy { width: 100%; background: #fff; border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.9rem; cursor: pointer; }
+  .stat-box .k { font-size: 0.76rem; color: var(--muted); }
+  .stat-box .v { font-size: 0.96rem; font-weight: 800; margin-top: 2px; color: var(--navy); }
+  .btn-copy { width: 100%; background: #fff; border: 1px solid #cbd5e1; color: var(--navy); padding: 10px; border-radius: 10px; font-weight: 700; font-size: 0.88rem; cursor: pointer; }
+  .btn-copy:hover { background: #f8fafc; }
+
+  /* 중앙 관리형 제휴 박스 */
   .affiliate-container { display: none; margin-top: 14px; }
-  .cta-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 14px; display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .cta-box p { font-size: 0.88rem; font-weight: 700; color: #1e3a8a; }
-  .cta-btn { background: #0f172a; color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+  .cta-box { background: #fffbeb; border: 1px solid #fde68a; border-radius: 12px; padding: 14px; display: none; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .cta-box p { font-size: 0.88rem; font-weight: 800; color: #78350f; flex: 1; }
+  .cta-btn { background: #f59e0b; color: #0f172a; text-decoration: none; padding: 9px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 800; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 2px 6px rgba(245,158,11,0.3); }
+  .cta-btn:hover { background: #d97706; color: #fff; }
   .next-step { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-top: 10px; display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .next-step p { font-size: 0.88rem; font-weight: 700; color: var(--text); }
   .next-btn { background: var(--primary); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
-  .faq h2 { font-size: 1.15rem; font-weight: 800; margin-bottom: 12px; }
+
+  /* 전 세계 주요 항공사 호환 현황 리스트 */
+  .compat-section h3 { font-size: 1rem; font-weight: 800; color: var(--navy); margin-bottom: 10px; }
+  .compat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; max-height: 280px; overflow-y: auto; padding-right: 4px; }
+  .compat-item { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.78rem; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); background: #f8fafc; }
+  .compat-item.ok { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
+  .compat-item.fail { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+  .compat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+
+  .faq h2 { font-size: 1.15rem; font-weight: 800; margin-bottom: 12px; color: var(--navy); }
   .faq-item { border-top: 1px solid var(--border); padding: 12px 0; }
   .faq-item strong { display: block; font-size: 0.95rem; margin-bottom: 4px; }
   .faq-item p { font-size: 0.88rem; color: var(--muted); }
@@ -143,7 +186,7 @@
 
 <header>
   <div class="head-inner">
-    <a class="brand" href="https://baggage.tapifykit.com/">TapifyKit Baggage</a>
+    <a class="brand" href="https://baggage.tapifykit.com/">✈ TapifyKit <span>Baggage</span></a>
     <select class="lang-select notranslate" translate="no" id="langSelect" aria-label="Language">
       <option value="en">🌐 EN</option>
       <option value="ko">🇰🇷 KO</option>
@@ -166,13 +209,14 @@
 
   <section class="hero">
     <h1 data-i18n="hero_title">Carry-On Baggage Size & Fee Checker</h1>
-    <p data-i18n="hero_sub">Instantly compare your bag against 2026 airline rules with visual sizing.</p>
+    <p data-i18n="hero_sub">Instantly compare your bag against 2027 airline rules with Front & Side visual sizing.</p>
   </section>
 
   <section class="card">
     <div class="field">
-      <label for="airline" data-i18n="label_airline">Select Airline</label>
-      <select id="airline"></select>
+      <label data-i18n="label_airline">Select Airline(s)</label>
+      <div id="legsContainer"></div>
+      <button type="button" class="btn-add-leg" id="addLegBtn" data-i18n="btn_add_leg">+ Add Connecting Flight</button>
     </div>
 
     <div class="field">
@@ -186,9 +230,10 @@
     <div class="field">
       <label data-i18n="label_dims">Bag Dimensions (Include Wheels & Handles)</label>
       <div class="preset-row">
-        <button type="button" class="preset-btn" data-h="40" data-w="28" data-d="18" data-kg="5.0">Backpack (40×28×18 / 5kg)</button>
-        <button type="button" class="preset-btn" data-h="55" data-w="38" data-d="20" data-kg="8.0">20" Carry-On (55×38×20 / 8kg)</button>
-        <button type="button" class="preset-btn" data-h="58" data-w="40" data-d="24" data-kg="10.0">21" Expandable (58×40×24 / 10kg)</button>
+        <button type="button" class="preset-btn" data-h="40" data-w="28" data-d="18" data-kg="5.0" data-i18n="preset_backpack">Backpack (40×28×18 / 5kg)</button>
+        <button type="button" class="preset-btn" data-h="55" data-w="38" data-d="20" data-kg="8.0" data-i18n="preset_20">20" Carry-On (55×38×20 / 8kg)</button>
+        <button type="button" class="preset-btn" data-h="58" data-w="40" data-d="24" data-kg="10.0" data-i18n="preset_21">21" Expandable (58×40×24 / 10kg)</button>
+        <button type="button" class="preset-btn" data-h="65" data-w="45" data-d="26" data-kg="15.0" data-i18n="preset_24">24" Checked (65×45×26 / 15kg)</button>
       </div>
       <div class="dims-grid">
         <div class="dim-col">
@@ -214,59 +259,88 @@
     <button type="button" class="btn-primary" id="checkBtn" data-i18n="btn_check">Check Baggage Fit</button>
   </section>
 
-  <section class="card" id="resultCard">
-    <div class="result-head">
-      <span class="status-pill status-ok" id="statusPill">PASS</span>
+  <!-- 탑승권(Boarding Pass) 스타일 결과 카드 -->
+  <section class="ticket-card" id="resultCard">
+    <div class="ticket-top">
+      <span>BOARDING PASS · BAGGAGE TAG</span>
+      <span id="ticketLegsLabel">1 FLIGHT</span>
+    </div>
+    <div class="ticket-body">
+      <div class="stamp-wrap">
+        <span class="stamp-badge stamp-ok" id="statusPill">APPROVED</span>
+      </div>
       <div class="result-title" id="resultTitle">—</div>
       <div class="result-sub" id="resultSub">—</div>
-    </div>
+      <div class="tip-box" id="tipBox"></div>
 
-    <div class="viz-box">
-      <svg id="bagSvg" width="220" height="150" viewBox="0 0 220 150"></svg>
-      <div class="viz-legend">
-        <span><i class="dot" style="border:2px dashed #64748b;background:transparent;"></i><span data-i18n="legend_limit">Airline Limit</span></span>
-        <span><i class="dot" style="background:rgba(37,99,235,0.28);border:2px solid #2563eb;"></i><span data-i18n="legend_bag">Your Bag</span></span>
-      </div>
-    </div>
+      <div class="perforation"></div>
 
-    <div class="gauge-wrap">
-      <div class="gauge-meta">
-        <span data-i18n="label_gauge">Weight Usage</span>
-        <span id="gaugeText">—</span>
-      </div>
-      <div class="gauge-track">
-        <div class="gauge-fill" id="gaugeFill" style="width:0%;background:#16a34a;"></div>
-      </div>
-    </div>
-
-    <div class="summary-grid">
-      <div class="stat-box">
-        <div class="k" data-i18n="label_limit_dims">Airline Limit (H×W×D)</div>
-        <div class="v" id="limitDims">—</div>
-      </div>
-      <div class="stat-box">
-        <div class="k" data-i18n="label_est_fee">Est. Gate Fee if Over</div>
-        <div class="v" id="limitFee">—</div>
-      </div>
-    </div>
-
-    <button type="button" class="btn-copy" id="copyBtn" data-i18n="btn_copy">Copy Result Summary</button>
-
-    <div class="affiliate-container" id="affiliateContainer" data-app-id="01_baggage">
-      <div class="cta-box" id="dealBox">
-        <p id="dealTitle" data-i18n="cta_affiliate">Need a compliant carry-on suitcase or luggage scale?</p>
-        <a class="cta-btn" id="dealLink" href="#" rel="nofollow sponsored noopener" data-i18n="btn_deals">View Deals</a>
+      <div class="viz-box">
+        <div class="viz-grid">
+          <div class="viz-panel">
+            <h4 data-i18n="viz_front">Front (H × W)</h4>
+            <svg id="svgFront" viewBox="0 0 180 140"></svg>
+          </div>
+          <div class="viz-panel">
+            <h4 data-i18n="viz_side">Side (H × D)</h4>
+            <svg id="svgSide" viewBox="0 0 180 140"></svg>
+          </div>
+        </div>
+        <div class="viz-legend">
+          <span><i class="dot" style="border:2px dashed #64748b;background:transparent;"></i><span data-i18n="legend_limit">Strictest Limit</span></span>
+          <span><i class="dot" style="background:rgba(37,99,235,0.28);border:2px solid #2563eb;"></i><span data-i18n="legend_bag">Your Bag</span></span>
+        </div>
       </div>
 
-      <div class="next-step" id="nextBox">
-        <p id="nextTitle" data-i18n="cta_next">Next Step: Explore more free travel & daily tools</p>
-        <a class="next-btn" id="nextLink" href="#" rel="noopener" data-i18n="btn_next">Next Step →</a>
+      <div class="gauge-wrap">
+        <div class="gauge-meta">
+          <span data-i18n="label_gauge">Weight Usage</span>
+          <span id="gaugeText">—</span>
+        </div>
+        <div class="gauge-track">
+          <div class="gauge-fill" id="gaugeFill" style="width:0%;background:#16a34a;"></div>
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="stat-box">
+          <div class="k" data-i18n="label_limit_dims">Strictest Limit (H×W×D)</div>
+          <div class="v" id="limitDims">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="k" data-i18n="label_est_fee">Est. Gate Fee if Over</div>
+          <div class="v" id="limitFee">—</div>
+        </div>
+      </div>
+
+      <button type="button" class="btn-copy" id="copyBtn" data-i18n="btn_copy">Copy Result Summary</button>
+
+      <!-- 중앙 관리형 동적 제휴 박스 -->
+      <div class="affiliate-container" id="affiliateContainer" data-app-id="01_baggage">
+        <div class="cta-box" id="dealBox">
+          <p id="dealTitle" data-i18n="cta_affiliate">Need a compliant carry-on suitcase or luggage scale?</p>
+          <a class="cta-btn" id="dealLink" href="#" rel="nofollow sponsored noopener">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+            <span id="dealBtnText" data-i18n="btn_deals">View Deals</span>
+          </a>
+        </div>
+
+        <div class="next-step" id="nextBox">
+          <p id="nextTitle" data-i18n="cta_next">Next Step: Explore more free travel & daily tools</p>
+          <a class="next-btn" id="nextLink" href="#" rel="noopener" data-i18n="btn_next">Next Step →</a>
+        </div>
       </div>
     </div>
   </section>
 
+  <!-- 전 세계 주요 항공사 호환 현황 -->
+  <section class="card compat-section">
+    <h3 data-i18n="compat_title">Global Airline Compatibility for Your Bag</h3>
+    <div class="compat-grid" id="compatGrid"></div>
+  </section>
+
   <section class="card faq">
-    <h2 data-i18n="faq_title">2026 Carry-On Baggage Guide & FAQ</h2>
+    <h2 data-i18n="faq_title">2027 Carry-On Baggage Guide & FAQ</h2>
     <div class="faq-item">
       <strong data-i18n="faq_q1">What is the standard carry-on size?</strong>
       <p data-i18n="faq_a1">Most US carriers (Delta, United, American) allow 56 × 36 × 23 cm (22 × 14 × 9 in) with no published weight cap. International carriers in Europe and Asia typically enforce 55 × 40 × 20–23 cm with strict 7 kg to 10 kg limits.</p>
@@ -279,7 +353,7 @@
       <strong data-i18n="faq_q3">How should I measure my bag?</strong>
       <p data-i18n="faq_a3">Always measure from the outermost point including spinner wheels, side feet, retracted handles, and stuffed front pockets.</p>
     </div>
-    <p class="source-note" data-i18n="source_note">Sources: Official 2026 airline baggage policies compiled from Delta, United, American, Ryanair, easyJet, Lufthansa, Air France, KLM, British Airways, Korean Air, ANA, JAL, Emirates, Singapore Airlines, and LATAM. Always verify with your operating carrier before departure.</p>
+    <p class="source-note" data-i18n="source_note">Sources: Official 2027 airline baggage policies compiled from 38 global full-service and low-cost carriers. Always verify with your operating carrier before departure.</p>
   </section>
 
   <!-- AdSense Bottom Banner -->
@@ -291,7 +365,7 @@
     <button type="button" id="btnTerms" data-i18n="foot_terms">Terms</button>
     <button type="button" id="btnContact" data-i18n="foot_contact">Contact</button>
   </div>
-  <p>© 2026 TapifyKit. All rights reserved.</p>
+  <p>© 2027 TapifyKit. All rights reserved.</p>
 </footer>
 
 <div class="modal-backdrop" id="infoModal">
@@ -305,189 +379,217 @@
 </div>
 
 <script>
+// 38개 글로벌 주요 대형 + LCC 항공사 DB
 const AIRLINES = [
-  { id: 'delta', name: 'Delta Air Lines (US)', h: 56, w: 35, d: 23, kg: 0, fee: '$35–$45 checked fee' },
-  { id: 'united', name: 'United Airlines (US)', h: 56, w: 35, d: 23, kg: 0, fee: '$40+ gate check' },
-  { id: 'american', name: 'American Airlines (US)', h: 56, w: 36, d: 23, kg: 0, fee: '$35–$45 checked fee' },
-  { id: 'ryanair_p', name: 'Ryanair – Free Underseat (EU)', h: 40, w: 30, d: 20, kg: 0, fee: '€45–€70 at gate' },
-  { id: 'ryanair_c', name: 'Ryanair – Priority Cabin (EU)', h: 55, w: 40, d: 20, kg: 10, fee: '€45–€70 at gate' },
-  { id: 'easyjet_p', name: 'easyJet – Free Underseat (EU)', h: 45, w: 36, d: 20, kg: 15, fee: '£48–£60 at gate' },
-  { id: 'easyjet_c', name: 'easyJet – Large Cabin (EU)', h: 56, w: 45, d: 25, kg: 15, fee: '£48–£60 at gate' },
-  { id: 'lufthansa', name: 'Lufthansa (EU)', h: 55, w: 40, d: 23, kg: 8, fee: '€50–€75 at gate' },
-  { id: 'airfrance', name: 'Air France / KLM (EU)', h: 55, w: 35, d: 25, kg: 12, fee: '€50–€75 at gate' },
-  { id: 'ba', name: 'British Airways (UK)', h: 56, w: 45, d: 25, kg: 23, fee: '£40–£65 checked' },
-  { id: 'korean', name: 'Korean Air (KR)', h: 55, w: 40, d: 20, kg: 10, fee: '$50–$100 checked' },
-  { id: 'ana', name: 'ANA (JP)', h: 55, w: 40, d: 25, kg: 10, fee: '$50–$100 checked' },
-  { id: 'jal', name: 'Japan Airlines (JP)', h: 55, w: 40, d: 25, kg: 10, fee: '$50–$100 checked' },
-  { id: 'emirates', name: 'Emirates – Economy (AE)', h: 55, w: 38, d: 22, kg: 7, fee: '$75–$120 checked' },
-  { id: 'sq', name: 'Singapore Airlines (SG)', h: 55, w: 40, d: 23, kg: 7, fee: '$60–$110 checked' },
-  { id: 'airasia', name: 'AirAsia (MY)', h: 56, w: 36, d: 23, kg: 7, fee: '$40–$80 at gate' },
-  { id: 'latam', name: 'LATAM Airlines (BR/CL)', h: 55, w: 35, d: 25, kg: 12, fee: '$45–$90 at gate' }
+  { id: 'delta', name: 'Delta Air Lines (US)', ko: '델타항공 (Delta)', h: 56, w: 35, d: 23, kg: 0, fee: '$35–$45' },
+  { id: 'united', name: 'United Airlines (US)', ko: '유나이티드항공 (United)', h: 56, w: 35, d: 23, kg: 0, fee: '$40+' },
+  { id: 'american', name: 'American Airlines (US)', ko: '아메리칸항공 (American)', h: 56, w: 36, d: 23, kg: 0, fee: '$35–$45' },
+  { id: 'southwest', name: 'Southwest Airlines (US)', ko: '사우스웨스트항공 (Southwest)', h: 61, w: 41, d: 25, kg: 0, fee: '$35+' },
+  { id: 'jetblue', name: 'JetBlue (US)', ko: '젯블루 (JetBlue)', h: 56, w: 36, d: 23, kg: 0, fee: '$45+' },
+  { id: 'spirit', name: 'Spirit Airlines – Personal (US)', ko: '스피릿항공 – 무료 소형 (Spirit)', h: 45, w: 35, d: 20, kg: 0, fee: '$65–$99' },
+  { id: 'frontier', name: 'Frontier Airlines – Personal (US)', ko: '프론티어항공 – 무료 소형 (Frontier)', h: 45, w: 35, d: 20, kg: 0, fee: '$60–$99' },
+  { id: 'aircanada', name: 'Air Canada (CA)', ko: '에어캐나다 (Air Canada)', h: 55, w: 40, d: 23, kg: 0, fee: '$35–$50' },
+  { id: 'ryanair_p', name: 'Ryanair – Free Underseat (EU)', ko: '라이언에어 – 무료 소형가방 (Ryanair)', h: 40, w: 30, d: 20, kg: 0, fee: '€45–€70' },
+  { id: 'ryanair_c', name: 'Ryanair – Priority Cabin (EU)', ko: '라이언에어 – 유료 기내 (Ryanair)', h: 55, w: 40, d: 20, kg: 10, fee: '€45–€70' },
+  { id: 'easyjet_p', name: 'easyJet – Free Underseat (EU)', ko: '이지젯 – 무료 소형가방 (easyJet)', h: 45, w: 36, d: 20, kg: 15, fee: '£48–£60' },
+  { id: 'easyjet_c', name: 'easyJet – Large Cabin (EU)', ko: '이지젯 – 대형 기내 (easyJet)', h: 56, w: 45, d: 25, kg: 15, fee: '£48–£60' },
+  { id: 'wizz_p', name: 'Wizz Air – Free Carry-On (EU)', ko: '위즈에어 – 무료 소형 (Wizz Air)', h: 40, w: 30, d: 20, kg: 10, fee: '€45–€65' },
+  { id: 'wizz_c', name: 'Wizz Air – Priority (EU)', ko: '위즈에어 – 유료 기내 (Wizz Air)', h: 55, w: 40, d: 23, kg: 10, fee: '€45–€65' },
+  { id: 'lufthansa', name: 'Lufthansa (DE)', ko: '루프트한자 (Lufthansa)', h: 55, w: 40, d: 23, kg: 8, fee: '€50–€75' },
+  { id: 'airfrance', name: 'Air France / KLM (FR/NL)', ko: '에어프랑스 / KLM (Air France)', h: 55, w: 35, d: 25, kg: 12, fee: '€50–€75' },
+  { id: 'ba', name: 'British Airways (UK)', ko: '영국항공 (British Airways)', h: 56, w: 45, d: 25, kg: 23, fee: '£40–£65' },
+  { id: 'iberia', name: 'Iberia (ES)', ko: '이베리아항공 (Iberia)', h: 56, w: 40, d: 25, kg: 10, fee: '€45–€60' },
+  { id: 'vueling_p', name: 'Vueling – Underseat (ES)', ko: '부엘링 – 무료 소형 (Vueling)', h: 40, w: 30, d: 20, kg: 0, fee: '€45–€65' },
+  { id: 'turkish', name: 'Turkish Airlines (TR)', ko: '터키항공 (Turkish Airlines)', h: 55, w: 40, d: 23, kg: 8, fee: '$50–$80' },
+  { id: 'korean', name: 'Korean Air (KR)', ko: '대한항공 (Korean Air)', h: 55, w: 40, d: 20, kg: 10, fee: '$50–$100' },
+  { id: 'asiana', name: 'Asiana Airlines (KR)', ko: '아시아나항공 (Asiana)', h: 55, w: 40, d: 20, kg: 10, fee: '$50–$100' },
+  { id: 'jeju', name: 'Jeju Air (KR)', ko: '제주항공 (Jeju Air)', h: 55, w: 40, d: 20, kg: 10, fee: '₩30,000+' },
+  { id: 'jinair', name: 'Jin Air (KR)', ko: '진에어 (Jin Air)', h: 55, w: 40, d: 20, kg: 10, fee: '₩30,000+' },
+  { id: 'tway', name: "T'way Air (KR)", ko: '티웨이항공 (T\'way)', h: 55, w: 40, d: 20, kg: 10, fee: '₩30,000+' },
+  { id: 'ana', name: 'ANA (JP)', ko: '전일본공수 (ANA)', h: 55, w: 40, d: 25, kg: 10, fee: '$50–$100' },
+  { id: 'jal', name: 'Japan Airlines (JP)', ko: '일본항공 (JAL)', h: 55, w: 40, d: 25, kg: 10, fee: '$50–$100' },
+  { id: 'peach', name: 'Peach Aviation (JP)', ko: '피치항공 (Peach)', h: 50, w: 40, d: 25, kg: 7, fee: '¥3,000+' },
+  { id: 'zipair', name: 'ZIPAIR (JP)', ko: '집에어 (ZIPAIR)', h: 55, w: 40, d: 25, kg: 7, fee: '$40+' },
+  { id: 'cathay', name: 'Cathay Pacific (HK)', ko: '캐세이퍼시픽 (Cathay Pacific)', h: 56, w: 36, d: 23, kg: 7, fee: '$60–$100' },
+  { id: 'sq', name: 'Singapore Airlines (SG)', ko: '싱가포르항공 (Singapore Airlines)', h: 55, w: 40, d: 23, kg: 7, fee: '$60–$110' },
+  { id: 'scoot', name: 'Scoot (SG)', ko: '스쿠트항공 (Scoot)', h: 54, w: 38, d: 23, kg: 10, fee: 'S$60+' },
+  { id: 'airasia', name: 'AirAsia (MY)', ko: '에어아시아 (AirAsia)', h: 56, w: 36, d: 23, kg: 7, fee: '$40–$80' },
+  { id: 'vietjet', name: 'VietJet Air (VN)', ko: '비엣젯항공 (VietJet)', h: 56, w: 36, d: 23, kg: 7, fee: '$35–$65' },
+  { id: 'thai', name: 'Thai Airways (TH)', ko: '타이항공 (Thai Airways)', h: 56, w: 45, d: 25, kg: 7, fee: '$50–$90' },
+  { id: 'emirates', name: 'Emirates – Economy (AE)', ko: '에미레이트항공 (Emirates)', h: 55, w: 38, d: 22, kg: 7, fee: '$75–$120' },
+  { id: 'qatar', name: 'Qatar Airways (QA)', ko: '카타르항공 (Qatar Airways)', h: 50, w: 37, d: 25, kg: 7, fee: '$75–$120' },
+  { id: 'latam', name: 'LATAM Airlines (BR/CL)', ko: '라탐항공 (LATAM)', h: 55, w: 35, d: 25, kg: 12, fee: '$45–$90' }
 ];
 
 const UI_STRINGS = {
   en: {
-    pass: 'PASS · COMPLIANT', fail: 'FAIL · OVERSIZE / OVERWEIGHT',
+    pass: 'APPROVED', fail: 'GATE CHECK',
     fits: 'Fits', exceeds: 'Exceeds', limits: 'limits',
-    all_ok: 'Dimensions and weight are within allowance.',
+    all_ok: 'Dimensions and weight are within allowance for all selected flights.',
     size_over: 'Size exceeds', wt_over: 'Weight exceeds',
     no_limit: 'No limit', copied: 'Copied!',
-    m_privacy_t: 'Privacy Policy',
-    m_privacy_b: 'This tool runs directly in your browser and does not collect or store personal data or bag dimensions. Standard analytics (Cloudflare) and advertising (Google AdSense) may use cookies.',
-    m_terms_t: 'Terms & Disclaimer',
-    m_terms_b: 'Baggage rules are based on 2026 published airline guidelines for reference only. Airlines may update policies or enforce strict sizers at the gate. Always verify with your carrier before travel.',
-    m_contact_t: 'About & Contact',
-    m_contact_b: 'TapifyKit Baggage is a free global travel utility. For inquiries, corrections, or feedback, contact us at tapifykit@gmail.com.'
+    leg: 'LEG', flights: 'FLIGHT(S)', failed_on: 'Exceeded on:',
+    soft_tip: 'Tip: Slightly over by 1–3 cm. If you have a soft-shell bag or expandable zipper, compressing it may pass the gate sizer.',
+    suggest_msg: 'View this page in', suggest_btn: 'Switch',
+    m_privacy_t: 'Privacy Policy', m_privacy_b: 'This tool runs directly in your browser and does not collect or store personal data or bag dimensions. Standard analytics (Cloudflare) and advertising (Google AdSense) may use cookies.',
+    m_terms_t: 'Terms & Disclaimer', m_terms_b: 'Baggage rules are based on 2027 published airline guidelines for reference only. Airlines may update policies or enforce strict sizers at the gate. Always verify with your carrier before travel.',
+    m_contact_t: 'About & Contact', m_contact_b: 'TapifyKit Baggage is a free global travel utility. For inquiries, corrections, or feedback, contact us at tapifykit@gmail.com.'
   },
   ko: {
-    pass: '통과 · 기내 반입 가능', fail: '초과 · 사이즈/무게 초과',
+    pass: 'APPROVED · 반입가능', fail: 'GATE CHECK · 초과',
     fits: '통과:', exceeds: '초과:', limits: '기준',
-    all_ok: '크기와 무게 모두 항공사 규정 이내입니다.',
+    all_ok: '선택한 모든 항공편의 크기와 무게 규정 이내입니다.',
     size_over: '크기 초과:', wt_over: '무게 초과:',
     no_limit: '제한 없음', copied: '복사되었습니다!',
-    m_privacy_t: '개인정보처리방침',
-    m_privacy_b: '본 도구는 회원가입 없이 무료로 제공되며, 입력하신 가방 크기나 개인정보를 서버에 저장하지 않습니다. 통계 분석(Cloudflare) 및 광고(Google AdSense)를 위해 쿠키가 사용될 수 있습니다.',
-    m_terms_t: '이용약관 및 면책조항',
-    m_terms_b: '본 판독 결과는 2026년 공개된 항공사 규정을 바탕으로 한 참고용 정보입니다. 실제 탑승구 측정 기준 및 정책 변동에 따라 차이가 있을 수 있으므로 출발 전 이용 항공사에 반드시 확인하세요.',
-    m_contact_t: '사이트 소개 및 문의',
-    m_contact_b: 'TapifyKit Baggage는 전 세계 여행자를 위한 무료 기내 수하물 판독기입니다. 오류 제보 및 제휴 문의: tapifykit@gmail.com'
+    leg: '구간', flights: '개 항공편', failed_on: '초과 구간:',
+    soft_tip: '💡 미세 초과 팁: 1~3cm 이내 초과입니다. 소프트백이거나 확장 지퍼를 닫고 압축하면 탑승구 철제 게이지(사이저)를 통과할 가능성이 높습니다.',
+    suggest_msg: '이 페이지를 한국어로 보시겠습니까?', suggest_btn: '전환',
+    m_privacy_t: '개인정보처리방침', m_privacy_b: '본 도구는 회원가입 없이 무료로 제공되며, 입력하신 가방 크기나 개인정보를 서버에 저장하지 않습니다. 통계 분석(Cloudflare) 및 광고(Google AdSense)를 위해 쿠키가 사용될 수 있습니다.',
+    m_terms_t: '이용약관 및 면책조항', m_terms_b: '본 판독 결과는 2027년 공개된 항공사 규정을 바탕으로 한 참고용 정보입니다. 실제 탑승구 측정 기준 및 정책 변동에 따라 차이가 있을 수 있으므로 출발 전 이용 항공사에 반드시 확인하세요.',
+    m_contact_t: '사이트 소개 및 문의', m_contact_b: 'TapifyKit Baggage는 전 세계 여행자를 위한 무료 기내 수하물 판독기입니다. 오류 제보 및 제휴 문의: tapifykit@gmail.com'
   },
   es: {
-    pass: 'CUMPLE · PERMITIDO', fail: 'EXCEDE · TAMAÑO / PESO',
+    pass: 'APPROVED · CUMPLE', fail: 'GATE CHECK · EXCEDE',
     fits: 'Cumple:', exceeds: 'Excede:', limits: 'límites',
     all_ok: 'Las dimensiones y el peso están permitidos.',
     size_over: 'Tamaño excede', wt_over: 'Peso excede',
     no_limit: 'Sin límite', copied: '¡Copiado!',
-    m_privacy_t: 'Política de privacidad',
-    m_privacy_b: 'Esta herramienta funciona en tu navegador y no almacena datos personales. Pueden usarse cookies estándar para análisis y publicidad.',
-    m_terms_t: 'Términos y aviso',
-    m_terms_b: 'Los datos se basan en normas publicadas de 2026 solo como referencia. Verifica siempre con tu aerolínea antes de volar.',
-    m_contact_t: 'Acerca de y contacto',
-    m_contact_b: 'TapifyKit Baggage es una utilidad gratuita. Contacto: tapifykit@gmail.com'
+    leg: 'TRAMO', flights: 'VUELO(S)', failed_on: 'Excede en:',
+    soft_tip: 'Consejo: Exceso mínimo (1–3 cm). Una bolsa blanda o cerrar la cremallera expandible podría pasar.',
+    suggest_msg: '¿Ver esta página en Español?', suggest_btn: 'Cambiar',
+    m_privacy_t: 'Política de privacidad', m_privacy_b: 'Esta herramienta funciona en tu navegador y no almacena datos personales.',
+    m_terms_t: 'Términos y aviso', m_terms_b: 'Datos basados en normas de 2027 solo como referencia. Verifica siempre con tu aerolínea.',
+    m_contact_t: 'Contacto', m_contact_b: 'TapifyKit Baggage. Contacto: tapifykit@gmail.com'
   },
   de: {
-    pass: 'OK · ZULÄSSIG', fail: 'ÜBERSCHRITTEN · MAßE / GEWICHT',
+    pass: 'APPROVED · OK', fail: 'GATE CHECK · ZU GROSS',
     fits: 'Passt:', exceeds: 'Überschreitet:', limits: 'Limit',
     all_ok: 'Maße und Gewicht liegen im erlaubten Bereich.',
     size_over: 'Maße überschritten:', wt_over: 'Gewicht überschritten:',
     no_limit: 'Kein Limit', copied: 'Kopiert!',
-    m_privacy_t: 'Datenschutz',
-    m_privacy_b: 'Dieses Tool speichert keine persönlichen Daten. Für Analysen und Werbung können Standard-Cookies verwendet werden.',
-    m_terms_t: 'AGB & Hinweis',
-    m_terms_b: 'Die Angaben dienen nur als Referenz (Stand 2026). Bitte prüfe die aktuellen Regeln direkt bei deiner Airline.',
-    m_contact_t: 'Kontakt',
-    m_contact_b: 'TapifyKit Baggage ist ein kostenloses Tool. Kontakt: tapifykit@gmail.com'
+    leg: 'FLUG', flights: 'FLÜGE', failed_on: 'Überschritten bei:',
+    soft_tip: 'Tipp: Nur 1–3 cm drüber. Weichgepäck oder geschlossener Erweiterungsreißverschluss passt oft trotzdem.',
+    suggest_msg: 'Diese Seite auf Deutsch anzeigen?', suggest_btn: 'Wechseln',
+    m_privacy_t: 'Datenschutz', m_privacy_b: 'Dieses Tool speichert keine persönlichen Daten.',
+    m_terms_t: 'AGB & Hinweis', m_terms_b: 'Stand 2027 nur als Referenz. Bitte direkt bei der Airline prüfen.',
+    m_contact_t: 'Kontakt', m_contact_b: 'Kontakt: tapifykit@gmail.com'
   },
   ja: {
-    pass: 'OK · 機内持ち込み可', fail: '超過 · サイズ/重量オーバー',
+    pass: 'APPROVED · OK', fail: 'GATE CHECK · 超過',
     fits: '適合:', exceeds: '超過:', limits: '規定',
-    all_ok: 'サイズ・重量ともに規定内です。',
+    all_ok: '選択した全便のサイズ・重量規定内です。',
     size_over: 'サイズ超過:', wt_over: '重量超過:',
     no_limit: '制限なし', copied: 'コピーしました！',
-    m_privacy_t: 'プライバシーポリシー',
-    m_privacy_b: '当ツールは入力された荷物サイズや個人情報をサーバーに保存しません。解析および広告配信のためにCookieを使用する場合があります。',
-    m_terms_t: '利用規約・免責事項',
-    m_terms_b: '本結果は2026年公開の航空会社規定に基づく参考情報です。ご搭乗前に必ず航空会社の最新規定をご確認ください。',
-    m_contact_t: 'お問い合わせ',
-    m_contact_b: 'TapifyKit Baggageは無料の旅行ユーティリティです。お問い合わせ: tapifykit@gmail.com'
+    leg: '区間', flights: '便', failed_on: '超過区間:',
+    soft_tip: '💡 ヒント：1〜3cmの微超過です。ソフトケースや拡張ファスナーを閉じれば通過できる可能性があります。',
+    suggest_msg: 'このページを日本語で表示しますか？', suggest_btn: '切替',
+    m_privacy_t: 'プライバシーポリシー', m_privacy_b: '当ツールは個人情報をサーバーに保存しません。',
+    m_terms_t: '利用規約・免責事項', m_terms_b: '2027年公開の規定に基づく参考情報です。搭乗前に必ずご確認ください。',
+    m_contact_t: 'お問い合わせ', m_contact_b: 'tapifykit@gmail.com'
   },
   pt: {
-    pass: 'OK · PERMITIDO', fail: 'EXCEDE · TAMANHO / PESO',
+    pass: 'APPROVED · OK', fail: 'GATE CHECK · EXCEDE',
     fits: 'Dentro:', exceeds: 'Excede:', limits: 'limites',
     all_ok: 'Dimensões e peso estão dentro do limite.',
     size_over: 'Tamanho excede', wt_over: 'Peso excede',
     no_limit: 'Sem limite', copied: 'Copiado!',
-    m_privacy_t: 'Política de Privacidade',
-    m_privacy_b: 'Esta ferramenta não armazena dados pessoais. Cookies padrão podem ser usados para análise e anúncios.',
-    m_terms_t: 'Termos e Aviso',
-    m_terms_b: 'As regras são baseadas em diretrizes de 2026 apenas para referência. Confirme sempre com sua companhia aérea.',
-    m_contact_t: 'Contato',
-    m_contact_b: 'TapifyKit Baggage é uma ferramenta gratuita. Contato: tapifykit@gmail.com'
+    leg: 'TRECHO', flights: 'VOO(S)', failed_on: 'Excede em:',
+    soft_tip: 'Dica: Apenas 1–3 cm acima. Malas maleáveis podem passar se comprimidas.',
+    suggest_msg: 'Ver esta página em Português?', suggest_btn: 'Mudar',
+    m_privacy_t: 'Privacidade', m_privacy_b: 'Não armazenamos dados pessoais.',
+    m_terms_t: 'Termos', m_terms_b: 'Baseado nas regras de 2027. Confirme sempre com a companhia.',
+    m_contact_t: 'Contato', m_contact_b: 'tapifykit@gmail.com'
   },
   fr: {
-    pass: 'OK · CONFORME', fail: 'DÉPASSÉ · TAILLE / POIDS',
+    pass: 'APPROVED · OK', fail: 'GATE CHECK · DÉPASSÉ',
     fits: 'Conforme:', exceeds: 'Dépasse:', limits: 'limites',
     all_ok: 'Dimensions et poids respectent les limites.',
     size_over: 'Taille dépassée:', wt_over: 'Poids dépassé:',
     no_limit: 'Aucune limite', copied: 'Copié !',
-    m_privacy_t: 'Confidentialité',
-    m_privacy_b: 'Cet outil ne collecte aucune donnée personnelle. Des cookies peuvent être utilisés pour l’analyse et la publicité.',
-    m_terms_t: 'Conditions',
-    m_terms_b: 'Informations basées sur les règles 2026 à titre indicatif. Vérifiez toujours auprès de votre compagnie avant le départ.',
-    m_contact_t: 'Contact',
-    m_contact_b: 'TapifyKit Baggage est un outil gratuit. Contact : tapifykit@gmail.com'
+    leg: 'VOL', flights: 'VOL(S)', failed_on: 'Dépassé sur:',
+    soft_tip: 'Astuce : Dépassement de 1–3 cm. Un sac souple comprimé peut passer le gabarit.',
+    suggest_msg: 'Voir cette page en Français ?', suggest_btn: 'Changer',
+    m_privacy_t: 'Confidentialité', m_privacy_b: 'Aucune donnée personnelle collectée.',
+    m_terms_t: 'Conditions', m_terms_b: 'Règles 2027 à titre indicatif.',
+    m_contact_t: 'Contact', m_contact_b: 'tapifykit@gmail.com'
   },
   id: {
-    pass: 'LOLOS · SESUAI', fail: 'MELEBIHI · UKURAN / BERAT',
+    pass: 'APPROVED · LOLOS', fail: 'GATE CHECK · MELEBIHI',
     fits: 'Sesuai:', exceeds: 'Melebihi:', limits: 'batas',
-    all_ok: 'Ukuran dan berat berada dalam batas yang diizinkan.',
+    all_ok: 'Ukuran dan berat dalam batas yang diizinkan.',
     size_over: 'Ukuran melebihi', wt_over: 'Berat melebihi',
     no_limit: 'Tanpa batas', copied: 'Disalin!',
-    m_privacy_t: 'Kebijakan Privasi',
-    m_privacy_b: 'Alat ini tidak menyimpan data pribadi Anda. Cookie standar mungkin digunakan untuk analitik dan iklan.',
-    m_terms_t: 'Ketentuan',
-    m_terms_b: 'Data berdasarkan panduan maskapai 2026 sebagai referensi. Selalu konfirmasi dengan maskapai sebelum berangkat.',
-    m_contact_t: 'Kontak',
-    m_contact_b: 'TapifyKit Baggage adalah alat gratis. Hubungi: tapifykit@gmail.com'
+    leg: 'RUTE', flights: 'PENERBANGAN', failed_on: 'Melebihi di:',
+    soft_tip: 'Tips: Kelebihan 1–3 cm. Tas lunak mungkin masih bisa lolos sizer.',
+    suggest_msg: 'Lihat halaman ini dalam Bahasa Indonesia?', suggest_btn: 'Ganti',
+    m_privacy_t: 'Kebijakan Privasi', m_privacy_b: 'Tidak menyimpan data pribadi.',
+    m_terms_t: 'Ketentuan', m_terms_b: 'Data 2027 hanya sebagai referensi.',
+    m_contact_t: 'Kontak', m_contact_b: 'tapifykit@gmail.com'
   },
   hi: {
-    pass: 'पास · अनुमत', fail: 'अधिक · आकार / वजन सीमा पार',
+    pass: 'APPROVED · पास', fail: 'GATE CHECK · अधिक',
     fits: 'सही:', exceeds: 'अधिक:', limits: 'सीमा',
     all_ok: 'आकार और वजन दोनों एयरलाइन सीमा के भीतर हैं।',
     size_over: 'आकार अधिक:', wt_over: 'वजन अधिक:',
     no_limit: 'कोई सीमा नहीं', copied: 'कॉपी किया गया!',
-    m_privacy_t: 'गोपनीयता नीति',
-    m_privacy_b: 'यह टूल आपका कोई व्यक्तिगत डेटा संग्रहीत नहीं करता है। एनालिटिक्स और विज्ञापनों के लिए मानक कुकीज़ का उपयोग हो सकता है।',
-    m_terms_t: 'नियम और अस्वीकरण',
-    m_terms_b: 'ये नियम केवल संदर्भ के लिए 2026 एयरलाइन दिशानिर्देशों पर आधारित हैं। यात्रा से पहले हमेशा एयरलाइन से पुष्टि करें।',
-    m_contact_t: 'संपर्क करें',
-    m_contact_b: 'TapifyKit Baggage एक मुफ्त यात्रा टूल है। संपर्क: tapifykit@gmail.com'
+    leg: 'फ़्लाइट', flights: 'उड़ानें', failed_on: 'अधिक:',
+    soft_tip: 'टिप: केवल 1–3 सेमी अधिक है। सॉफ्ट बैग दबाने पर पास हो सकता है।',
+    suggest_msg: 'क्या यह पेज हिन्दी में देखें?', suggest_btn: 'बदलें',
+    m_privacy_t: 'गोपनीयता नीति', m_privacy_b: 'कोई व्यक्तिगत डेटा संग्रहीत नहीं किया जाता।',
+    m_terms_t: 'नियम', m_terms_b: '2027 के दिशानिर्देश केवल संदर्भ के लिए हैं।',
+    m_contact_t: 'संपर्क करें', m_contact_b: 'tapifykit@gmail.com'
   },
   ar: {
-    pass: 'مقبول · مطابق للمعايير', fail: 'تجاوز · الحجم / الوزن',
+    pass: 'APPROVED · مقبول', fail: 'GATE CHECK · تجاوز',
     fits: 'مطابق:', exceeds: 'يتجاوز:', limits: 'حدود',
     all_ok: 'الأبعاد والوزن ضمن الحد المسموح به.',
     size_over: 'الحجم يتجاوز:', wt_over: 'الوزن يتجاوز:',
     no_limit: 'بلا حد', copied: 'تم النسخ!',
-    m_privacy_t: 'سياسة الخصوصية',
-    m_privacy_b: 'لا تقوم هذه الأداة بجمع أو تخزين أي بيانات شخصية. قد تُستخدم ملفات تعريف الارتباط للتحليلات والإعلانات.',
-    m_terms_t: 'الشروط وإخلاء المسؤولية',
-    m_terms_b: 'تستند البيانات إلى سياسات 2026 كمرجع فقط. يُرجى التحقق دائمًا مع شركة الطيران قبل السفر.',
-    m_contact_t: 'تواصل معنا',
-    m_contact_b: 'TapifyKit Baggage أداة مجانية للمسافرين. للتواصل: tapifykit@gmail.com'
+    leg: 'رحلة', flights: 'رحلات', failed_on: 'تجاوز في:',
+    soft_tip: 'نصيحة: تجاوز طفيف (1-3 سم). قد تمر الحقيبة اللينة عند الضغط.',
+    suggest_msg: 'هل تريد عرض هذه الصفحة باللغة العربية؟', suggest_btn: 'تبديل',
+    m_privacy_t: 'سياسة الخصوصية', m_privacy_b: 'لا نجمع أي بيانات شخصية.',
+    m_terms_t: 'الشروط', m_terms_b: 'بيانات 2027 كمرجع فقط.',
+    m_contact_t: 'تواصل معنا', m_contact_b: 'tapifykit@gmail.com'
   },
   it: {
-    pass: 'OK · CONFORME', fail: 'FUORI MISURA / PESO',
+    pass: 'APPROVED · OK', fail: 'GATE CHECK · OLTRE',
     fits: 'Conforme:', exceeds: 'Supera:', limits: 'limiti',
     all_ok: 'Dimensioni e peso rientrano nei limiti consentiti.',
     size_over: 'Dimensioni oltre', wt_over: 'Peso oltre',
     no_limit: 'Nessun limite', copied: 'Copiato!',
-    m_privacy_t: 'Privacy',
-    m_privacy_b: 'Questo strumento non memorizza dati personali. Cookie standard possono essere usati per statistiche e annunci.',
-    m_terms_t: 'Termini e Avvisi',
-    m_terms_b: 'Dati basati sulle policy 2026 a scopo informativo. Verifica sempre con la compagnia aerea prima del volo.',
-    m_contact_t: 'Contatti',
-    m_contact_b: 'TapifyKit Baggage è un servizio gratuito. Contatti: tapifykit@gmail.com'
+    leg: 'TRATTA', flights: 'VOLI', failed_on: 'Supera su:',
+    soft_tip: 'Consiglio: Solo 1–3 cm oltre. Una borsa morbida compressa può passare.',
+    suggest_msg: 'Visualizzare questa pagina in Italiano?', suggest_btn: 'Cambia',
+    m_privacy_t: 'Privacy', m_privacy_b: 'Non memorizza dati personali.',
+    m_terms_t: 'Termini', m_terms_b: 'Dati 2027 solo informativi.',
+    m_contact_t: 'Contatti', m_contact_b: 'tapifykit@gmail.com'
   },
   tr: {
-    pass: 'UYGUN · İZİN VERİLİR', fail: 'AŞIM · BOYUT / AĞIRLIK',
+    pass: 'APPROVED · UYGUN', fail: 'GATE CHECK · AŞIM',
     fits: 'Uygun:', exceeds: 'Aşıyor:', limits: 'sınırlar',
     all_ok: 'Boyut ve ağırlık izin verilen sınırlar içinde.',
     size_over: 'Boyut aşımı:', wt_over: 'Ağırlık aşımı:',
     no_limit: 'Sınır yok', copied: 'Kopyalandı!',
-    m_privacy_t: 'Gizlilik Politikası',
-    m_privacy_b: 'Bu araç kişisel verilerinizi saklamaz. Analiz ve reklamlar için standart çerezler kullanılabilir.',
-    m_terms_t: 'Koşullar ve Uyarı',
-    m_terms_b: 'Kurallar 2026 verilerine göre sadece referans amaçlıdır. Uçuştan önce havayolunuzla mutlaka teyit edin.',
-    m_contact_t: 'İletişim',
-    m_contact_b: 'TapifyKit Baggage ücretsiz bir araçtır. İletişim: tapifykit@gmail.com'
+    leg: 'UÇUŞ', flights: 'UÇUŞ', failed_on: 'Aşım:',
+    soft_tip: 'İpucu: Sadece 1–3 cm fazla. Yumuşak çantalar sıkıştırıldığında geçebilir.',
+    suggest_msg: 'Bu sayfayı Türkçe görüntülemek ister misiniz?', suggest_btn: 'Geç',
+    m_privacy_t: 'Gizlilik Politikası', m_privacy_b: 'Kişisel verileriniz saklanmaz.',
+    m_terms_t: 'Koşullar', m_terms_b: '2027 verileri referans amaçlıdır.',
+    m_contact_t: 'İletişim', m_contact_b: 'tapifykit@gmail.com'
   }
 };
 
 let unit = 'metric';
 let AFFILIATE_DATA = null;
+let lastResultMeta = { airlineName: 'Carry-On', dims: '55×40×20 cm', query: '55x40x20+cm+carry+on+luggage' };
 const activeLang = document.body.dataset.activeLang || 'en';
 const t = UI_STRINGS[activeLang] || UI_STRINGS.en;
+
+function getAirlineDisplayName(a) {
+  if (activeLang === 'ko' && a.ko) return a.ko;
+  return a.name;
+}
 
 const langSelect = document.getElementById('langSelect');
 langSelect.value = activeLang;
@@ -496,13 +598,9 @@ langSelect.addEventListener('change', () => {
   location.href = val === 'en' ? '/' : `/${val}/`;
 });
 
+// 100% 현지어 suggestBar 감지 및 출력
 const suggestLang = document.body.dataset.suggestLang;
-const LANG_LABELS = {
-  ko: '한국어', es: 'Español', de: 'Deutsch', ja: '日本語',
-  pt: 'Português', fr: 'Français', id: 'Indonesia', hi: 'हिन्दी',
-  ar: 'العربية', it: 'Italiano', tr: 'Türkçe'
-};
-const SUPPORTED_LIST = Object.keys(LANG_LABELS);
+const SUPPORTED_LIST = ['ko', 'es', 'de', 'ja', 'pt', 'fr', 'id', 'hi', 'ar', 'it', 'tr'];
 let detectedLang = suggestLang || '';
 if (!detectedLang && activeLang === 'en') {
   const navLangs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
@@ -516,13 +614,81 @@ if (!detectedLang && activeLang === 'en') {
 }
 if (detectedLang && activeLang === 'en') {
   const bar = document.getElementById('suggestBar');
-  const label = document.body.dataset.suggestLabel || LANG_LABELS[detectedLang] || detectedLang.toUpperCase();
-  document.getElementById('suggestText').textContent = `View this page in ${label}?`;
-  document.getElementById('suggestLink').href = `/${detectedLang}/`;
+  const sDict = UI_STRINGS[detectedLang] || UI_STRINGS.en;
+  document.getElementById('suggestText').textContent = sDict.suggest_msg || `View this page in ${detectedLang.toUpperCase()}?`;
+  const link = document.getElementById('suggestLink');
+  link.textContent = sDict.suggest_btn || 'Switch';
+  link.href = `/${detectedLang}/`;
   bar.style.display = 'block';
   document.getElementById('suggestClose').onclick = () => bar.style.display = 'none';
 }
 
+// 다구간(최대 3개) 항공사 관리
+const PREFERRED_BY_LANG = {
+  ko: ['korean', 'asiana', 'jeju'],
+  ja: ['ana', 'jal', 'peach'],
+  de: ['lufthansa'],
+  fr: ['airfrance'],
+  es: ['iberia', 'vueling_p'],
+  tr: ['turkish']
+};
+const prefIds = PREFERRED_BY_LANG[activeLang] || [];
+const sortedAirlines = [
+  ...prefIds.map(id => AIRLINES.find(a => a.id === id)).filter(Boolean),
+  ...AIRLINES.filter(a => !prefIds.includes(a.id))
+];
+let selectedLegs = [sortedAirlines[0].id];
+
+function renderLegs() {
+  const container = document.getElementById('legsContainer');
+  container.innerHTML = '';
+  selectedLegs.forEach((legId, idx) => {
+    const row = document.createElement('div');
+    row.className = 'leg-row';
+    const badge = document.createElement('span');
+    badge.className = 'leg-badge';
+    badge.textContent = `${t.leg} ${idx + 1}`;
+    row.appendChild(badge);
+
+    const sel = document.createElement('select');
+    sortedAirlines.forEach(a => {
+      const opt = document.createElement('option');
+      opt.value = a.id;
+      opt.textContent = getAirlineDisplayName(a);
+      if (a.id === legId) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener('change', () => {
+      selectedLegs[idx] = sel.value;
+      evaluate();
+    });
+    row.appendChild(sel);
+
+    if (selectedLegs.length > 1) {
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'btn-remove-leg';
+      rm.textContent = '×';
+      rm.onclick = () => {
+        selectedLegs.splice(idx, 1);
+        renderLegs();
+        evaluate();
+      };
+      row.appendChild(rm);
+    }
+    container.appendChild(row);
+  });
+  document.getElementById('addLegBtn').style.display = selectedLegs.length >= 3 ? 'none' : 'block';
+}
+document.getElementById('addLegBtn').onclick = () => {
+  if (selectedLegs.length < 3) {
+    selectedLegs.push(selectedLegs.includes('ryanair_p') ? 'korean' : 'ryanair_p');
+    renderLegs();
+    evaluate();
+  }
+};
+
+// 중앙 제휴 관리 + {airline}, {dims}, {query} 동적 치환
 function getAffText(field, lang) {
   if (!field || typeof field !== 'object') return '';
   if (field[lang] && String(field[lang]).trim()) return String(field[lang]).trim();
@@ -540,21 +706,27 @@ function applyAffiliates() {
     return;
   }
 
-  const lang = document.getElementById('langSelect')?.value || document.body.dataset.activeLang || 'en';
+  const lang = document.getElementById('langSelect')?.value || activeLang;
   const dealBox = document.getElementById('dealBox');
   const dealLink = document.getElementById('dealLink');
   const nextBox = document.getElementById('nextBox');
   const nextLink = document.getElementById('nextLink');
 
-  const dealUrl = typeof cfg.deal_url === 'string' ? cfg.deal_url.trim() : '';
+  let dealUrl = typeof cfg.deal_url === 'string' ? cfg.deal_url.trim() : '';
   const nextUrl = typeof cfg.next_url === 'string' ? cfg.next_url.trim() : '';
 
   if (dealUrl) {
+    if (dealUrl.includes('{query}')) {
+      dealUrl = dealUrl.replace(/\{query\}/g, encodeURIComponent(lastResultMeta.query));
+    }
     dealLink.href = dealUrl;
-    const dt = getAffText(cfg.deal_title, lang);
+    let dt = getAffText(cfg.deal_title, lang);
+    if (dt) {
+      dt = dt.replace(/\{airline\}/g, lastResultMeta.airlineName).replace(/\{dims\}/g, lastResultMeta.dims);
+      document.getElementById('dealTitle').textContent = dt;
+    }
     const db = getAffText(cfg.deal_btn, lang);
-    if (dt) document.getElementById('dealTitle').textContent = dt;
-    if (db) dealLink.textContent = db;
+    if (db) document.getElementById('dealBtnText').textContent = db;
     dealBox.style.display = 'flex';
   } else {
     dealBox.style.display = 'none';
@@ -584,25 +756,6 @@ async function loadAffiliates() {
     console.warn('Affiliates load skipped:', e.message);
   }
 }
-
-const sel = document.getElementById('airline');
-const PREFERRED_BY_LANG = {
-  ko: ['korean'],
-  ja: ['ana', 'jal'],
-  de: ['lufthansa'],
-  fr: ['airfrance']
-};
-const prefIds = PREFERRED_BY_LANG[activeLang] || [];
-const sortedAirlines = [
-  ...prefIds.map(id => AIRLINES.find(a => a.id === id)).filter(Boolean),
-  ...AIRLINES.filter(a => !prefIds.includes(a.id))
-];
-sortedAirlines.forEach(a => {
-  const opt = document.createElement('option');
-  opt.value = a.id;
-  opt.textContent = a.name;
-  sel.appendChild(opt);
-});
 
 document.querySelectorAll('.preset-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -663,8 +816,30 @@ function switchUnit(next) {
   evaluate();
 }
 
+function drawComparisonSvg(svgId, uH, uW, lH, lW, isOk) {
+  const maxDim = Math.max(uH, lH, uW, lW, 1);
+  const scale = 100 / maxDim;
+  const lh = lH * scale, lw = lW * scale;
+  const uh = uH * scale, uw = uW * scale;
+  const cx = 90, cy = 70;
+  const strokeColor = isOk ? '#2563eb' : '#dc2626';
+  const fillColor = isOk ? 'rgba(37,99,235,0.22)' : 'rgba(220,38,38,0.22)';
+  document.getElementById(svgId).innerHTML = `
+    <rect x="${cx - uw/2}" y="${cy - uh/2}" width="${uw}" height="${uh}" rx="5" fill="${fillColor}" stroke="${strokeColor}" stroke-width="2" />
+    <rect x="${cx - lw/2}" y="${cy - lh/2}" width="${lw}" height="${lh}" rx="5" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="5,4" />
+  `;
+}
+
 function evaluate() {
-  const airline = AIRLINES.find(a => a.id === sel.value) || AIRLINES[0];
+  const activeAirlines = selectedLegs.map(id => AIRLINES.find(a => a.id === id) || AIRLINES[0]);
+  
+  // 다구간 교집합(가장 엄격한 치수/무게) 계산
+  const strictH = Math.min(...activeAirlines.map(a => a.h));
+  const strictW = Math.min(...activeAirlines.map(a => a.w));
+  const strictD = Math.min(...activeAirlines.map(a => a.d));
+  const wtLimits = activeAirlines.map(a => a.kg).filter(k => k > 0);
+  const strictKg = wtLimits.length > 0 ? Math.min(...wtLimits) : 0;
+
   let h = parseFloat(document.getElementById('dimH').value) || 0;
   let w = parseFloat(document.getElementById('dimW').value) || 0;
   let d = parseFloat(document.getElementById('dimD').value) || 0;
@@ -676,63 +851,103 @@ function evaluate() {
   const wtKg = unit === 'metric' ? wt : wt / 2.20462;
 
   const userDims = [hCm, wCm, dCm].sort((a, b) => b - a);
-  const limDims = [airline.h, airline.w, airline.d].sort((a, b) => b - a);
+  const limDims = [strictH, strictW, strictD].sort((a, b) => b - a);
 
-  const sizeOk = userDims[0] <= limDims[0] + 0.1 && userDims[1] <= limDims[1] + 0.1 && userDims[2] <= limDims[2] + 0.1;
-  const wtOk = airline.kg === 0 || wtKg <= airline.kg + 0.05;
+  const over0 = userDims[0] - limDims[0];
+  const over1 = userDims[1] - limDims[1];
+  const over2 = userDims[2] - limDims[2];
+  const maxOver = Math.max(over0, over1, over2);
+
+  const sizeOk = over0 <= 0.1 && over1 <= 0.1 && over2 <= 0.1;
+  const wtOk = strictKg === 0 || wtKg <= strictKg + 0.05;
   const pass = sizeOk && wtOk;
 
+  // 어떤 구간에서 초과되는지 판별
+  const failedAirlines = [];
+  activeAirlines.forEach((a, idx) => {
+    const aLim = [a.h, a.w, a.d].sort((x, y) => y - x);
+    const sOk = userDims[0] <= aLim[0] + 0.1 && userDims[1] <= aLim[1] + 0.1 && userDims[2] <= aLim[2] + 0.1;
+    const wOk = a.kg === 0 || wtKg <= a.kg + 0.05;
+    if (!sOk || !wOk) failedAirlines.push(`${t.leg} ${idx + 1} (${getAirlineDisplayName(a)})`);
+  });
+
+  document.getElementById('ticketLegsLabel').textContent = `${activeAirlines.length} ${t.flights}`;
   const pill = document.getElementById('statusPill');
-  pill.className = 'status-pill ' + (pass ? 'status-ok' : 'status-fail');
+  pill.className = 'stamp-badge ' + (pass ? 'stamp-ok' : 'stamp-fail');
   pill.textContent = pass ? t.pass : t.fail;
 
+  const primaryName = activeAirlines.length === 1 ? getAirlineDisplayName(activeAirlines[0]) : `${activeAirlines.length} ${t.flights}`;
   document.getElementById('resultTitle').textContent = pass
-    ? `${t.fits} ${airline.name}`
-    : `${t.exceeds} ${airline.name} ${t.limits}`;
+    ? `${t.fits} ${primaryName}`
+    : `${t.exceeds} ${primaryName}`;
 
-  const issues = [];
-  if (!sizeOk) issues.push(`${t.size_over} ${airline.h}×${airline.w}×${airline.d} cm`);
-  if (!wtOk) issues.push(`${t.wt_over} ${airline.kg} kg`);
-  document.getElementById('resultSub').textContent = pass ? t.all_ok : issues.join(' · ');
+  if (pass) {
+    document.getElementById('resultSub').textContent = t.all_ok;
+  } else {
+    const parts = [];
+    if (failedAirlines.length) parts.push(`${t.failed_on} ${failedAirlines.join(', ')}`);
+    if (!sizeOk) parts.push(`${t.size_over} ${strictH}×${strictW}×${strictD} cm`);
+    if (!wtOk) parts.push(`${t.wt_over} ${strictKg} kg`);
+    document.getElementById('resultSub').textContent = parts.join(' · ');
+  }
+
+  // 미세 초과(1~3cm 이내) 시 소프트백/확장 지퍼 팁 표시
+  const tipBox = document.getElementById('tipBox');
+  if (!sizeOk && maxOver > 0.1 && maxOver <= 3.1) {
+    tipBox.textContent = t.soft_tip;
+    tipBox.style.display = 'block';
+  } else {
+    tipBox.style.display = 'none';
+  }
 
   const limLabel = unit === 'metric'
-    ? `${airline.h} × ${airline.w} × ${airline.d} cm`
-    : `${(airline.h/2.54).toFixed(1)} × ${(airline.w/2.54).toFixed(1)} × ${(airline.d/2.54).toFixed(1)} in`;
+    ? `${strictH}×${strictW}×${strictD} cm`
+    : `${(strictH/2.54).toFixed(1)}×${(strictW/2.54).toFixed(1)}×${(strictD/2.54).toFixed(1)} in`;
   document.getElementById('limitDims').textContent = limLabel;
-  document.getElementById('limitFee').textContent = airline.fee;
+  document.getElementById('limitFee').textContent = activeAirlines[0].fee;
 
   const gaugeFill = document.getElementById('gaugeFill');
-  if (airline.kg === 0) {
+  if (strictKg === 0) {
     document.getElementById('gaugeText').textContent = `${wt.toFixed(1)} ${unit==='metric'?'kg':'lb'} / ${t.no_limit}`;
     gaugeFill.style.width = '30%';
     gaugeFill.style.background = '#16a34a';
   } else {
-    const pct = Math.min(100, Math.round((wtKg / airline.kg) * 100));
-    const limW = unit === 'metric' ? `${airline.kg} kg` : `${(airline.kg*2.20462).toFixed(1)} lb`;
+    const pct = Math.min(100, Math.round((wtKg / strictKg) * 100));
+    const limW = unit === 'metric' ? `${strictKg} kg` : `${(strictKg*2.20462).toFixed(1)} lb`;
     document.getElementById('gaugeText').textContent = `${wt.toFixed(1)} ${unit==='metric'?'kg':'lb'} / ${limW} (${pct}%)`;
     gaugeFill.style.width = pct + '%';
-    gaugeFill.style.background = wtKg > airline.kg ? '#dc2626' : (pct > 85 ? '#d97706' : '#16a34a');
+    gaugeFill.style.background = wtKg > strictKg ? '#dc2626' : (pct > 85 ? '#d97706' : '#16a34a');
   }
 
-  const maxH = Math.max(limDims[0], userDims[0], 1);
-  const scale = 100 / maxH;
-  const lw = limDims[1] * scale, lh = limDims[0] * scale;
-  const uw = userDims[1] * scale, uh = userDims[0] * scale;
-  const svg = document.getElementById('bagSvg');
-  const cx = 110, cy = 75;
-  const bagColor = sizeOk ? '#2563eb' : '#dc2626';
-  const bagFill = sizeOk ? 'rgba(37,99,235,0.22)' : 'rgba(220,38,38,0.22)';
-  svg.innerHTML = `
-    <rect x="${cx - uw/2}" y="${cy - uh/2}" width="${uw}" height="${uh}" rx="6" fill="${bagFill}" stroke="${bagColor}" stroke-width="2" />
-    <rect x="${cx - lw/2}" y="${cy - lh/2}" width="${lw}" height="${lh}" rx="6" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="5,4" />
-  `;
+  // 정면(H×W) + 측면(H×D) 2면 SVG 그리기
+  const frontOk = userDims[0] <= limDims[0] + 0.1 && userDims[1] <= limDims[1] + 0.1;
+  const sideOk = userDims[0] <= limDims[0] + 0.1 && userDims[2] <= limDims[2] + 0.1;
+  drawComparisonSvg('svgFront', userDims[0], userDims[1], limDims[0], limDims[1], frontOk);
+  drawComparisonSvg('svgSide', userDims[0], userDims[2], limDims[0], limDims[2], sideOk);
+
+  // 전 세계 항공사 호환성 리스트 갱신
+  const compatGrid = document.getElementById('compatGrid');
+  compatGrid.innerHTML = AIRLINES.map(a => {
+    const aLim = [a.h, a.w, a.d].sort((x, y) => y - x);
+    const ok = userDims[0] <= aLim[0] + 0.1 && userDims[1] <= aLim[1] + 0.1 && userDims[2] <= aLim[2] + 0.1 && (a.kg === 0 || wtKg <= a.kg + 0.05);
+    return `<div class="compat-item ${ok ? 'ok' : 'fail'}"><span class="compat-name">${getAirlineDisplayName(a)}</span><span>${ok ? '✅' : '❌'}</span></div>`;
+  }).join('');
+
+  // 동적 제휴 메타 업데이트
+  const rawEnName = activeAirlines[0].name.split('–')[0].split('(')[0].trim();
+  lastResultMeta = {
+    airlineName: activeAirlines.length === 1 ? getAirlineDisplayName(activeAirlines[0]) : `${strictH}×${strictW}×${strictD} cm`,
+    dims: `${strictH}×${strictW}×${strictD} cm`,
+    query: `${rawEnName} ${strictH}x${strictW}x${strictD} cm carry on luggage`
+  };
+  applyAffiliates();
 }
 
 document.getElementById('checkBtn').onclick = () => {
   evaluate();
   document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 };
-['airline','dimH','dimW','dimD','weight'].forEach(id => {
+['dimH','dimW','dimD','weight'].forEach(id => {
   document.getElementById(id).addEventListener('input', evaluate);
   document.getElementById(id).addEventListener('change', evaluate);
 });
@@ -747,6 +962,7 @@ document.getElementById('copyBtn').onclick = () => {
   });
 };
 
+renderLegs();
 evaluate();
 loadAffiliates();
 </script>
