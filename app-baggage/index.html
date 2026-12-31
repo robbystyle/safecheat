@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Carrier Scale Test</title>
+  <title>3-Axis Carrier Scale Test</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -12,7 +12,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       display: flex;
       justify-content: center;
-      padding: 24px 16px;
+      padding: 20px 14px;
     }
 
     .wrap {
@@ -20,7 +20,7 @@
       max-width: 396px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 14px;
     }
 
     /* 상단 홀로그램 캐리어 뷰어 박스 */
@@ -38,20 +38,20 @@
       overflow: hidden;
     }
 
-    /* 캐리어 이미지 (배경 합성 + 가장자리 자연스럽게 페이드) */
+    /* 캐리어 이미지 (워터마크 제거 크롭 + 배경 합성) */
     .bag-img {
       width: 215px;
       height: auto;
       object-fit: contain;
       mix-blend-mode: lighten;
-      -webkit-mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000 62%, transparent 96%);
-      mask-image: radial-gradient(ellipse 68% 72% at 50% 50%, #000 62%, transparent 96%);
+      clip-path: inset(0 0 9% 0);
+      -webkit-mask-image: radial-gradient(ellipse 62% 65% at 50% 47%, #000 58%, transparent 94%);
+      mask-image: radial-gradient(ellipse 62% 65% at 50% 47%, #000 58%, transparent 94%);
       transform-origin: center center;
       transition: transform 0.06s ease-out;
       pointer-events: none;
     }
 
-    /* 하단 현재 치수 표시 배지 */
     .dim-pill {
       position: absolute;
       bottom: 14px;
@@ -66,12 +66,15 @@
       color: #ccfbf1;
     }
 
-    /* 단일 슬라이더 조절 패널 */
+    /* 3축 슬라이더 조절 패널 */
     .control-card {
       background: #121922;
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 14px;
-      padding: 16px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
 
     .row {
@@ -112,10 +115,10 @@
       background: #080c12;
       border: 1px solid rgba(56, 189, 248, 0.3);
       border-radius: 6px;
-      padding: 5px 7px;
+      padding: 4px 7px;
       text-align: right;
       font-family: monospace;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       color: #7dd3fc;
     }
@@ -131,26 +134,48 @@
     <div class="control-card">
       <div class="row">
         <span class="label">HEIGHT (H)</span>
-        <input type="range" id="sizeSlider" min="40" max="68" value="55" />
-        <div class="readout"><span id="valText">55</span>cm</div>
+        <input type="range" id="sliderH" min="40" max="68" value="55" />
+        <div class="readout"><span id="valH">55</span>cm</div>
+      </div>
+
+      <div class="row">
+        <span class="label">WIDTH (W)</span>
+        <input type="range" id="sliderW" min="25" max="50" value="37" />
+        <div class="readout"><span id="valW">37</span>cm</div>
+      </div>
+
+      <div class="row">
+        <span class="label">DEPTH (D)</span>
+        <input type="range" id="sliderD" min="15" max="35" value="22" />
+        <div class="readout"><span id="valD">22</span>cm</div>
       </div>
     </div>
   </div>
 
   <script>
-    const slider = document.getElementById('sizeSlider');
+    const sliderH = document.getElementById('sliderH');
+    const sliderW = document.getElementById('sliderW');
+    const sliderD = document.getElementById('sliderD');
     const bagImg = document.getElementById('bagImg');
-    const valText = document.getElementById('valText');
-    const dimPill = document.getElementById('dimPill');
 
-    slider.addEventListener('input', () => {
-      const h = parseInt(slider.value);
-      // 기준 55cm일 때 1.0배율, 40cm~68cm에 맞춰 비율 계산
-      const scale = (h / 55).toFixed(3);
-      bagImg.style.transform = `scale(${scale})`;
-      valText.textContent = h;
-      dimPill.textContent = `${h} × 37 × 22 CM`;
-    });
+    function updateBagScale() {
+      const h = parseInt(sliderH.value);
+      const w = parseInt(sliderW.value);
+      const d = parseInt(sliderD.value);
+
+      // 높이는 세로(scaleY)만, 너비와 깊이는 가로(scaleX)만 독립적으로 조절
+      const scaleY = (h / 55).toFixed(3);
+      const scaleX = (((w / 37) * 0.65) + ((d / 22) * 0.35)).toFixed(3);
+
+      bagImg.style.transform = `scale(${scaleX}, ${scaleY})`;
+
+      document.getElementById('valH').textContent = h;
+      document.getElementById('valW').textContent = w;
+      document.getElementById('valD').textContent = d;
+      document.getElementById('dimPill').textContent = `${h} × ${w} × ${d} CM`;
+    }
+
+    [sliderH, sliderW, sliderD].forEach(el => el.addEventListener('input', updateBagScale));
   </script>
 </body>
 </html>
