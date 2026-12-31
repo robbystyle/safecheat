@@ -3,24 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Split-Flap Exact Match</title>
+  <title>3D Split-Flap Board</title>
   <link rel="preconnect" href="https://googleapis.com">
   <link rel="preconnect" href="https://gstatic.com" crossorigin>
   <link href="https://googleapis.com" rel="stylesheet">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #090e13;
+      background: #080c11;
       color: #e6edf3;
       font-family: 'Inter', -apple-system, sans-serif;
       display: flex;
       justify-content: center;
-      padding: 20px 14px;
+      padding: 24px 12px;
     }
 
     .wrap {
       width: 100%;
-      max-width: 390px;
+      max-width: 396px;
     }
 
     .board-title {
@@ -31,83 +31,103 @@
       letter-spacing: -0.2px;
     }
 
-    /* 시안 특유의 청록빛 다크 슬레이트 패널 */
-    .board-shell {
-      border-radius: 14px;
-      padding: 12px 12px 13px;
-      background: linear-gradient(180deg, #161f28 0%, #10171f 100%);
-      border: 1px solid rgba(255, 255, 255, 0.07);
-      border-top-color: rgba(255, 255, 255, 0.14);
-      box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65);
+    /* 두꺼운 3D 금속 베벨 외곽 프레임 */
+    .board-frame {
+      border-radius: 16px;
+      padding: 5px;
+      background: linear-gradient(180deg, #323f4d 0%, #161e27 50%, #0d131a 100%);
+      border: 1px solid #06090d;
+      border-top-color: rgba(255, 255, 255, 0.28);
+      box-shadow:
+        0 18px 36px rgba(0, 0, 0, 0.85),
+        inset 0 1px 1px rgba(255, 255, 255, 0.25);
     }
 
-    /* 상단 필터 & 검색바 (시안 비율: 왼쪽 탭, 가운데 여백, 우측 짧은 검색창) */
+    /* 안쪽으로 깊이 파인 패널 본체 */
+    .board-inner {
+      border-radius: 12px;
+      padding: 11px 11px 12px;
+      background: linear-gradient(180deg, #17212b 0%, #101720 100%);
+      border: 1px solid #090d12;
+      box-shadow:
+        inset 0 3px 8px rgba(0, 0, 0, 0.85),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* 상단 필터 & 검색바 */
     .controls {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 13px;
     }
 
+    /* 음각으로 파인 탭 홈 */
     .tabs {
       display: flex;
       align-items: center;
       gap: 2px;
-      background: #0c1218;
       padding: 3px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 9px;
+      background: #0b1016;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9);
     }
 
     .tab {
       background: transparent;
       border: none;
-      color: #7d8b99;
+      color: #8291a1;
       font-size: 10.5px;
       font-weight: 600;
-      padding: 4px 7px;
+      padding: 4.5px 7.5px;
       border-radius: 6px;
       cursor: pointer;
     }
 
+    /* 볼록 튀어나온 활성 탭 버튼 */
     .tab.active {
-      color: #f0f6fc;
-      background: #25303d;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+      color: #ffffff;
+      background: linear-gradient(180deg, #374454 0%, #202935 100%);
+      border: 1px solid #0b1016;
+      border-top-color: rgba(255, 255, 255, 0.28);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7);
     }
 
+    /* 깊이 파인 검색창 */
     .search {
       position: relative;
-      width: 105px;
+      width: 108px;
     }
 
     .search input {
       width: 100%;
-      height: 25px;
-      background: #0c1218;
-      border: 1px solid rgba(255, 255, 255, 0.06);
-      border-radius: 7px;
-      padding: 0 8px 0 22px;
+      height: 27px;
+      border-radius: 8px;
+      padding: 0 8px 0 24px;
       color: #cbd5e1;
       font-size: 11px;
+      background: #0b1016;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9);
       outline: none;
     }
 
     .search svg {
       position: absolute;
-      left: 7px;
+      left: 8px;
       top: 50%;
       transform: translateY(-50%);
-      width: 11px;
-      height: 11px;
-      color: #5c6b7a;
+      width: 12px;
+      height: 12px;
+      color: #6c7c8c;
     }
 
-    /* 항공사 행 & 음각 구분선 */
+    /* 3D 금속 홈(Groove) 구분선 */
     .row {
       padding: 10px 0;
-      border-top: 1px solid rgba(0, 0, 0, 0.55);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      border-top: 1.5px solid #080c10;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
     }
 
     .row:first-of-type {
@@ -123,7 +143,7 @@
     .airline-label {
       font-size: 9.5px;
       font-weight: 600;
-      color: #7f8ea0;
+      color: #8898a8;
       letter-spacing: 0.4px;
       margin-bottom: 6px;
     }
@@ -140,41 +160,57 @@
       gap: 2px;
     }
 
-    /* 시안과 동일한 길쭉한 고딕 폰트 + 2단 플립 타일 */
+    /* 실제 3D 기계식 플립 타일 + 양쪽 경첩 핀 */
     .tile {
       position: relative;
-      width: 15px;
-      height: 23px;
+      width: 15.5px;
+      height: 24px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-family: 'Barlow Condensed', sans-serif;
-      font-size: 15.5px;
-      font-weight: 600;
-      letter-spacing: 0;
-      color: #f1f5f9;
-      border-radius: 3px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #f8fafc;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+      border-radius: 3.5px;
       background: linear-gradient(
         180deg,
-        #26303c 0%,
-        #1c242e 49%,
-        #0d1218 50%,
-        #1f2732 51%,
+        #354150 0%,
+        #222b36 47%,
+        #070a0e 50%,
+        #27313e 53%,
         #161d26 100%
       );
-      border: 1px solid #0a0e13;
-      border-top-color: rgba(255, 255, 255, 0.16);
-      box-shadow: 0 2px 3px rgba(0, 0, 0, 0.65);
+      border: 1px solid #06090d;
+      border-top-color: rgba(255, 255, 255, 0.25);
+      box-shadow:
+        0 3px 5px rgba(0, 0, 0, 0.85),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15);
     }
 
-    .tile::after {
+    /* 중앙 절취선 + 양쪽 경첩 돌기 */
+    .tile::before {
       content: "";
       position: absolute;
       left: 0;
       right: 0;
       top: 50%;
-      height: 1px;
-      background: rgba(0, 0, 0, 0.8);
+      height: 1.5px;
+      background: #05080b;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .tile::after {
+      content: "";
+      position: absolute;
+      left: -1px;
+      right: -1px;
+      top: calc(50% - 2px);
+      height: 4px;
+      border-left: 1.5px solid #4b5868;
+      border-right: 1.5px solid #4b5868;
+      pointer-events: none;
     }
 
     .sep {
@@ -185,8 +221,8 @@
 
     .unit {
       font-size: 11px;
-      color: #8f9ead;
-      margin: 0 5px 0 2px;
+      color: #93a3b3;
+      margin: 0 4.5px 0 2px;
     }
 
     .btns {
@@ -195,100 +231,114 @@
       gap: 5px;
     }
 
-    /* 부드러운 반투명 젤/유리 발광 버튼 */
+    /* 유리 입체 네온 발광 버튼 */
     .pill-pass {
-      padding: 4px 9px;
-      border-radius: 5px;
+      padding: 4.5px 9px;
+      border-radius: 6px;
       font-size: 9.5px;
       font-weight: 700;
       white-space: nowrap;
-      color: #5eead4;
-      background: rgba(20, 184, 166, 0.16);
-      border: 1px solid rgba(45, 212, 191, 0.35);
-      box-shadow: 0 0 12px rgba(20, 184, 166, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      color: #a7f3d0;
+      text-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.35) 0%, rgba(6, 78, 59, 0.55) 100%);
+      border: 1px solid rgba(52, 211, 153, 0.75);
+      box-shadow:
+        0 2px 8px rgba(16, 185, 129, 0.35),
+        inset 0 1px 1px rgba(255, 255, 255, 0.35),
+        inset 0 0 10px rgba(16, 185, 129, 0.45);
     }
 
     .pill-over {
-      padding: 4px 6px;
-      border-radius: 5px;
+      padding: 4.5px 6.5px;
+      border-radius: 6px;
       font-size: 9px;
       font-weight: 700;
       white-space: nowrap;
-      color: #fca5a5;
-      background: rgba(239, 68, 68, 0.22);
-      border: 1px solid rgba(248, 113, 113, 0.4);
-      box-shadow: 0 0 12px rgba(239, 68, 68, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      color: #fecaca;
+      text-shadow: 0 0 8px rgba(248, 113, 113, 0.75);
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.38) 0%, rgba(127, 29, 29, 0.6) 100%);
+      border: 1px solid rgba(248, 113, 113, 0.8);
+      box-shadow:
+        0 2px 8px rgba(239, 68, 68, 0.38),
+        inset 0 1px 1px rgba(255, 255, 255, 0.3),
+        inset 0 0 10px rgba(239, 68, 68, 0.5);
     }
 
     .pill-sel {
-      padding: 4px 7px;
-      border-radius: 5px;
+      padding: 4.5px 7px;
+      border-radius: 6px;
       font-size: 9px;
       font-weight: 700;
       white-space: nowrap;
-      color: #6ee7b7;
-      background: rgba(16, 185, 129, 0.18);
-      border: 1px solid rgba(52, 211, 153, 0.38);
-      box-shadow: 0 0 12px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      color: #99f6e4;
+      text-shadow: 0 0 8px rgba(45, 212, 191, 0.7);
+      background: linear-gradient(180deg, rgba(20, 184, 166, 0.35) 0%, rgba(15, 118, 110, 0.55) 100%);
+      border: 1px solid rgba(45, 212, 191, 0.75);
+      box-shadow:
+        0 2px 8px rgba(20, 184, 166, 0.35),
+        inset 0 1px 1px rgba(255, 255, 255, 0.35),
+        inset 0 0 10px rgba(20, 184, 166, 0.45);
     }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h2 class="board-title">Mechanical Airport Split-Flap Departure Board</h2>
-    <div class="board-shell">
-      <div class="controls">
-        <div class="tabs">
-          <button class="tab active">All (45)</button>
-          <button class="tab">LCC</button>
-          <button class="tab">Asia</button>
-          <button class="tab">Europe</button>
+    <div class="board-frame">
+      <div class="board-inner">
+        <div class="controls">
+          <div class="tabs">
+            <button class="tab active">All (45)</button>
+            <button class="tab">LCC</button>
+            <button class="tab">Asia</button>
+            <button class="tab">Europe</button>
+          </div>
+          <div class="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+            <input type="text" />
+          </div>
         </div>
-        <div class="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <circle cx="11" cy="11" r="7"></circle>
-            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
-          </svg>
-          <input type="text" />
-        </div>
-      </div>
 
-      <div class="row">
-        <div class="airline-label">KOREAN AIR (KR)</div>
-        <div class="flap-bar">
-          <div class="digits-wrap">
-            <span class="tile">5</span><span class="tile">5</span>
-            <span class="sep">×</span>
-            <span class="tile">4</span><span class="tile">0</span>
-            <span class="sep">×</span>
-            <span class="tile">2</span><span class="tile">0</span>
-            <span class="unit">cm</span>
-            <span class="tile">1</span><span class="tile">0</span>
-            <span class="unit">kg</span>
-          </div>
-          <div class="btns">
-            <span class="pill-pass">PASS</span>
-            <span class="pill-sel">SELECTED ✓</span>
+        <div class="row">
+          <div class="airline-label">KOREAN AIR (KR)</div>
+          <div class="flap-bar">
+            <div class="digits-wrap">
+              <span class="tile">5</span><span class="tile">5</span>
+              <span class="sep">×</span>
+              <span class="tile">4</span><span class="tile">0</span>
+              <span class="sep">×</span>
+              <span class="tile">2</span><span class="tile">0</span>
+              <span class="unit">cm</span>
+              <span class="tile">1</span><span class="tile">0</span>
+              <span class="unit">kg</span>
+            </div>
+            <div class="btns">
+              <span class="pill-pass">PASS</span>
+              <span class="pill-sel">SELECTED ✓</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="row">
-        <div class="airline-label">AIRASIA (AK)</div>
-        <div class="flap-bar">
-          <div class="digits-wrap">
-            <span class="tile">5</span><span class="tile">6</span>
-            <span class="sep">×</span>
-            <span class="tile">3</span><span class="tile">6</span>
-            <span class="sep">×</span>
-            <span class="tile">2</span><span class="tile">3</span>
-            <span class="unit">cm</span>
-            <span class="tile">0</span><span class="tile">7</span>
-            <span class="unit">kg</span>
-          </div>
-          <div class="btns">
-            <span class="pill-over">+1.2kg OVER</span>
-            <span class="pill-sel">SELECTED ✓</span>
+        <div class="row">
+          <div class="airline-label">AIRASIA (AK)</div>
+          <div class="flap-bar">
+            <div class="digits-wrap">
+              <span class="tile">5</span><span class="tile">6</span>
+              <span class="sep">×</span>
+              <span class="tile">3</span><span class="tile">6</span>
+              <span class="sep">×</span>
+              <span class="tile">2</span><span class="tile">3</span>
+              <span class="unit">cm</span>
+              <span class="tile">0</span><span class="tile">7</span>
+              <span class="unit">kg</span>
+            </div>
+            <div class="btns">
+              <span class="pill-over">+1.2kg OVER</span>
+              <span class="pill-sel">SELECTED ✓</span>
+            </div>
           </div>
         </div>
       </div>
