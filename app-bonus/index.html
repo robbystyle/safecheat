@@ -596,6 +596,9 @@
   const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
+  // 개별 상품 딥링크 미지원 제휴 상점 도메인 목록 (원문 링크 유지 + Save Extra 팁 자동 노출)
+  const NON_DEEPLINK_DOMAINS = [];
+
   // 승인된 리워드 머천트가 생기면 아래 2개 상수만 채워 넣으세요 (비워두면 팁 박스 자동 숨김)
   const TIP_LINK_1 = "";
   const TIP_LINK_1_NAME = "";
@@ -627,6 +630,19 @@
       .replace(/"/g, '&quot;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
+  }
+
+  function isNonDeeplinkUrl(rawUrl) {
+    if (!NON_DEEPLINK_DOMAINS.length || !rawUrl) return false;
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, '');
+      return NON_DEEPLINK_DOMAINS.some((d) => {
+        const norm = String(d || '').toLowerCase().replace(/^www\./, '');
+        return norm && (host === norm || host.endsWith(`.${norm}`));
+      });
+    } catch (_) {
+      return false;
+    }
   }
 
   function showUpsellToast() {
@@ -699,7 +715,7 @@
     return `${days}d ago`;
   }
 
-  function parseTldrAndCatch(tldrText) {
+  function parseTldrAndCatch(tldrText, fullSummaryText) {
     const lines = String(tldrText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
     const bodyLines = [];
     let catchLine = '';
@@ -710,15 +726,26 @@
         bodyLines.push(line);
       }
     }
+    // AI가 Catch: 줄을 ---DETAILS--- 아래쪽에 잘못 배치한 경우에도 전체 summary에서 자동 복구
+    if (!catchLine && fullSummaryText) {
+      const fullLines = String(fullSummaryText).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const foundCatch = fullLines.find((l) => /^catch\s*:/i.test(l));
+      if (foundCatch) {
+        catchLine = foundCatch.replace(/^catch\s*:\s*/i, '').trim();
+      }
+    }
     return { body: bodyLines.join('\n'), catchLine };
   }
 
   function getScanStatus(rewardBadge, catchLine, title) {
-    const badge = String(rewardBadge || '');
+    const badge = String(rewardBadge || '').trim();
     const combined = `${badge} ${catchLine || ''} ${title || ''}`;
     const hardTrapHint = /\b(ssn|credit\s*card|credit\s*history|high\s*minimum\s*spend|deposit\s*required|auto-renew|trap\s*alert)\b/i.test(combined);
     const sweepstakesHint = /\b(sweepstakes|giveaway|raffle|contest)\b/i.test(combined);
     const trapHint = /(auto-renew|trap|trial|subscription|membership|cancel|min\s*spend|shipping\s*fee)/i.test(combined);
+    if (badge.startsWith('⚪')) {
+      return { cls: 'scan-neutral', label: '⚪ Low Direct Value · Check Details', isTrap: false, isWarn: false };
+    }
     if (badge.startsWith('🔴') || hardTrapHint) {
       if (sweepstakesHint && /trap\s*alert/i.test(badge)) {
         return { cls: 'scan-trap', label: '🔴 Sweepstakes · Read Catch First', isTrap: true, isWarn: false };
@@ -909,7 +936,7 @@
       const idStr = String(ev.id);
       const isDone = doneSet.has(idStr);
       const { tldr, details } = splitSummary(ev.summary);
-      const { body: tldrBody, catchLine } = parseTldrAndCatch(tldr);
+      const { body: tldrBody, catchLine } = parseTldrAndCatch(tldr, ev.summary);
       const refCode = String(ev.referral_code || '').trim();
       const targetUrl = ev.url || ev.original_url || '#';
       const regionMatch = String(ev.title || '').match(/^\[(Global|US)\]/i);
@@ -922,6 +949,7 @@
       const needsCancelReminder = /\b(free\s*trial|auto-?renew|subscription|recurring\s*charge|cancel\s*anytime|cancel\s*before)\b/i.test(`${ev.title || ''} ${ev.summary || ''}`);
       const cancelDays = needsCancelReminder ? getCancelReminderDays(`${ev.title || ''} ${ev.summary || ''}`) : 6;
       const isOldHotDeal = !ev.is_pinned && ev.category === 'Hot Deals' && (Date.now() - (Date.parse(ev.created_at || 0) || Date.now()) > 7 * 24 * 60 * 60 * 1000);
+      const showSaveExtraTip = (ev.tier === 'TIER_3_TRAFFIC' && ev.category === 'Hot Deals') || isNonDeeplinkUrl(targetUrl);
       const shareText = `[DealScanner] ${cleanTitle}\n• ${(tldrBody.split('\n')[0] || rewardBadge)}\n• Catch: ${catchLine || 'None'}\n• Scan yours: ${location.origin}`;
 
       const card = document.createElement('article');
@@ -949,7 +977,7 @@
         ` : ''}
         ${tldrBody ? `<div class="tldr-box">${escapeHtml(tldrBody)}</div>` : ''}
         ${catchLine ? `<div class="trap-box ${scanStatus.isTrap ? '' : 'is-warn'}">🔍 Trap Check: ${escapeHtml(catchLine)}</div>` : ''}
-        ${(ev.tier === 'TIER_3_TRAFFIC' && ev.category === 'Hot Deals') ? renderTipBoxHtml('💡 Save Extra: Check') : ''}
+        ${showSaveExtraTip ? renderTipBoxHtml('💡 Save Extra: Check') : ''}
         ${details ? `
           <button type="button" class="guide-toggle" data-guide-toggle="${escapeHtml(idStr)}">
             <span>▼ Step-by-Step Guide</span>
@@ -1037,11 +1065,13 @@
           <span>${stripText}</span>
           ${isNeutral || verdict === 'INVALID' ? '' : `<span>Est. ${Number(data.est_minutes || 1)} min</span>`}
         </div>
-        <div class="badge-row">
-          <span class="badge badge-reward">${escapeHtml(data.reward_badge || '')}</span>
-          ${Number(data.reward_value || 0) > 0 ? `<span class="badge badge-payout">Real Value: $${Number(data.reward_value).toFixed(2)}</span>` : ''}
-          ${hourlyBadge}
-        </div>
+        ${verdict === 'BLOCKED_BY_SITE' ? '' : `
+          <div class="badge-row">
+            <span class="badge badge-reward">${escapeHtml(data.reward_badge || '')}</span>
+            ${Number(data.reward_value || 0) > 0 ? `<span class="badge badge-payout">Real Value: $${Number(data.reward_value).toFixed(2)}</span>` : ''}
+            ${hourlyBadge}
+          </div>
+        `}
         ${data.tldr ? `<div class="tldr-box">${escapeHtml(data.tldr)}</div>` : ''}
         ${data.catch_line ? `<div class="trap-box ${verdict === 'TRAP' ? '' : 'is-warn'}">🔍 Catch: ${escapeHtml(data.catch_line)}</div>` : ''}
         ${isSafe && data.safeUrl
