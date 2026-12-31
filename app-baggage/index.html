@@ -2,185 +2,209 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>3D GLB Carrier Scale Test</title>
-  <script type="module" src="https://googleapis.com/ajax/libs/model-viewer/3.4.0/model-viewer.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>캐리어 3축 독립 크기 조절 테스트</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     body {
-      background: #070c12;
-      color: #f1f5f9;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      display: flex;
-      justify-content: center;
-      padding: 20px 14px;
-    }
-
-    .wrap {
-      width: 100%;
-      max-width: 396px;
+      background: #0b131b;
+      color: #f8fafc;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 24px;
     }
 
-    .viewer-box {
+    h1 { font-size: 18px; color: #38bdf8; }
+
+    /* 캐리어 무대 영역 */
+    .stage {
+      position: relative;
+      width: 320px;
+      height: 420px;
+      background: #0b131b;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .luggage-wrapper {
       position: relative;
       width: 100%;
-      height: 300px;
-      border-radius: 18px;
-      background: radial-gradient(circle at 50% 45%, rgba(20, 184, 166, 0.2) 0%, #090f17 75%);
-      border: 1px solid rgba(45, 212, 191, 0.35);
-      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.75), inset 0 0 24px rgba(20, 184, 166, 0.12);
-      overflow: hidden;
+      height: 100%;
     }
 
-    model-viewer {
+    /* 공통 이미지 레이어 */
+    .luggage-layer {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
-      background-color: transparent;
-      --poster-color: transparent;
-      filter: drop-shadow(0 0 12px rgba(45, 212, 191, 0.45));
-    }
-
-    .dim-pill {
-      position: absolute;
-      bottom: 12px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: linear-gradient(180deg, #163038 0%, #0e2026 100%);
-      border: 1px solid rgba(45, 212, 191, 0.55);
-      box-shadow: 0 0 16px rgba(45, 212, 191, 0.25);
-      padding: 5px 16px;
-      border-radius: 999px;
-      font-family: monospace;
-      font-size: 13px;
-      font-weight: 700;
-      color: #ccfbf1;
-      white-space: nowrap;
+      object-fit: contain;
       pointer-events: none;
-      z-index: 10;
+      will-change: transform;
     }
 
-    .control-card {
-      background: #121922;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 14px 16px;
+    /* 1) 왼쪽 앞면 + 상단 손잡이 + 앞바퀴 영역 */
+    .layer-front {
+      /* 앞면과 옆면이 만나는 세로 모서리(약 56% 지점) 기준으로 왼쪽만 표시 */
+      clip-path: polygon(0% 0%, 56% 0%, 56% 100%, 0% 100%);
+      transform-origin: 56% 55%;
+    }
+
+    /* 2) 오른쪽 옆면(깊이/두께) 영역 */
+    .layer-side {
+      /* 56% 지점부터 오른쪽 끝까지 표시 */
+      clip-path: polygon(56% 0%, 100% 0%, 100% 100%, 56% 100%);
+      transform-origin: 56% 55%;
+      mix-blend-mode: lighten;
+    }
+
+    /* 컨트롤 패널 */
+    .controls {
+      width: 100%;
+      max-width: 360px;
+      background: #111c28;
+      border: 1px solid #1e293b;
+      border-radius: 16px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 16px;
     }
 
-    .row {
-      display: grid;
-      grid-template-columns: 72px 1fr 56px;
-      align-items: center;
-      gap: 12px;
+    .control-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
 
-    .label {
-      font-size: 11px;
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
       font-weight: 700;
-      color: #94a3b8;
+    }
+
+    .control-header span:last-child {
+      color: #38bdf8;
     }
 
     input[type="range"] {
-      -webkit-appearance: none;
       width: 100%;
-      height: 6px;
-      border-radius: 999px;
-      background: #080c12;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      outline: none;
+      accent-color: #38bdf8;
       cursor: pointer;
     }
 
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 14px;
-      height: 18px;
-      border-radius: 4px;
-      background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%);
-      border: 1px solid #e0f2fe;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
-    }
-
-    .readout {
-      background: #080c12;
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      border-radius: 6px;
-      padding: 4px 7px;
-      text-align: right;
-      font-family: monospace;
-      font-size: 12px;
+    .btn-reset {
+      margin-top: 4px;
+      padding: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      border-radius: 10px;
+      font-size: 13px;
       font-weight: 700;
-      color: #7dd3fc;
+      cursor: pointer;
     }
+    .btn-reset:hover { background: #334155; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="viewer-box">
-      <model-viewer
-        id="bagViewer"
-        src="bag.glb"
-        camera-controls
-        disable-zoom
-        camera-orbit="35deg 75deg 105%"
-        shadow-intensity="1"
-        exposure="1.2"
-        alt="3D Suitcase">
-      </model-viewer>
-      <div class="dim-pill" id="dimPill">55 × 37 × 22 CM</div>
-    </div>
 
-    <div class="control-card">
-      <div class="row">
-        <span class="label">HEIGHT (H)</span>
-        <input type="range" id="sliderH" min="40" max="68" value="55" />
-        <div class="readout"><span id="valH">55</span>cm</div>
-      </div>
+  <h1>🧳 캐리어 3축 독립 변형 테스트</h1>
 
-      <div class="row">
-        <span class="label">WIDTH (W)</span>
-        <input type="range" id="sliderW" min="25" max="50" value="37" />
-        <div class="readout"><span id="valW">37</span>cm</div>
-      </div>
-
-      <div class="row">
-        <span class="label">DEPTH (D)</span>
-        <input type="range" id="sliderD" min="15" max="35" value="22" />
-        <div class="readout"><span id="valD">22</span>cm</div>
-      </div>
+  <div class="stage">
+    <div class="luggage-wrapper" id="luggageWrapper">
+      <!-- 같은 원본 이미지를 두 겹으로 배치 -->
+      <img src="luggage.png" alt="캐리어 앞면" class="luggage-layer layer-front" id="layerFront" />
+      <img src="luggage.png" alt="캐리어 옆면" class="luggage-layer layer-side" id="layerSide" />
     </div>
   </div>
 
+  <div class="controls">
+    <div class="control-item">
+      <div class="control-header">
+        <span>높이 (Height)</span>
+        <span id="valH">55 cm</span>
+      </div>
+      <input type="range" id="rangeH" min="40" max="70" value="55" />
+    </div>
+
+    <div class="control-item">
+      <div class="control-header">
+        <span>가로 폭 (Width)</span>
+        <span id="valW">40 cm</span>
+      </div>
+      <input type="range" id="rangeW" min="25" max="55" value="40" />
+    </div>
+
+    <div class="control-item">
+      <div class="control-header">
+        <span>깊이/두께 (Depth)</span>
+        <span id="valD">20 cm</span>
+      </div>
+      <input type="range" id="rangeD" min="12" max="35" value="20" />
+    </div>
+
+    <button type="button" class="btn-reset" id="btnReset">기본 규격으로 초기화 (55×40×20cm)</button>
+  </div>
+
   <script>
-    const viewer = document.getElementById('bagViewer');
-    const sliderH = document.getElementById('sliderH');
-    const sliderW = document.getElementById('sliderW');
-    const sliderD = document.getElementById('sliderD');
+    const rangeH = document.getElementById('rangeH');
+    const rangeW = document.getElementById('rangeW');
+    const rangeD = document.getElementById('rangeD');
 
-    function updateModelScale() {
-      const h = parseInt(sliderH.value);
-      const w = parseInt(sliderW.value);
-      const d = parseInt(sliderD.value);
+    const valH = document.getElementById('valH');
+    const valW = document.getElementById('valW');
+    const valD = document.getElementById('valD');
 
-      document.getElementById('valH').textContent = h;
-      document.getElementById('valW').textContent = w;
-      document.getElementById('valD').textContent = d;
-      document.getElementById('dimPill').textContent = `${h} × ${w} × ${d} CM`;
+    const layerFront = document.getElementById('layerFront');
+    const layerSide = document.getElementById('layerSide');
 
-      // X(너비), Y(높이), Z(깊이) 3축 독립 스케일 적용
-      const sx = (w / 37).toFixed(3);
-      const sy = (h / 55).toFixed(3);
-      const sz = (d / 22).toFixed(3);
-      viewer.scale = `${sx} ${sy} ${sz}`;
+    // 기준 치수 (기내 표준 55 x 40 x 20 cm)
+    const BASE_H = 55;
+    const BASE_W = 40;
+    const BASE_D = 20;
+
+    function updateLuggage() {
+      const h = Number(rangeH.value);
+      const w = Number(rangeW.value);
+      const d = Number(rangeD.value);
+
+      valH.textContent = `${h} cm`;
+      valW.textContent = `${w} cm`;
+      valD.textContent = `${d} cm`;
+
+      // 시각적으로 너무 찌그러지지 않도록 변형 비율 계산
+      const scaleY = h / BASE_H;
+      const scaleW = w / BASE_W;
+      const scaleD = d / BASE_D;
+
+      // 기준선(56%)이 중앙에 고정되어 있으므로,
+      // 앞면(왼쪽)과 옆면(오른쪽)이 56% 경계선에서 항상 맞물린 채로 각각 축소/확대됨
+      layerFront.style.transform = `scale(${scaleW}, ${scaleY})`;
+      layerSide.style.transform = `scale(${scaleD}, ${scaleY})`;
     }
 
-    viewer.addEventListener('load', updateModelScale);
-    [sliderH, sliderW, sliderD].forEach(s => s.addEventListener('input', updateModelScale));
+    rangeH.addEventListener('input', updateLuggage);
+    rangeW.addEventListener('input', updateLuggage);
+    rangeD.addEventListener('input', updateLuggage);
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      rangeH.value = BASE_H;
+      rangeW.value = BASE_W;
+      rangeD.value = BASE_D;
+      updateLuggage();
+    });
+
+    updateLuggage();
   </script>
 </body>
 </html>
