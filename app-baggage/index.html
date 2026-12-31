@@ -3,694 +3,309 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Airport Baggage Simulator</title>
+  <title>Split-Flap Board Preview</title>
+  <link href="https://googleapis.com" rel="stylesheet">
   <style>
-    :root {
-      --bg-base: #070b11;
-      --panel-bg: linear-gradient(180deg, #131a24 0%, #0d1219 100%);
-      --panel-border: rgba(255, 255, 255, 0.08);
-      --text-main: #f1f5f9;
-      --text-muted: #7c8b9e;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background-color: #030508;
-      color: var(--text-main);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #06090e;
+      color: #f1f5f9;
+      font-family: 'Inter', -apple-system, sans-serif;
       display: flex;
       justify-content: center;
-      min-height: 100vh;
+      padding: 24px 14px;
     }
 
-    .app-shell {
+    .wrap {
       width: 100%;
-      max-width: 420px;
-      background: radial-gradient(circle at 50% 0%, #101b27 0%, #070b11 45%);
-      padding: 16px 16px 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 18px;
-      border-left: 1px solid rgba(255, 255, 255, 0.04);
-      border-right: 1px solid rgba(255, 255, 255, 0.04);
+      max-width: 400px;
     }
 
-    .scanner-slot {
-      width: 100%;
-      height: 195px;
-      border-radius: 16px;
-      border: 1px dashed rgba(45, 212, 191, 0.35);
-      background: radial-gradient(circle at 50% 50%, rgba(20, 184, 166, 0.14) 0%, rgba(10, 15, 23, 0.8) 70%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      color: #5eead4;
-      font-size: 12px;
-    }
-
-    .dim-pill {
-      position: absolute;
-      bottom: -14px;
-      background: linear-gradient(180deg, #163038 0%, #0e2026 100%);
-      border: 1px solid rgba(45, 212, 191, 0.55);
-      box-shadow: 0 0 18px rgba(45, 212, 191, 0.25);
-      padding: 6px 18px;
-      border-radius: 999px;
-      font-family: monospace;
-      font-size: 13.5px;
-      font-weight: 700;
-      color: #ccfbf1;
-    }
-
-    .legs-row {
-      margin-top: 8px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .leg-pill {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 7px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .leg-pill.pass {
-      background: linear-gradient(180deg, rgba(16, 185, 129, 0.22), rgba(6, 78, 59, 0.35));
-      border: 1px solid rgba(16, 185, 129, 0.65);
-      color: #6ee7b7;
-    }
-
-    .leg-pill.over {
-      background: linear-gradient(180deg, rgba(239, 68, 68, 0.22), rgba(127, 29, 29, 0.35));
-      border: 1px solid rgba(239, 68, 68, 0.65);
-      color: #fca5a5;
-    }
-
-    .section-title {
+    .board-title {
       font-size: 13px;
       font-weight: 700;
       color: #e2e8f0;
-      margin-bottom: 9px;
-    }
-    .board-card {
-      background: var(--panel-bg);
-      border: 1px solid var(--panel-border);
-      border-radius: 14px;
-      padding: 12px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55);
+      margin-bottom: 10px;
+      letter-spacing: 0.1px;
     }
 
-    .board-controls {
+    /* 외곽 금속/유리 입체 프레임 */
+    .board-shell {
+      position: relative;
+      border-radius: 16px;
+      padding: 13px 12px 14px;
+      background: linear-gradient(180deg, #161d28 0%, #0d1219 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-top-color: rgba(255, 255, 255, 0.18);
+      box-shadow:
+        0 18px 36px rgba(0, 0, 0, 0.75),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12),
+        inset 0 -2px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    /* 상단 필터 & 검색바 */
+    .controls {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
-    .filter-tabs {
+    .tabs {
       display: flex;
-      background: #090d13;
+      align-items: center;
+      background: #080b10;
       padding: 3px;
       border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
     }
 
-    .filter-tab {
+    .tab {
       background: transparent;
       border: none;
-      color: var(--text-muted);
-      font-size: 11px;
+      color: #7c8b9e;
+      font-size: 10.5px;
       font-weight: 600;
-      padding: 5px 8px;
+      padding: 4px 7px;
       border-radius: 6px;
       cursor: pointer;
+      white-space: nowrap;
     }
 
-    .filter-tab.active {
-      background: #232d3d;
+    .tab.active {
       color: #ffffff;
+      background: linear-gradient(180deg, #283242 0%, #1a222e 100%);
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
     }
 
-    .search-box {
+    .search {
       position: relative;
       flex: 1;
-      max-width: 115px;
+      max-width: 112px;
     }
 
-    .search-box input {
+    .search input {
       width: 100%;
-      background: #090d13;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      height: 26px;
+      background: #080b10;
+      border: 1px solid rgba(255, 255, 255, 0.07);
       border-radius: 7px;
-      padding: 5px 8px 5px 24px;
-      color: #e2e8f0;
-      font-size: 11px;
+      padding: 0 8px 0 23px;
+      color: #cbd5e1;
+      font-size: 10.5px;
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
       outline: none;
     }
 
-    .search-box svg {
+    .search svg {
       position: absolute;
       left: 7px;
       top: 50%;
       transform: translateY(-50%);
-      width: 12px;
-      height: 12px;
+      width: 11px;
+      height: 11px;
       color: #64748b;
     }
 
-    .airline-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    /* 항공사 행 */
+    .row {
+      padding: 9px 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
     }
 
-    .airline-row {
-      padding-bottom: 10px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-      cursor: pointer;
+    .row:first-of-type {
+      padding-top: 2px;
+      border-top: none;
     }
 
-    .airline-row:last-child {
+    .row:last-of-type {
       padding-bottom: 0;
-      border-bottom: none;
     }
 
-    .airline-name {
-      font-size: 10px;
+    .airline-label {
+      font-size: 9.5px;
       font-weight: 600;
-      color: #8b9bb0;
-      margin-bottom: 5px;
+      color: #8896a8;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
     }
 
-    .flap-line {
+    .flap-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 4px;
     }
 
-    .flap-group {
+    .digits-wrap {
       display: flex;
       align-items: center;
-      gap: 3px;
+      gap: 2.5px;
     }
 
-    .flap-digit {
+    /* 3D 기계식 플립 보드 타일 */
+    .tile {
       position: relative;
+      width: 16px;
+      height: 23px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 18px;
-      height: 25px;
-      background: linear-gradient(180deg, #222b38 0%, #161d27 50%, #1c2430 51%, #131922 100%);
-      border: 1px solid #090c10;
-      border-top-color: rgba(255, 255, 255, 0.14);
-      border-radius: 3.5px;
-      font-family: monospace;
-      font-size: 13.5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
       font-weight: 700;
       color: #f8fafc;
+      border-radius: 3.5px;
+      background: linear-gradient(
+        180deg,
+        #283241 0%,
+        #19202b 48%,
+        #0b0e14 50%,
+        #1e2633 52%,
+        #121720 100%
+      );
+      border: 1px solid #070a0f;
+      border-top-color: rgba(255, 255, 255, 0.22);
+      box-shadow:
+        0 3px 5px rgba(0, 0, 0, 0.8),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
     }
 
-    .flap-digit::after {
+    /* 플립 경첩(중앙 가로선 & 양쪽 핀 홈) */
+    .tile::before {
       content: "";
       position: absolute;
       left: 0;
       right: 0;
       top: 50%;
-      height: 1px;
-      background: rgba(0, 0, 0, 0.75);
+      height: 1.5px;
+      background: rgba(5, 8, 12, 0.9);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
-    .flap-sep { font-size: 11px; color: #64748b; }
-    .flap-unit { font-size: 11px; color: #94a3b8; margin: 0 4px 0 2px; }
-    .status-badges { display: flex; gap: 5px; }
-
-    .badge-status {
-      padding: 4px 7px;
-      border-radius: 5px;
+    .sep {
       font-size: 10px;
-      font-weight: 700;
-      min-width: 46px;
-      text-align: center;
+      color: #64748b;
+      margin: 0 0.5px;
     }
 
-    .badge-status.pass {
-      background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(16, 185, 129, 0.5);
-      color: #34d399;
+    .unit {
+      font-size: 10.5px;
+      color: #94a3b8;
+      margin: 0 4px 0 1.5px;
     }
 
-    .badge-status.over {
-      background: rgba(239, 68, 68, 0.18);
-      border: 1px solid rgba(239, 68, 68, 0.55);
-      color: #f87171;
+    /* 네온 유리 상태 버튼 (절대 줄바꿈 안 됨) */
+    .btns {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
     }
 
-    .badge-select {
+    .pill-pass {
       padding: 4px 8px;
       border-radius: 5px;
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
-      background: rgba(16, 185, 129, 0.18);
-      border: 1px solid rgba(16, 185, 129, 0.55);
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      color: #4ade80;
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.22) 0%, rgba(6, 78, 59, 0.38) 100%);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .pill-over {
+      padding: 4px 7px;
+      border-radius: 5px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      color: #fca5a5;
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.25) 0%, rgba(127, 29, 29, 0.42) 100%);
+      border: 1px solid rgba(248, 113, 113, 0.6);
+      box-shadow: 0 0 10px rgba(239, 68, 68, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    .pill-sel {
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
       color: #6ee7b7;
-    }
-
-    .badge-select.unselected {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #94a3b8;
-    }
-    .tags-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .baggage-tag { position: relative; cursor: pointer; user-select: none; }
-    .tag-border-wrap {
-      padding: 1px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.05));
-      clip-path: polygon(22px 0%, calc(100% - 22px) 0%, 100% 22px, 100% 100%, 0% 100%, 0% 22px);
-      border-radius: 9px;
-    }
-    .baggage-tag.active .tag-border-wrap {
-      background: linear-gradient(180deg, rgba(45,212,191,0.7), rgba(16,185,129,0.25));
-    }
-    .tag-body {
-      position: relative; height: 112px; padding: 28px 12px 12px;
-      background: linear-gradient(160deg, #1b2432 0%, #111722 100%);
-      clip-path: polygon(22px 0%, calc(100% - 22px) 0%, 100% 22px, 100% 100%, 0% 100%, 0% 22px);
-      border-radius: 8px; display: flex; flex-direction: column; justify-content: space-between;
-    }
-    .baggage-tag.active .tag-body { background: linear-gradient(160deg, #163332 0%, #0e2022 100%); }
-    .tag-hole {
-      position: absolute; top: 8px; left: 50%; transform: translateX(-50%);
-      width: 11px; height: 11px; border-radius: 50%; background: #070b11; border: 2px solid #475569; z-index: 3;
-    }
-    .baggage-tag.active .tag-hole { border-color: #2dd4bf; }
-    .tag-barcode {
-      height: 14px; width: 78%; margin: 0 auto; opacity: 0.45;
-      background: repeating-linear-gradient(90deg, #cbd5e1 0 2px, transparent 2px 4px, #cbd5e1 4px 5px, transparent 5px 8px);
-    }
-    .tag-content { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-    .tag-icon { width: 28px; height: 28px; color: #64748b; }
-    .baggage-tag.active .tag-icon { color: #2dd4bf; }
-    .tag-info { display: flex; flex-direction: column; line-height: 1.25; }
-    .tag-title { font-size: 11.5px; font-weight: 700; color: #f1f5f9; }
-    .tag-weight { font-family: monospace; font-size: 11px; color: #94a3b8; }
-    .tag-stamp {
-      position: absolute; right: 9px; bottom: 10px; padding: 2px 6px; border-radius: 4px;
-      font-family: monospace; font-size: 8.5px; font-weight: 700; transform: rotate(-14deg);
-      border: 1.5px solid rgba(148,163,184,0.35); color: rgba(148,163,184,0.55);
-    }
-    .baggage-tag.active .tag-stamp {
-      border-color: rgba(52,211,153,0.75); color: #6ee7b7; background: rgba(6,78,59,0.45);
-    }
-
-    .caliper-card {
-      background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 14px; padding: 12px;
-    }
-    .brand-presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
-    .brand-btn {
-      background: linear-gradient(180deg, #1d2634, #131923); border: 1px solid rgba(255,255,255,0.09);
-      border-radius: 7px; padding: 6px 4px; color: #cbd5e1; font-size: 11px; font-weight: 600; cursor: pointer;
-    }
-    .brand-btn.active { border-color: rgba(56,189,248,0.65); background: #1b3144; color: #fff; }
-    .slider-rows { display: flex; flex-direction: column; gap: 11px; }
-    .caliper-row { display: grid; grid-template-columns: 68px 1fr 54px; align-items: center; gap: 10px; }
-    .caliper-label { font-size: 10px; font-weight: 700; color: #8b9bb0; }
-    .ruler-wrap { position: relative; height: 24px; display: flex; align-items: flex-end; }
-    .ruler-ticks {
-      position: absolute; top: 0; left: 6px; right: 6px; height: 11px; pointer-events: none;
-      background-image: repeating-linear-gradient(90deg, rgba(148,163,184,0.55) 0 1px, transparent 1px 20px),
-                        repeating-linear-gradient(90deg, rgba(148,163,184,0.25) 0 1px, transparent 1px 5px);
-      background-size: 100% 10px, 100% 5px; background-position: bottom left; background-repeat: no-repeat;
-    }
-    input[type="range"].caliper-slider {
-      -webkit-appearance: none; width: 100%; height: 5px; border-radius: 999px;
-      background: #090d13; border: 1px solid rgba(255,255,255,0.08); margin-bottom: 4px; cursor: pointer;
-    }
-    input[type="range"].caliper-slider::-webkit-slider-thumb {
-      -webkit-appearance: none; width: 12px; height: 16px; border-radius: 3px;
-      background: linear-gradient(180deg, #7dd3fc, #0284c7); border: 1px solid #e0f2fe;
-    }
-    .digital-readout {
-      background: #080c12; border: 1px solid rgba(56,189,248,0.25); border-radius: 6px;
-      padding: 4px 6px; text-align: right; font-family: monospace; font-size: 12px; font-weight: 700; color: #7dd3fc;
-    }
-    .digital-readout small { font-size: 9.5px; color: #64748b; margin-left: 1px; }
-
-    .tray-frame {
-      background: linear-gradient(180deg, #1b222c, #0f141c); border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 16px; padding: 10px 10px 8px;
-    }
-    .xray-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; background: #070a0f; padding: 8px; border-radius: 10px; }
-    .xray-item {
-      position: relative; border-radius: 8px; padding: 10px 4px 8px;
-      display: flex; flex-direction: column; align-items: center; text-align: center; gap: 5px; cursor: pointer;
-    }
-    .xray-item.ok { background: rgba(16,185,129,0.2); border: 1px solid rgba(16,185,129,0.45); color: #34d399; }
-    .xray-item.warn { background: rgba(245,158,11,0.2); border: 1px solid rgba(245,158,11,0.45); color: #fbbf24; }
-    .xray-item.ban { background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.45); color: #f87171; }
-    .xray-badge { position: absolute; top: 4px; right: 4px; font-size: 9px; font-weight: 800; }
-    .xray-icon { width: 24px; height: 24px; }
-    .xray-name { font-size: 9.5px; font-weight: 700; color: #e2e8f0; line-height: 1.15; }
-    .xray-sub { font-size: 8px; opacity: 0.85; line-height: 1.1; }
-    .conveyor-rollers {
-      margin-top: 8px; height: 10px; border-radius: 5px;
-      background: repeating-linear-gradient(90deg, #334155 0 6px, #1e293b 6px 12px, #090d13 12px 18px);
+      background: linear-gradient(180deg, rgba(20, 184, 166, 0.25) 0%, rgba(13, 148, 136, 0.38) 100%);
+      border: 1px solid rgba(45, 212, 191, 0.55);
+      box-shadow: 0 0 10px rgba(45, 212, 191, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.2);
     }
   </style>
 </head>
 <body>
-  <main class="app-shell">
-    <div class="scanner-slot">
-      <span>[ 상단 3D 홀로그램 캐리어 이미지 영역 ]</span>
-      <div class="dim-pill" id="summaryPill">55 × 37 × 22 CM · 8.2 KG</div>
+  <div class="wrap">
+    <h2 class="board-title">Mechanical Airport Split-Flap Departure Board</h2>
+    <div class="board-shell">
+      <div class="controls">
+        <div class="tabs">
+          <button class="tab active">All (45)</button>
+          <button class="tab">LCC</button>
+          <button class="tab">Asia</button>
+          <button class="tab">Europe</button>
+        </div>
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+          </svg>
+          <input type="text" placeholder="Q" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="airline-label">KOREAN AIR (KR)</div>
+        <div class="flap-bar">
+          <div class="digits-wrap">
+            <span class="tile">5</span><span class="tile">5</span>
+            <span class="sep">×</span>
+            <span class="tile">4</span><span class="tile">0</span>
+            <span class="sep">×</span>
+            <span class="tile">2</span><span class="tile">0</span>
+            <span class="unit">cm</span>
+            <span class="tile">1</span><span class="tile">0</span>
+            <span class="unit">kg</span>
+          </div>
+          <div class="btns">
+            <span class="pill-pass">PASS</span>
+            <span class="pill-sel">SELECTED ✓</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="airline-label">AIRASIA (AK)</div>
+        <div class="flap-bar">
+          <div class="digits-wrap">
+            <span class="tile">5</span><span class="tile">6</span>
+            <span class="sep">×</span>
+            <span class="tile">3</span><span class="tile">6</span>
+            <span class="sep">×</span>
+            <span class="tile">2</span><span class="tile">3</span>
+            <span class="unit">cm</span>
+            <span class="tile">0</span><span class="tile">7</span>
+            <span class="unit">kg</span>
+          </div>
+          <div class="btns">
+            <span class="pill-over">+1.2kg OVER</span>
+            <span class="pill-sel">SELECTED ✓</span>
+          </div>
+        </div>
+      </div>
     </div>
-
-    <div class="legs-row">
-      <div class="leg-pill pass" id="leg1Pill">✈ Leg 1 Korean Air (PASS ✓)</div>
-      <div class="leg-pill over" id="leg2Pill">✈ Leg 2 AirAsia (+1.2kg OVER)</div>
-    </div>
-
-    <section>
-      <h2 class="section-title">Mechanical Airport Split-Flap Departure Board</h2>
-      <div class="board-card">
-        <div class="board-controls">
-          <div class="filter-tabs" id="filterTabs">
-            <button type="button" class="filter-tab active" data-filter="ALL">All (45)</button>
-            <button type="button" class="filter-tab" data-filter="LCC">LCC</button>
-            <button type="button" class="filter-tab" data-filter="ASIA">Asia</button>
-            <button type="button" class="filter-tab" data-filter="EUROPE">Europe</button>
-          </div>
-          <div class="search-box">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <circle cx="11" cy="11" r="7"></circle>
-              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
-            </svg>
-            <input type="text" id="airlineSearch" placeholder="Search..." />
-          </div>
-        </div>
-        <div class="airline-list" id="airlineList"></div>
-      </div>
-    </section>
-
-    <section>
-      <h2 class="section-title">GATE RESCUE - Airline Baggage Tag Switches</h2>
-      <div class="tags-grid">
-        <div class="baggage-tag active" data-deduct="1.2">
-          <div class="tag-border-wrap">
-            <div class="tag-hole"></div>
-            <div class="tag-body">
-              <div class="tag-barcode"></div>
-              <div class="tag-content">
-                <svg class="tag-icon" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M16 3H8L4 7v11h3v-7h1v10h8V11h1v7h3V7l-4-4zm-4 3a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>
-                </svg>
-                <div class="tag-info">
-                  <span class="tag-title">Wear Jacket</span>
-                  <span class="tag-weight">(-1.2kg)</span>
-                </div>
-              </div>
-              <span class="tag-stamp">APPLIED ✓</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="baggage-tag" data-deduct="1.5">
-          <div class="tag-border-wrap">
-            <div class="tag-hole"></div>
-            <div class="tag-body">
-              <div class="tag-barcode"></div>
-              <div class="tag-content">
-                <svg class="tag-icon" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M20 18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z"/>
-                </svg>
-                <div class="tag-info">
-                  <span class="tag-title">Move Laptop</span>
-                  <span class="tag-weight">(-1.5kg)</span>
-                </div>
-              </div>
-              <span class="tag-stamp">TRY</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section>
-      <h2 class="section-title">Airport Digital Caliper & Scale Setup</h2>
-      <div class="caliper-card">
-        <div class="brand-presets">
-          <button type="button" class="brand-btn active" data-h="55" data-w="37" data-d="22" data-kg="9.4">🧳 Rimowa</button>
-          <button type="button" class="brand-btn" data-h="55" data-w="40" data-d="20" data-kg="8.5">🧳 Samsonite</button>
-          <button type="button" class="brand-btn" data-h="55" data-w="37" data-d="23" data-kg="8.8">🧳 Xiaomi</button>
-          <button type="button" class="brand-btn" data-h="54" data-w="37" data-d="23" data-kg="8.0">🧳 Muji</button>
-        </div>
-
-        <div class="slider-rows">
-          <div class="caliper-row">
-            <span class="caliper-label">HEIGHT (H)</span>
-            <div class="ruler-wrap">
-              <div class="ruler-ticks"></div>
-              <input type="range" class="caliper-slider" id="sliderH" min="30" max="75" value="55" />
-            </div>
-            <div class="digital-readout"><span id="valH">55</span><small>cm</small></div>
-          </div>
-
-          <div class="caliper-row">
-            <span class="caliper-label">WIDTH (W)</span>
-            <div class="ruler-wrap">
-              <div class="ruler-ticks"></div>
-              <input type="range" class="caliper-slider" id="sliderW" min="20" max="60" value="37" />
-            </div>
-            <div class="digital-readout"><span id="valW">37</span><small>cm</small></div>
-          </div>
-
-          <div class="caliper-row">
-            <span class="caliper-label">DEPTH (D)</span>
-            <div class="ruler-wrap">
-              <div class="ruler-ticks"></div>
-              <input type="range" class="caliper-slider" id="sliderD" min="15" max="40" value="22" />
-            </div>
-            <div class="digital-readout"><span id="valD">22</span><small>cm</small></div>
-          </div>
-
-          <div class="caliper-row">
-            <span class="caliper-label">WEIGHT (KG)</span>
-            <div class="ruler-wrap">
-              <div class="ruler-ticks"></div>
-              <input type="range" class="caliper-slider" id="sliderKg" min="2" max="20" step="0.1" value="9.4" />
-            </div>
-            <div class="digital-readout"><span id="valKg">8.2</span><small>kg</small></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <h2 class="section-title">X-Ray Conveyor Security Tray</h2>
-      <div class="tray-frame">
-        <div class="xray-grid">
-          <div class="xray-item ok">
-            <span class="xray-badge">✓</span>
-            <svg class="xray-icon" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM13 18h-2v-5H9l4-7v5h2l-2 7z"/>
-            </svg>
-            <div class="xray-name">Power Bank</div>
-            <div class="xray-sub">Cabin Only</div>
-          </div>
-
-          <div class="xray-item ok">
-            <span class="xray-badge">✓</span>
-            <svg class="xray-icon" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M13 4V2h-2v2H9v3l-2 3v10c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V10l-2-3V4h-2zm-2 9h2v5h-2v-5z"/>
-            </svg>
-            <div class="xray-name">Liquids</div>
-            <div class="xray-sub">(100ml)</div>
-          </div>
-
-          <div class="xray-item warn">
-            <span class="xray-badge">!</span>
-            <svg class="xray-icon" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2c-1.5 2.5-3 4.5-3 6.5a3 3 0 0 0 6 0c0-2-1.5-4-3-6.5zM8 12v8c0 1.1.9 2 2 2h4c1.1 0 2-.9 2-2v-8H8z"/>
-            </svg>
-            <div class="xray-name">Lighter</div>
-            <div class="xray-sub">(1 Max)</div>
-          </div>
-
-          <div class="xray-item ban">
-            <span class="xray-badge">✕</span>
-            <svg class="xray-icon" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M19 6H9c-1.1 0-2 .9-2 2v1h12V8c0-1.1-.9-2-2-2zM5 13h14c1.1 0 2 .9 2 2v2H3v-2c0-1.1.9-2 2-2z"/>
-            </svg>
-            <div class="xray-name">Cordless Iron</div>
-            <div class="xray-sub">(NO CABIN)</div>
-          </div>
-        </div>
-        <div class="conveyor-rollers"></div>
-      </div>
-    </section>
-  </main>
-
-  <script>
-    const airlines = [
-      { code: 'KR', name: 'KOREAN AIR (KR)', cat: 'ASIA', h: 55, w: 40, d: 20, kg: 10, selected: true },
-      { code: 'AK', name: 'AIRASIA (AK)', cat: 'LCC', h: 56, w: 36, d: 23, kg: 7, selected: true },
-      { code: '7C', name: 'JEJU AIR (7C)', cat: 'LCC', h: 55, w: 40, d: 20, kg: 10, selected: false },
-      { code: 'LH', name: 'LUFTHANSA (LH)', cat: 'EUROPE', h: 55, w: 40, d: 23, kg: 8, selected: false }
-    ];
-
-    let currentFilter = 'ALL';
-    let searchQuery = '';
-
-    const sliderH = document.getElementById('sliderH');
-    const sliderW = document.getElementById('sliderW');
-    const sliderD = document.getElementById('sliderD');
-    const sliderKg = document.getElementById('sliderKg');
-
-    function toFlapTiles(num) {
-      return String(num).padStart(2, '0').split('').map(ch => `<span class="flap-digit">${ch}</span>`).join('');
-    }
-
-    function getEffectiveWeight() {
-      let baseKg = parseFloat(sliderKg.value);
-      document.querySelectorAll('.baggage-tag.active').forEach(tag => {
-        baseKg -= parseFloat(tag.dataset.deduct);
-      });
-      return Math.max(0, Number(baseKg.toFixed(1)));
-    }
-
-    function updateUI() {
-      const h = parseInt(sliderH.value);
-      const w = parseInt(sliderW.value);
-      const d = parseInt(sliderD.value);
-      const kg = getEffectiveWeight();
-
-      document.getElementById('valH').textContent = h;
-      document.getElementById('valW').textContent = w;
-      document.getElementById('valD').textContent = d;
-      document.getElementById('valKg').textContent = kg.toFixed(1);
-      document.getElementById('summaryPill').textContent = `${h} × ${w} × ${d} CM · ${kg.toFixed(1)} KG`;
-
-      const selected = airlines.filter(a => a.selected);
-      updateLegPill('leg1Pill', 'Leg 1', selected[0] || airlines[0], h, w, d, kg);
-      updateLegPill('leg2Pill', 'Leg 2', selected[1] || airlines[1], h, w, d, kg);
-
-      renderBoard(h, w, d, kg);
-    }
-
-    function updateLegPill(elId, label, airline, h, w, d, kg) {
-      const el = document.getElementById(elId);
-      const shortName = airline.name.split(' (')[0];
-      const diffKg = Number((kg - airline.kg).toFixed(1));
-      const sizeOver = h > airline.h || w > airline.w || d > airline.d;
-
-      if (diffKg > 0) {
-        el.className = 'leg-pill over';
-        el.textContent = `✈ ${label} ${shortName} (+${diffKg}kg OVER)`;
-      } else if (sizeOver) {
-        el.className = 'leg-pill over';
-        el.textContent = `✈ ${label} ${shortName} (SIZE OVER)`;
-      } else {
-        el.className = 'leg-pill pass';
-        el.textContent = `✈ ${label} ${shortName} (PASS ✓)`;
-      }
-    }
-
-    function renderBoard(h, w, d, kg) {
-      const listEl = document.getElementById('airlineList');
-      const filtered = airlines.filter(a => {
-        const matchCat = currentFilter === 'ALL' || a.cat === currentFilter;
-        const matchText = a.name.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchCat && matchText;
-      });
-
-      listEl.innerHTML = filtered.slice(0, 2).map(a => {
-        const diffKg = Number((kg - a.kg).toFixed(1));
-        const sizeOver = h > a.h || w > a.w || d > a.d;
-        let statusHtml = `<span class="badge-status pass">PASS</span>`;
-
-        if (diffKg > 0) statusHtml = `<span class="badge-status over">+${diffKg}kg OVER</span>`;
-        else if (sizeOver) statusHtml = `<span class="badge-status over">SIZE OVER</span>`;
-
-        const selHtml = a.selected
-          ? `<span class="badge-select">SELECTED ✓</span>`
-          : `<span class="badge-select unselected">SELECT</span>`;
-
-        return `
-          <div class="airline-row" onclick="toggleAirline('${a.code}')">
-            <div class="airline-name">${a.name}</div>
-            <div class="flap-line">
-              <div class="flap-group">
-                ${toFlapTiles(a.h)}<span class="flap-sep">×</span>
-                ${toFlapTiles(a.w)}<span class="flap-sep">×</span>
-                ${toFlapTiles(a.d)}<span class="flap-unit">cm</span>
-                ${toFlapTiles(a.kg)}<span class="flap-unit">kg</span>
-              </div>
-              <div class="status-badges">${statusHtml}${selHtml}</div>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    window.toggleAirline = function(code) {
-      const target = airlines.find(a => a.code === code);
-      if (target) {
-        target.selected = !target.selected;
-        updateUI();
-      }
-    };
-
-    document.querySelectorAll('.baggage-tag').forEach(tag => {
-      tag.addEventListener('click', () => {
-        tag.classList.toggle('active');
-        tag.querySelector('.tag-stamp').textContent = tag.classList.contains('active') ? 'APPLIED ✓' : 'TRY';
-        updateUI();
-      });
-    });
-
-    document.querySelectorAll('.brand-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.brand-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        sliderH.value = btn.dataset.h;
-        sliderW.value = btn.dataset.w;
-        sliderD.value = btn.dataset.d;
-        sliderKg.value = btn.dataset.kg;
-        updateUI();
-      });
-    });
-
-    document.querySelectorAll('.filter-tab').forEach(tab => {
-      tab.addEventListener('click', () => {
-        document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        currentFilter = tab.dataset.filter;
-        updateUI();
-      });
-    });
-
-    document.getElementById('airlineSearch').addEventListener('input', (e) => {
-      searchQuery = e.target.value;
-      updateUI();
-    });
-
-    [sliderH, sliderW, sliderD, sliderKg].forEach(sl => sl.addEventListener('input', updateUI));
-
-    updateUI();
-  </script>
+  </div>
 </body>
 </html>
