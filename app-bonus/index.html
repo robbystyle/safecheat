@@ -677,9 +677,13 @@
     const badge = String(rewardBadge || '');
     const combined = `${badge} ${catchLine || ''} ${title || ''}`;
     const hardTrapHint = /\b(ssn|credit\s*card|credit\s*history|high\s*minimum\s*spend|deposit\s*required|auto-renew|trap\s*alert)\b/i.test(combined);
+    const sweepstakesHint = /\b(sweepstakes|giveaway|raffle)\b/i.test(combined);
     const trapHint = /(auto-renew|trap|trial|subscription|membership|cancel|min\s*spend|shipping\s*fee)/i.test(combined);
     if (badge.startsWith('🔴') || hardTrapHint) {
       return { cls: 'scan-trap', label: '🔴 Trap Alert · Read Catch First', isTrap: true, isWarn: false };
+    }
+    if (sweepstakesHint) {
+      return { cls: 'scan-warn', label: '🟡 Check Conditions · Sweepstakes', isTrap: false, isWarn: true };
     }
     if (badge.startsWith('🟡') || trapHint) {
       return { cls: 'scan-warn', label: '🟡 Check Conditions', isTrap: false, isWarn: true };
@@ -722,11 +726,13 @@
     return 0;
   }
 
-  function buildHourlyValueBadge(rewardValue, estMinutes) {
+  function buildHourlyValueBadge(rewardValue, estMinutes, contextText) {
     const val = Number(rewardValue || 0);
     const mins = Number(estMinutes || 0);
     if (val <= 0 || mins <= 0) return '';
+    if (/\b(sweepstakes|giveaway|raffle|win|contest)\b/i.test(String(contextText || ''))) return '';
     const hourly = (val / mins) * 60;
+    if (!Number.isFinite(hourly) || hourly > 500) return '';
     if (hourly < 5) {
       return '<span class="badge badge-hourly is-low">🐢 Low Hourly Value</span>';
     }
@@ -857,7 +863,7 @@
       const cleanTitle = String(ev.title || '').replace(/^\[(Global|US)\]\s*/i, '');
       const rewardBadge = ev.reward_badge || (Number(ev.reward_value || 0) > 0 ? `+$${Number(ev.reward_value).toFixed(2)}` : ev.reward || 'Deal');
       const scanStatus = getScanStatus(rewardBadge, catchLine, ev.title);
-      const hourlyBadge = buildHourlyValueBadge(ev.reward_value, estimateMinutesFromOffer(ev));
+      const hourlyBadge = buildHourlyValueBadge(ev.reward_value, estimateMinutesFromOffer(ev), `${rewardBadge} ${ev.title || ''} ${ev.summary || ''}`);
       const ageLabel = formatRelativeAge(ev.created_at);
       const needsCancelReminder = /\b(free\s*trial|auto-?renew|subscription|recurring\s*charge|cancel\s*anytime|cancel\s*before)\b/i.test(`${ev.title || ''} ${ev.summary || ''}`);
       const cancelDays = needsCancelReminder ? getCancelReminderDays(`${ev.title || ''} ${ev.summary || ''}`) : 6;
@@ -948,7 +954,7 @@
       const stripText = data.verdict === 'SAFE'
         ? '🟢 Verified Clean Offer'
         : (data.verdict === 'TRAP' ? '🔴 Trap Alert · Link Blocked' : '🟡 Check Conditions · Link Blocked');
-      const hourlyBadge = buildHourlyValueBadge(data.reward_value, data.est_minutes);
+      const hourlyBadge = buildHourlyValueBadge(data.reward_value, data.est_minutes, `${data.reward_badge || ''} ${data.title || ''} ${data.tldr || ''}`);
 
       box.innerHTML = `
         <div class="scan-strip ${stripCls}">
