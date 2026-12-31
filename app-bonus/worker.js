@@ -101,7 +101,6 @@ const RSS_FEEDS = [
   { name: "StackSocial", url: "https://stacksocial.com/feed" },
   { name: "gHacks", url: "https://ghacks.net/feed/" },
   // 신규 가입 / 리워드
-  { name: "Hustler Money Blog", url: "https://hustlermoneyblog.com/feed/" },
   { name: "Maximizing Money", url: "https://maximizingmoney.com/feed/" },
 ];
 
@@ -191,13 +190,13 @@ function pickBestExternalUrlFromHtml(html) {
 /**
  * 수집처 원문 페이지에서 <article>/<main> 본문 텍스트(최대 3,000자)와
  * 실제 상점/이벤트 URL을 함께 추출합니다.
- * 403 차단 또는 본문 150자 미만 여부를 blockedOrTooShort 플래그로 반환합니다.
+ * 페이지가 403/429 차단되더라도 RSS 자체 description이 200자 이상이면 유효 본문으로 인정합니다.
  */
 async function fetchSourceArticleAndUrl(item) {
   const fallbackDesc = String(item.description || "").slice(0, 1500);
   const fromRssDesc = pickBestExternalUrlFromHtml(item.rawDescription || item.description || "");
   if (!item.link) {
-    return { targetUrl: fromRssDesc, articleText: fallbackDesc, blockedOrTooShort: fallbackDesc.length < 150 };
+    return { targetUrl: fromRssDesc, articleText: fallbackDesc, blockedOrTooShort: fallbackDesc.trim().length < 120 };
   }
 
   const controller = new AbortController();
@@ -210,7 +209,12 @@ async function fetchSourceArticleAndUrl(item) {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
     });
     if (resp.status === 403 || resp.status === 429 || !resp.ok) {
-      return { targetUrl: fromRssDesc, articleText: fallbackDesc, blockedOrTooShort: true };
+      const canUseFallback = fallbackDesc.trim().length >= 200;
+      return {
+        targetUrl: fromRssDesc,
+        articleText: fallbackDesc,
+        blockedOrTooShort: !canUseFallback,
+      };
     }
     const html = (await resp.text()).slice(0, 200000);
     const articleHtml = extractMainArticleHtml(html);
@@ -226,14 +230,19 @@ async function fetchSourceArticleAndUrl(item) {
     } catch (_) {}
 
     const combinedText = [fallbackDesc, extractedText].filter(Boolean).join("\n").slice(0, 3000);
-    const blockedOrTooShort = extractedText.length < 150;
+    const blockedOrTooShort = combinedText.trim().length < 120;
     return {
       targetUrl,
       articleText: combinedText || fallbackDesc,
       blockedOrTooShort,
     };
   } catch (_) {
-    return { targetUrl: fromRssDesc, articleText: fallbackDesc, blockedOrTooShort: true };
+    const canUseFallback = fallbackDesc.trim().length >= 200;
+    return {
+      targetUrl: fromRssDesc,
+      articleText: fallbackDesc,
+      blockedOrTooShort: !canUseFallback,
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -438,212 +447,27 @@ async function cleanupOldRadarEntries(supabaseUrl, serviceKey) {
 }
 
 /**
- * 만료일(end_date)이 오늘(UTC)보다 지난 active 게시물을 자동으로 status = 'expired'로 업데이트
- */
-async function expireOutdatedEvents(supabaseUrl, serviceKey) {
-  const todayUtc = new Date().toISOString().slice(0, 10);
-  await fetch(
-    `${supabaseUrl}/rest/v1/events_global?status=eq.active&end_date=not.is.null&end_date=lt.${encodeURIComponent(todayUtc)}`,
-    {
-      method: "PATCH",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ status: "expired" }),
-    }
-  ).catch(() => {});
-}
-
-async function fetchUpperTierKeywords(supabaseUrl, serviceKey) {
-  const keywords = new Set();
-  try {
-    const resp = await fetch(
-      `${supabaseUrl}/rest/v1/events_global?select=title,url&tier=in.(TIER_1_DIRECT,TIER_2_GPT)&limit=500`,
-      { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
-    );
-    if (!resp.ok) return keywords;
-    const rows = await resp.json();
-    for (const row of Array.isArray(rows) ? rows : []) {
-      if (row.title) keywords.add(String(row.title).toLowerCase());
-      if (row.url) {
-        try {
-          const host = new URL(row.url).hostname.toLowerCase().replace(/^www\./, "");
-          keywords.add(host);
-        } catch (_) {}
-      }
-    }
-  } catch (_) {}
-  return keywords;
-}
-
-async function recordRadarHit(env, supabaseUrl, serviceKey, item, upperTierKeywords) {
-  const { key, name } = normalizeServiceFromItem(item);
-  for (const kw of upperTierKeywords) {
-    if (kw.includes(key)) return;
-  }
-
-  const siteLabel = (env.RADAR_SITE_LABEL || "GLOBAL").trim().toUpperCase();
-  const nowIso = new Date().toISOString();
-
-  const existingResp = await fetch(
-    `${supabaseUrl}/rest/v1/radar_global?service_key=eq.${encodeURIComponent(key)}&limit=1`,
-    { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } }
-  );
-  const existingRows = existingResp.ok ? await existingResp.json() : [];
-  const existing = Array.isArray(existingRows) && existingRows.length > 0 ? existingRows[0] : null;
-
-  let nextCount = 1;
-  let lastNotifiedAt = null;
-  let shouldNotify = false;
-
-  if (existing) {
-    const isWithin14Days = existing.last_seen_at && !isOlderThanDays(existing.last_seen_at, 14);
-    nextCount = isWithin14Days ? Number(existing.hit_count || 0) + 1 : 1;
-    lastNotifiedAt = existing.last_notified_at || null;
-    const notifyExpired = !lastNotifiedAt || isOlderThanDays(lastNotifiedAt, 14);
-    shouldNotify = nextCount >= 3 && notifyExpired;
-
-    await fetch(`${supabaseUrl}/rest/v1/radar_global?id=eq.${encodeURIComponent(existing.id)}`, {
-      method: "PATCH",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        hit_count: nextCount,
-        last_seen_at: nowIso,
-        sample_url: item.link,
-        site_label: siteLabel,
-      }),
-    });
-
-    if (shouldNotify) {
-      const sent = await sendTelegramRadarAlert(env, siteLabel, existing.service_name || name, nextCount, item.link);
-      if (sent) {
-        await fetch(`${supabaseUrl}/rest/v1/radar_global?id=eq.${encodeURIComponent(existing.id)}`, {
-          method: "PATCH",
-          headers: {
-            apikey: serviceKey,
-            Authorization: `Bearer ${serviceKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ last_notified_at: nowIso }),
-        });
-      }
-    }
-  } else {
-    await fetch(`${supabaseUrl}/rest/v1/radar_global`, {
-      method: "POST",
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify({
-        service_key: key,
-        service_name: name,
-        site_label: siteLabel,
-        hit_count: 1,
-        last_seen_at: nowIso,
-        sample_url: item.link,
-      }),
-    });
-  }
-}
-
-async function fetchTodayHotDealsCount(env) {
-  const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
-  const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
-  const startOfDayIso = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
-  const endpoint = `${supabaseUrl}/rest/v1/events_global?select=id&category=eq.${encodeURIComponent("Hot Deals")}&status=eq.active&created_at=gte.${encodeURIComponent(startOfDayIso)}`;
-  try {
-    const resp = await fetch(endpoint, { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } });
-    if (!resp.ok) return 0;
-    const rows = await resp.json();
-    return Array.isArray(rows) ? rows.length : 0;
-  } catch (_) {
-    return 0;
-  }
-}
-
-async function fetchTodayCaseCCount(env) {
-  const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
-  const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
-  const startOfDayIso = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
-  const endpoint = `${supabaseUrl}/rest/v1/events_global?select=id&tier=eq.TIER_3_TRAFFIC&category=neq.${encodeURIComponent("Hot Deals")}&status=eq.active&created_at=gte.${encodeURIComponent(startOfDayIso)}`;
-  try {
-    const resp = await fetch(endpoint, { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } });
-    if (!resp.ok) return 0;
-    const rows = await resp.json();
-    return Array.isArray(rows) ? rows.length : 0;
-  } catch (_) {
-    return 0;
-  }
-}
-
-async function fetchExistingUrlsSet(env) {
-  const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
-  const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
-
-  const endpoint = `${supabaseUrl}/rest/v1/events_global?select=original_url,url,is_pinned&order=created_at.desc&limit=1000`;
-  const resp = await fetch(endpoint, {
-    headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` },
-  });
-
-  const urlSet = new Set();
-  if (!resp.ok) return urlSet;
-
-  const rows = await resp.json();
-  for (const row of Array.isArray(rows) ? rows : []) {
-    if (row.is_pinned) continue;
-    if (row.original_url) {
-      const orig = String(row.original_url).trim();
-      urlSet.add(orig);
-      const cleanOrig = stripTrackingParams(orig);
-      if (cleanOrig) urlSet.add(cleanOrig);
-    }
-    if (row.url) {
-      const u = String(row.url).trim();
-      urlSet.add(u);
-      const cleanU = stripTrackingParams(u);
-      if (cleanU) urlSet.add(cleanU);
-    }
-  }
-  return urlSet;
-}
-
-/**
- * 첫 '{'부터 마지막 '}'까지 안전하게 추출해 JSON으로 파싱합니다.
- */
-function safeParseJsonResponse(rawText) {
-  let cleaned = String(rawText || "").trim();
-  const codeBlockMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (codeBlockMatch) {
-    cleaned = codeBlockMatch[1].trim();
-  }
-  const firstBrace = cleaned.indexOf("{");
-  const lastBrace = cleaned.lastIndexOf("}");
-  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
-  }
-  return JSON.parse(cleaned || "{}");
-}
-
-/**
- * AI 요약 상단 구조(---DETAILS--- 위쪽 What you get / How to do it / Catch 3줄) 검증
+ * AI 요약 상단 구조 검증 유연화:
+ * ---DETAILS--- 구분자가 존재하고 상단 요약이 30자 이상이면 통과시킵니다.
  */
 function hasValidStructuredSummary(summaryText) {
   const text = String(summaryText || "");
   if (!text.includes("---DETAILS---")) return false;
   const topPart = text.split("---DETAILS---")[0].trim();
-  const hasWhat = /^what\s+you\s+get\s*:/im.test(topPart);
-  const hasHow = /^how\s+to\s+do\s+it\s*:/im.test(topPart);
-  const hasCatch = /^catch\s*:/im.test(topPart);
-  return hasWhat && hasHow && hasCatch;
+  return topPart.length >= 30;
+}
+
+/**
+ * 상단 요약에 Catch: 줄이 없는 경우 자동으로 "Catch: None"을 보완합니다.
+ */
+function ensureCatchLineInSummary(summaryText) {
+  const text = String(summaryText || "");
+  if (!text.includes("---DETAILS---")) return text;
+  const parts = text.split("---DETAILS---");
+  const topPart = parts[0].trim();
+  const bottomPart = parts.slice(1).join("---DETAILS---").trim();
+  if (/^catch\s*:/im.test(topPart)) return text;
+  return `${topPart}\nCatch: None\n---DETAILS---\n${bottomPart}`;
 }
 
 /**
@@ -938,9 +762,9 @@ async function runCrawlPipeline(env) {
       }
 
       // 3) 원문 HTML <article>/<main> 본문 및 실제 타겟 URL 동시 추출
-      // 403 차단 또는 본문 150자 미만 시 추측 게시 방지 -> Strict DROP
+      // 403 차단 시에도 RSS 본문이 200자 이상이면 통과, 최종 합산 본문이 120자 미만일 때만 Strict DROP
       const { targetUrl: extractedUrl, articleText, blockedOrTooShort } = await fetchSourceArticleAndUrl(item);
-      if (blockedOrTooShort || !articleText || articleText.trim().length < 150) {
+      if (blockedOrTooShort || !articleText || articleText.trim().length < 120) {
         droppedCount += 1;
         continue;
       }
@@ -950,8 +774,11 @@ async function runCrawlPipeline(env) {
         description: articleText,
       };
 
-      // 4) 원문 기반 AI 분석 + 신호등/Catch 강제 동기화
+      // 4) 원문 기반 AI 분석 + 요약 구조 보완 + 신호등/Catch 강제 동기화
       const rawAi = await analyzeItemWithGemini(enrichedItem, env);
+      if (rawAi && rawAi.summary) {
+        rawAi.summary = ensureCatchLineInSummary(rawAi.summary);
+      }
       const ai = enforceTrafficLightConsistency(rawAi, `${item.title} ${articleText}`);
 
       const badgeStr = String(ai?.reward_badge || "").trim();
