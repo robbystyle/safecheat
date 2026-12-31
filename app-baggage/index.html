@@ -85,6 +85,9 @@
   .unit-btn.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
   .dims-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
   .dim-col label { font-size: 0.75rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; display: block; }
+  .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .preset-btn { background: #f1f5f9; border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 8px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+  .preset-btn:hover { background: #e2e8f0; border-color: #cbd5e1; }
   .btn-primary { width: 100%; background: var(--primary); color: #fff; border: none; padding: 13px; border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; margin-top: 6px; }
   .btn-primary:hover { background: var(--primary-dark); }
   .result-head { text-align: center; margin-bottom: 16px; }
@@ -182,6 +185,11 @@
 
     <div class="field">
       <label data-i18n="label_dims">Bag Dimensions (Include Wheels & Handles)</label>
+      <div class="preset-row">
+        <button type="button" class="preset-btn" data-h="40" data-w="28" data-d="18" data-kg="5.0">Backpack (40×28×18 / 5kg)</button>
+        <button type="button" class="preset-btn" data-h="55" data-w="38" data-d="20" data-kg="8.0">20" Carry-On (55×38×20 / 8kg)</button>
+        <button type="button" class="preset-btn" data-h="58" data-w="40" data-d="24" data-kg="10.0">21" Expandable (58×40×24 / 10kg)</button>
+      </div>
       <div class="dims-grid">
         <div class="dim-col">
           <label for="dimH" data-i18n="lbl_h">Height</label>
@@ -578,11 +586,43 @@ async function loadAffiliates() {
 }
 
 const sel = document.getElementById('airline');
-AIRLINES.forEach(a => {
+const PREFERRED_BY_LANG = {
+  ko: ['korean'],
+  ja: ['ana', 'jal'],
+  de: ['lufthansa'],
+  fr: ['airfrance']
+};
+const prefIds = PREFERRED_BY_LANG[activeLang] || [];
+const sortedAirlines = [
+  ...prefIds.map(id => AIRLINES.find(a => a.id === id)).filter(Boolean),
+  ...AIRLINES.filter(a => !prefIds.includes(a.id))
+];
+sortedAirlines.forEach(a => {
   const opt = document.createElement('option');
   opt.value = a.id;
   opt.textContent = a.name;
   sel.appendChild(opt);
+});
+
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const hCm = parseFloat(btn.dataset.h);
+    const wCm = parseFloat(btn.dataset.w);
+    const dCm = parseFloat(btn.dataset.d);
+    const kg = parseFloat(btn.dataset.kg);
+    if (unit === 'metric') {
+      document.getElementById('dimH').value = hCm;
+      document.getElementById('dimW').value = wCm;
+      document.getElementById('dimD').value = dCm;
+      document.getElementById('weight').value = kg.toFixed(1);
+    } else {
+      document.getElementById('dimH').value = (hCm / 2.54).toFixed(1);
+      document.getElementById('dimW').value = (wCm / 2.54).toFixed(1);
+      document.getElementById('dimD').value = (dCm / 2.54).toFixed(1);
+      document.getElementById('weight').value = (kg * 2.20462).toFixed(1);
+    }
+    evaluate();
+  });
 });
 
 const modal = document.getElementById('infoModal');
@@ -688,7 +728,10 @@ function evaluate() {
   `;
 }
 
-document.getElementById('checkBtn').onclick = evaluate;
+document.getElementById('checkBtn').onclick = () => {
+  evaluate();
+  document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
 ['airline','dimH','dimW','dimD','weight'].forEach(id => {
   document.getElementById(id).addEventListener('input', evaluate);
   document.getElementById(id).addEventListener('change', evaluate);
