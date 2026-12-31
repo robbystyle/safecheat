@@ -18,6 +18,9 @@ const OPENROUTER_FALLBACK_MODEL = "google/gemini-3-flash-preview";
 const MAX_DAILY_HOT_DEALS = 8; // 하루 자동 게시 Hot Deals 상한
 const MAX_DAILY_CASE_C = 4; // 하루 자동 게시 케이스 C(제휴 없는 비-Hot Deals 일반 오퍼) 상한
 
+// 개별 상품 딥링크를 지원하지 않는 제휴 상점 도메인 목록 (원문 링크 유지 + TIER_3_TRAFFIC 게시)
+const NON_DEEPLINK_DOMAINS = [];
+
 // 승인된 상점 도메인별 딥링크 규칙표
 const AFFILIATE_RULES = {
   "amazon.com": (cleanUrl) => {
@@ -51,6 +54,8 @@ const AGGREGATOR_AND_SOCIAL_DOMAINS = [
   "thepennyhoarder.com", "doctorofcredit.com",
   "facebook.com", "twitter.com", "x.com", "pinterest.com", "reddit.com",
   "instagram.com", "tiktok.com", "youtube.com",
+  // 구글 분석·정책·리소스 오인 추출 차단
+  "google.com", "google-analytics.com", "googletagmanager.com", "gstatic.com", "googleapis.com",
   // 광고·트래킹·제휴 리다이렉터·뉴스레터·댓글 위젯 차단
   "adthrive.com", "doubleclick.net", "googleadservices.com", "googlesyndication.com",
   "mediavine.com", "shareasale.com", "skimresources.com", "howl.me",
@@ -75,6 +80,19 @@ function isBlockedMerchantDomain(rawUrl) {
   try {
     const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, "");
     return BLOCKED_MERCHANT_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch (_) {
+    return false;
+  }
+}
+
+function isNonDeeplinkUrl(rawUrl) {
+  if (!NON_DEEPLINK_DOMAINS.length || !rawUrl) return false;
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, "");
+    return NON_DEEPLINK_DOMAINS.some((d) => {
+      const norm = String(d || "").toLowerCase().replace(/^www\./, "");
+      return norm && (host === norm || host.endsWith(`.${norm}`));
+    });
   } catch (_) {
     return false;
   }
@@ -130,6 +148,7 @@ function pickBestExternalUrlFromHtml(html) {
       candidates.push({ url: raw, isAffiliate: isAffiliateDomainHost(u.hostname) });
     } catch (_) {}
   }
+  // AFFILIATE_RULES에 등록된 상점 도메인이 본문에 존재하면 다른 모든 외부 링크보다 최우선 선택
   const preferred = candidates.find((c) => c.isAffiliate);
   return preferred ? preferred.url : (candidates[0]?.url || "");
 }
@@ -161,7 +180,16 @@ async function fetchSourceArticleAndUrl(item) {
     const articleHtml = extractMainArticleHtml(html);
     const extractedText = decodeXmlEntities(articleHtml).slice(0, 3000);
     const fromArticle = pickBestExternalUrlFromHtml(articleHtml);
-    const targetUrl = fromArticle || fromRssDesc || pickBestExternalUrlFromHtml(html);
+    const fromFullHtml = pickBestExternalUrlFromHtml(html);
+
+    let targetUrl = fromArticle || fromRssDesc || fromFullHtml;
+    try {
+      // 본문/전체 HTML 어디에든 제휴 상점 링크가 있으면 최우선으로 승격
+      const pool = [fromArticle, fromRssDesc, fromFullHtml].filter(Boolean);
+      const affiliatePick = pool.find((u) => isAffiliateDomainHost(new URL(u).hostname));
+      if (affiliatePick) targetUrl = affiliatePick;
+    } catch (_) {}
+
     const combinedText = [fallbackDesc, extractedText].filter(Boolean).join("\n").slice(0, 3000);
     return {
       targetUrl,
@@ -283,7 +311,7 @@ function stripTrackingParams(rawUrl) {
 }
 
 function matchAffiliateDeepLink(cleanUrl) {
-  if (!cleanUrl) return null;
+  if (!cleanUrl || isNonDeeplinkUrl(cleanUrl)) return null;
   try {
     const hostname = new URL(cleanUrl).hostname.toLowerCase().replace(/^www\./, "");
     for (const [domain, rule] of Object.entries(AFFILIATE_RULES)) {
@@ -638,7 +666,7 @@ async function analyzeItemWithGemini(item, env) {
   const systemPrompt = `You are a strict consumer-defense fact-checker and monetization curator for "DealScanner", a global English web app that cuts through marketing hype ("Up to $100") and exposes hidden catches.
 
 Classify the post into one of:
-- "DROP": Discard if it is clearly spam, completely expired, pure unrelated news/politics/government/wikipedia, OR if it mentions ANY US credit card / traditional bank account requirement (credit card, checking bonus, savings bonus, SSN, credit history, credit score, APR) — EVEN IF Rakuten or cashback is also mentioned.
+- "DROP": Discard if it is clearly spam, completely expired, pure unrelated news/politics/government/wikipedia, a plain blog article or product recommendation roundup/listicle with NO direct discount or bonus offer (e.g. "Roundup", "Best Sellers List"), OR if it mentions ANY US credit card / traditional bank account requirement (credit card, checking bonus, savings bonus, SSN, credit history, credit score, APR) — EVEN IF Rakuten or cashback is also mentioned.
 - "TIER_1_DIRECT": Official sign-up bonus, promo code, crypto/PayPal/Wise/global reward app, or referral promotion where the operator can join globally and share their own referral code/link.
 - "TIER_2_GPT": Classify into TIER_2_GPT whenever the post mentions ANY of: Swagbucks, Freecash, Rakuten, Temu, TopCashback, cashback, surveys, reward apps, side hustles, ways to make extra money, gift card earnings, game offers, app installs, or shopping deals that can be paired with an existing referral link.
 - "TIER_3_TRAFFIC": 100% official brand freebies, free games (Steam/Epic), or standalone retail/grocery coupons/clearance discounts with no reward/cashback angle.
@@ -659,18 +687,19 @@ Strict Consumer-Defense Rules for fields (if NOT DROP):
 - reward_badge: MUST start with a traffic-light emoji followed by real value and key condition:
   * Simple, instant payout/discount: "🟢 +$10.00 · 2 mins" or "🟢 40% OFF · Instant"
   * Has min cashout, limited qty, app install, or new-user limit: "🟡 +$5.00 · $25 Min Cashout"
+  * MANDATORY SUBSCRIPTION/MEMBERSHIP RULE: If the offer requires "Subscribe & Save", "Auto-renew", "Prime required", or any paid subscription/membership condition, NEVER start reward_badge with "🟢". You MUST start it with "🟡" (e.g. "🟡 30% OFF · Prime Required" or "🟡 +$10.00 · Subscribe & Save").
   * Has auto-renew trial trap, steep min spend, or coupon-splitting catch: "🔴 Trap Alert · Auto-Renew"
   * Low time-to-value (e.g., takes 10+ minutes for under $1.00 guaranteed reward): "⚪ Skip Recommended · Low Time Value"
   * MANDATORY SWEEPSTAKES RULE: Random-draw offers (sweepstakes, giveaway, raffle, contest, lucky winner, random draw) have NO guaranteed payout even if free to enter. NEVER start them with "🟢" (Clean Offer). You MUST start reward_badge with either "🔴 Trap Alert · Low Win Odds" or "🟡 Check Conditions · Sweepstakes".
 - est_minutes: integer estimated minutes required for a normal user to complete the offer (minimum 1).
 - payout_method: Short text (e.g. "PayPal ($1 Min)", "Crypto", "Retail Discount").
 - no_id_needed: boolean.
-- summary: EXACTLY divided by "\\n---DETAILS---\\n":
-  * Above ---DETAILS---: 3 concise lines:
+- summary: MUST be strictly divided by the exact delimiter "\\n---DETAILS---\\n":
+  * ABOVE ---DETAILS--- (top summary section): You MUST place EXACTLY these 3 lines ONLY:
     What you get: ...
     How to do it: ...
     Catch: (Write ONE sharp, honest sentence exposing the #1 hidden catch companies bury in fine print — e.g., minimum cashout threshold, pending wait period, auto-renew fee after free trial, new-users-only, shipping fee, Prime-only, etc.)
-  * Below ---DETAILS---: Step 1 to Step 4 short checklist for beginners.
+  * BELOW ---DETAILS--- (bottom expandable guide section): You MUST place ONLY Step 1 to Step 4 checklist lines ("Step 1: ...", "Step 2: ...", "Step 3: ...", "Step 4: ..."). NEVER put "What you get:", "How to do it:", or "Catch:" below ---DETAILS---.
 - end_date: YYYY-MM-DD in EST/UTC if known, else null.
 - monetization_badge: Exact Korean string:
   * TIER_1_DIRECT -> "🟢 수익 가능 (직접 코드 발급)"
@@ -820,7 +849,8 @@ async function runCrawlPipeline(env) {
 
       // 4) 원문 기반 AI 분석
       const ai = await analyzeItemWithGemini(enrichedItem, env);
-      if (!ai || ai.tier === "DROP") {
+      const badgeStr = String(ai?.reward_badge || "").trim();
+      if (!ai || ai.tier === "DROP" || badgeStr.startsWith("⚪") || /skip\s*recommended/i.test(badgeStr)) {
         droppedCount += 1;
         continue;
       }
@@ -860,7 +890,8 @@ async function runCrawlPipeline(env) {
       existingUrls.add(cleanUrl);
       existingUrls.add(item.link);
 
-      const deepLink = matchAffiliateDeepLink(cleanUrl);
+      const nonDeeplink = isNonDeeplinkUrl(cleanUrl);
+      const deepLink = nonDeeplink ? null : matchAffiliateDeepLink(cleanUrl);
       const rewardValue = Number(ai.reward_value || 0) || 0;
       const discountScore = extractDiscountScore(ai.title || item.title, ai.reward || ai.reward_badge);
 
@@ -874,7 +905,7 @@ async function runCrawlPipeline(env) {
         finalTier = "TIER_2_GPT";
         finalUrl = deepLink;
       } else {
-        // 케이스 B(Hot Deals) & 케이스 C(비-Hot Deals 공식 오퍼)
+        // 딥링크 미지원 상점(NON_DEEPLINK_DOMAINS), 케이스 B(Hot Deals) & 케이스 C(비-Hot Deals 공식 오퍼)
         finalTier = "TIER_3_TRAFFIC";
         finalUrl = cleanUrl;
       }
@@ -1211,7 +1242,7 @@ async function handleLiveScan(request, env) {
           reward_badge: "🔒 Site Blocked Auto-Scan",
           reward_value: 0,
           est_minutes: 1,
-          tldr: "This website blocks automated scanning for security reasons. Please copy and paste the promo text or fine print directly into the scanner.",
+          tldr: "This site (merchant or deal forum) blocks automated bots from reading the page. Please copy and paste the deal text or terms directly into the scanner above.",
           catch_line: "",
         });
       }
@@ -1245,7 +1276,7 @@ async function handleLiveScan(request, env) {
           reward_badge: "🔒 Site Blocked Auto-Scan",
           reward_value: 0,
           est_minutes: 1,
-          tldr: "This website blocks automated scanning for security reasons. Please copy and paste the promo text or fine print directly into the scanner.",
+          tldr: "This site (merchant or deal forum) blocks automated bots from reading the page. Please copy and paste the deal text or terms directly into the scanner above.",
           catch_line: "",
         });
       }
@@ -1324,6 +1355,10 @@ async function handleLiveScan(request, env) {
       if (/^catch\s*:/i.test(line)) catchLine = line.replace(/^catch\s*:\s*/i, "").trim();
       else bodyLines.push(line);
     }
+    if (!catchLine) {
+      const fallbackMatch = summaryText.match(/^catch\s*:\s*(.+)$/im);
+      if (fallbackMatch) catchLine = fallbackMatch[1].trim();
+    }
 
     let verdict = "CAUTION";
     if (badge.startsWith("🔴")) {
@@ -1352,14 +1387,14 @@ async function handleLiveScan(request, env) {
     let safeUrl = "";
     if (isSafe && item.link) {
       const cleanUrl = stripTrackingParams(item.link) || item.link;
-      const deepLink = matchAffiliateDeepLink(cleanUrl);
+      const deepLink = isNonDeeplinkUrl(cleanUrl) ? null : matchAffiliateDeepLink(cleanUrl);
       safeUrl = deepLink || cleanUrl;
 
       // SAFE이면서 유효한 URL인 경우 events_global에 active로 자동 저장
       const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
       const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
       if (serviceKey) {
-        const finalTier = deepLink ? "TIER_2_GPT" : (ai.tier && ai.tier !== "DROP" ? ai.tier : "TIER_3_TRAFFIC");
+        const finalTier = deepLink ? "TIER_2_GPT" : (isNonDeeplinkUrl(cleanUrl) ? "TIER_3_TRAFFIC" : (ai.tier && ai.tier !== "DROP" ? ai.tier : "TIER_3_TRAFFIC"));
         const allowedCategories = ["Top Sign-Up ($10+)", "1-Min Tasks", "100% Freebies", "PayPal / Instant", "Hot Deals"];
         const safeCategory = allowedCategories.includes(ai.category) ? ai.category : "Hot Deals";
         await fetch(`${supabaseUrl}/rest/v1/events_global`, {
