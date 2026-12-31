@@ -955,7 +955,10 @@ async function runCrawlPipeline(env) {
   const feedBuckets = [];
   const errors = [];
 
-  for (const feed of RSS_FEEDS) {
+  // [최적화 1] RSS 피드 로테이션 조회: 14개 전체 대신 무작위로 섞어 최대 5개 피드만 조회
+  const shuffledFeeds = [...RSS_FEEDS].sort(() => Math.random() - 0.5).slice(0, 5);
+
+  for (const feed of shuffledFeeds) {
     try {
       const resp = await fetch(feed.url, {
         headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
@@ -989,8 +992,8 @@ async function runCrawlPipeline(env) {
     round += 1;
   }
 
-  // Cloudflare Workers 요청당 50회 subrequest 한도 보호를 위해 8건 유지
-  const batch = fetchedItems.slice(0, 8);
+  // [최적화 2] 배치 처리 건수 축소: 50 subrequests 한도 내 안정적 실행을 위해 4건으로 제한
+  const batch = fetchedItems.slice(0, 4);
   let savedCount = 0;
   let droppedCount = 0;
   let radarCount = 0;
@@ -1079,10 +1082,10 @@ async function runCrawlPipeline(env) {
       let isDirectAffiliate = false;
       try {
         isDirectAffiliate = isAffiliateDomainHost(new URL(candidateUrl).hostname);
-      } catch (_) {}
-      const shouldSkipResolve = candidateUrl === item.link || isDirectAffiliate;
-      const resolvedUrl = shouldSkipResolve ? candidateUrl : await resolveFinalUrl(candidateUrl);
-      const cleanUrl = stripTrackingParams(resolvedUrl || candidateUrl) || candidateUrl;
+      // [최적화 3] 불필요한 중복 리다이렉트 추적(resolveFinalUrl) 제거
+      // fetchSourceArticleAndUrl에서 이미 추출된 candidateUrl에 바로 파라미터 제거 및 제휴 매칭 적용
+      const candidateUrl = extractedUrl || item.link;
+      const cleanUrl = stripTrackingParams(candidateUrl) || candidateUrl;
 
       if (existingUrls.has(cleanUrl)) {
         droppedCount += 1;
@@ -1150,9 +1153,11 @@ async function runCrawlPipeline(env) {
   const selectedCaseC = caseCCandidates.slice(0, remainingCaseCQuota);
   droppedCount += Math.max(0, caseCCandidates.length - selectedCaseC.length);
 
+  // [최적화 4] DB 일괄 저장(Bulk Insert): 배열 형태로 1회 POST 요청만 수행
   const toInsert = [...caseAPayloads, ...selectedCaseB, ...selectedCaseC];
-  for (const entry of toInsert) {
+  if (toInsert.length > 0) {
     try {
+      const bulkPayloads = toInsert.map((entry) => entry.payload);
       const insertResp = await fetch(`${supabaseUrl}/rest/v1/events_global`, {
         method: "POST",
         headers: {
@@ -1161,24 +1166,25 @@ async function runCrawlPipeline(env) {
           "Content-Type": "application/json",
           Prefer: "return=minimal",
         },
-        body: JSON.stringify(entry.payload),
+        body: JSON.stringify(bulkPayloads),
       });
 
       if (insertResp.ok) {
-        savedCount += 1;
+        savedCount = bulkPayloads.length;
       } else {
         const errBody = await insertResp.text();
-        console.error("Supabase insert failed:", insertResp.status, errBody);
-        errors.push(`DB 저장 실패 (${insertResp.status}): ${errBody.slice(0, 220)}`);
+        console.error("Supabase bulk insert failed:", insertResp.status, errBody);
+        errors.push(`DB 일괄 저장 실패 (${insertResp.status}): ${errBody.slice(0, 220)}`);
       }
     } catch (err) {
-      errors.push(`DB 저장 오류: ${err.message || String(err)}`);
+      errors.push(`DB 일괄 저장 오류: ${err.message || String(err)}`);
     }
   }
 
   return {
     ok: true,
     model: (env.OPENROUTER_API_KEY || "").trim() ? OPENROUTER_MODEL : GEMINI_MODEL,
+    feedsChecked: shuffledFeeds.length,
     candidates: fetchedItems.length,
     processed: batch.length,
     saved: savedCount,
