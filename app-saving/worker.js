@@ -49,7 +49,7 @@ const CONCRETE_BENEFIT_REGEX = /(\d[\d,.]*\s*(원|%|퍼센트|포인트|P|캐시
 // 제휴 도메인 치환 규칙 (1순위: URL 호스트네임 기준)
 const AFFILIATE_RULES = {
   // ===== 애드픽 우선 적용 (중복 16곳 + 단독 머천트) =====
-  "gmarket.co.kr": "https://bitl.bz/Shx7yR",
+  "gmarket.co.kr": "https://newtip.net/click.php?m=gmarket&a=A100713383&l=9999&l_cd1=3&l_cd2=0&tu={URL}",
   "11st.co.kr": "https://bitl.bz/4J5n0I",
   "yes24.com": "https://bitl.bz/YZu3Be",
   "kyobobook.co.kr": "https://bitl.bz/uaq0lj",
@@ -472,10 +472,10 @@ function buildGeminiPrompt(item, tier, isDeepLink = true) {
   if (tier === "TIER_1" && !isDeepLink) {
     tierRule = `- 이 글은 TIER_1(제휴 링크 치환 완료)이며, 딥링크 미지원 제휴몰이므로 버튼 클릭 시 **쇼핑몰 메인 페이지**로 이동합니다.
   * steps의 1단계는 반드시 "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다." 로 시작하세요.
-  * steps의 2단계는 반드시 "이동한 쇼핑몰 상단 검색창에서 '[핵심 상품명 또는 브랜드명]'을 검색해 해당 상품/기획전으로 진입합니다." 형식으로 구체적 검색 키워드를 포함해 작성하세요.
-  * 3~4단계는 쿠폰 적용, 결제 조건 확인 및 완료 흐름으로 작성하세요.
-  * steps 어디에도 '원문 게시글', '블로그' 같은 단어를 절대 사용하지 마세요.`;
-  } else if (tier === "TIER_1") {
+function buildGeminiPrompt(item, tier) {
+  const todayKst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  let tierRule = "";
+  if (tier === "TIER_1") {
     tierRule = `- 이 글은 TIER_1(제휴 딥링크 치환 완료)입니다.
   * steps의 1단계는 반드시 "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다." 로 시작하세요.
   * 2~4단계는 해당 쇼핑몰/여행사에서 상품 선택, 쿠폰 적용, 결제하는 흐름으로 작성하세요.
@@ -498,8 +498,8 @@ function buildGeminiPrompt(item, tier, isDeepLink = true) {
 6. 현재 날짜(${todayKst}, 오늘 기준)보다 이미 종료된 과거 시즌 이벤트(예: 12월 말 기준 크리스마스·블랙프라이데이·추석 등 이미 지난 행사)이거나 기간이 만료된 글이면 반드시 null을 반환할 것.
 7. 각 필드 규칙:
    - title: 공백 포함 25자 이내의 깔끔한 핵심 혜택 제목 (단어 중간 잘림 금지)
-   - benefit_badge: 핵심 할인율·혜택 금액을 10자 이내로 압축한 짧은 강조 태그. **"최대"라는 모호한 단어는 절대 사용하지 말고** 확정된 수치나 혜택(예: "쿠폰가 16,380원", "10% 소장할인", "3,000P 지급")만 작성하세요.
-   - real_worth: 정수(원 단위). '최대 ~원', 추첨 당첨금, 과도한 조건부 쿠폰팩 같은 과장을 걷어내고 일반 사용자가 현실적으로 챙길 수 있는 '실질 체감 이득금(원)'만 산출하세요. (추첨형이나 금액 환산 불가 시 0)
+   - benefit_badge: 핵심 할인율·혜택 금액을 10자 이내로 압축한 짧은 강조 태그. **"최대"라는 모호한 단어는 절대 사용하지 말고** 확정된 수치나 혜택(예: "쿠폰가 16,380원", "10% 소장할인", "3,000P 지급")만 작성하세요. 묶음 상품이나 대용량 생필품의 경우 총액보다 '개당 10,256원', '매당 18원'처럼 1단위당 체감 단가를 우선 표기하세요.
+   - real_worth: 정수(원 단위). '최대 ~원', 추첨 당첨금, 과도한 조건부 쿠폰팩 같은 과장을 걷어내고 일반 사용자가 현실적으로 챙길 수 있는 '실질 체감 이득금(원)'만 산출하세요. (추첨형이나 금액 환산 불가 시 0) ※ 중요: '특가 핫딜' 상품의 경우 절대 상품 판매 가격(예: 51,280원) 전체를 적지 마세요. 정가 대비 실제 할인된 차액이나 쿠폰 할인 금액이 본문에 명확히 숫자로 적혀 있을 때만 그 할인액(원)을 적고, 할인 차액을 정확히 알 수 없으면 반드시 0을 입력하세요.
    - effort_tag: 반드시 "⚡ 15초 컷", "⏱️ 1분 소요", "📝 3분+ 인증" 중 정확히 하나만 선택하세요.
    - trap_level: 반드시 "SAFE", "CAUTION", "TRAP" 중 하나만 선택하세요.
      * "SAFE" (초록색): 별도 유료 멤버십 가입이나 과도한 최소결제 조건 없이, 일반 소비자가 단순 쿠폰 다운로드 또는 일반 결제로 즉시 할인·포인트를 챙길 수 있는 경우
@@ -598,10 +598,7 @@ async function refineWithGemini(item, tier, env, errors) {
     return null;
   }
 
-  const isDeepLink = tier === "TIER_1"
-    ? String(item.affiliate_url || "").includes("tu=")
-    : true;
-  const prompt = buildGeminiPrompt(item, tier, isDeepLink);
+  const prompt = buildGeminiPrompt(item, tier);
   const models = ["gemini-3.5-flash-lite", "gemini-3-flash-preview"];
 
   for (let i = 0; i < models.length; i++) {
@@ -825,7 +822,9 @@ async function runCrawlPipeline(env) {
     }
 
     const category = classifyCategory(title, description, raw._sourceType);
-    const affiliateUrl = matchAffiliateLink(cleanUrl, raw.mallName);
+    const matchedAffiliateUrl = matchAffiliateLink(cleanUrl, raw.mallName);
+    const isDeepLink = Boolean(matchedAffiliateUrl && matchedAffiliateUrl.includes("tu="));
+    const affiliateUrl = isDeepLink ? matchedAffiliateUrl : "";
     const tier = affiliateUrl ? "TIER_1" : "TIER_2";
 
     const candidate = {
