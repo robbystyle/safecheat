@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>3D GLB Carrier Scale Test</title>
+  <script type="module" src="https://googleapis.com"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -28,31 +29,18 @@
       width: 100%;
       height: 300px;
       border-radius: 18px;
-      background: radial-gradient(circle at 50% 45%, rgba(20, 184, 166, 0.18) 0%, #090f17 75%);
-      border: 1px solid rgba(45, 212, 191, 0.3);
-      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.75), inset 0 0 24px rgba(20, 184, 166, 0.1);
+      background: radial-gradient(circle at 50% 45%, rgba(20, 184, 166, 0.2) 0%, #090f17 75%);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.75), inset 0 0 24px rgba(20, 184, 166, 0.12);
       overflow: hidden;
     }
 
-    #canvas-container {
+    model-viewer {
       width: 100%;
       height: 100%;
-      cursor: grab;
-    }
-
-    #canvas-container:active {
-      cursor: grabbing;
-    }
-
-    .loading-text {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      font-size: 12px;
-      color: #5eead4;
-      text-align: center;
-      pointer-events: none;
+      background-color: transparent;
+      --poster-color: transparent;
+      filter: drop-shadow(0 0 12px rgba(45, 212, 191, 0.45));
     }
 
     .dim-pill {
@@ -71,6 +59,7 @@
       color: #ccfbf1;
       white-space: nowrap;
       pointer-events: none;
+      z-index: 10;
     }
 
     .control-card {
@@ -133,8 +122,16 @@
 <body>
   <div class="wrap">
     <div class="viewer-box">
-      <div id="canvas-container"></div>
-      <div class="loading-text" id="loadingMsg">Loading bag.glb...</div>
+      <model-viewer
+        id="bagViewer"
+        src="bag.glb"
+        camera-controls
+        disable-zoom
+        camera-orbit="35deg 75deg 105%"
+        shadow-intensity="1"
+        exposure="1.2"
+        alt="3D Suitcase">
+      </model-viewer>
       <div class="dim-pill" id="dimPill">55 × 37 × 22 CM</div>
     </div>
 
@@ -159,95 +156,13 @@
     </div>
   </div>
 
-  <script type="module">
-    import * as THREE from 'https://esm.sh';
-    import { GLTFLoader } from 'https://esm.sh';
-    import { OrbitControls } from 'https://esm.sh';
-
-    const container = document.getElementById('canvas-container');
-    const loadingMsg = document.getElementById('loadingMsg');
-    const scene = new THREE.Scene();
-
-    const camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 100);
-    camera.position.set(2.4, 1.5, 3.2);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    container.appendChild(renderer.domElement);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.enableZoom = false;
-    controls.enablePan = false;
-
-    scene.add(new THREE.AmbientLight(0x5eead4, 1.2));
-    const dirLight = new THREE.DirectionalLight(0x99f6e4, 2.2);
-    dirLight.position.set(4, 6, 5);
-    scene.add(dirLight);
-
-    const holoMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0d9488,
-      emissive: 0x115e59,
-      emissiveIntensity: 0.65,
-      transparent: true,
-      opacity: 0.38,
-      roughness: 0.2,
-      metalness: 0.1,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-
-    const edgeMat = new THREE.LineBasicMaterial({
-      color: 0x5eead4,
-      transparent: true,
-      opacity: 0.75
-    });
-
-    let bagRoot = null;
-    let baseScale = 1;
-
-    const loader = new GLTFLoader();
-    loader.load(
-      './bag.glb',
-      (gltf) => {
-        loadingMsg.style.display = 'none';
-        const model = gltf.scene;
-
-        model.traverse((child) => {
-          if (child.isMesh) {
-            child.material = holoMat;
-            const edges = new THREE.EdgesGeometry(child.geometry, 22);
-            const line = new THREE.LineSegments(edges, edgeMat);
-            child.add(line);
-          }
-        });
-
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z);
-        baseScale = 1.85 / maxDim;
-
-        model.position.sub(center);
-
-        bagRoot = new THREE.Group();
-        bagRoot.add(model);
-        bagRoot.scale.set(baseScale, baseScale, baseScale);
-        scene.add(bagRoot);
-      },
-      undefined,
-      (err) => {
-        loadingMsg.textContent = '로드 에러: ' + (err.message || 'bag.glb 파일을 찾을 수 없습니다');
-        console.error(err);
-      }
-    );
-
+  <script>
+    const viewer = document.getElementById('bagViewer');
     const sliderH = document.getElementById('sliderH');
     const sliderW = document.getElementById('sliderW');
     const sliderD = document.getElementById('sliderD');
 
-    function updateDimensions() {
+    function updateModelScale() {
       const h = parseInt(sliderH.value);
       const w = parseInt(sliderW.value);
       const d = parseInt(sliderD.value);
@@ -257,22 +172,15 @@
       document.getElementById('valD').textContent = d;
       document.getElementById('dimPill').textContent = `${h} × ${w} × ${d} CM`;
 
-      if (bagRoot) {
-        const sx = baseScale * (w / 37);
-        const sy = baseScale * (h / 55);
-        const sz = baseScale * (d / 22);
-        bagRoot.scale.set(sx, sy, sz);
-      }
+      // X(너비), Y(높이), Z(깊이) 3축 독립 스케일 적용
+      const sx = (w / 37).toFixed(3);
+      const sy = (h / 55).toFixed(3);
+      const sz = (d / 22).toFixed(3);
+      viewer.scale = `${sx} ${sy} ${sz}`;
     }
 
-    [sliderH, sliderW, sliderD].forEach(s => s.addEventListener('input', updateDimensions));
-
-    function animate() {
-      requestAnimationFrame(animate);
-      controls.update();
-      renderer.render(scene, camera);
-    }
-    animate();
+    viewer.addEventListener('load', updateModelScale);
+    [sliderH, sliderW, sliderD].forEach(s => s.addEventListener('input', updateModelScale));
   </script>
 </body>
 </html>
