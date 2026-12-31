@@ -50,6 +50,26 @@ const AGGREGATOR_AND_SOCIAL_DOMAINS = [
   "facebook.com", "twitter.com", "x.com", "pinterest.com", "reddit.com",
 ];
 
+// 상세 약관·보안 차단이 빈번한 대형 쇼핑몰 도메인 목록 (Live Scan URL 차단 대상)
+const BLOCKED_MERCHANT_DOMAINS = [
+  "amazon.com",
+  "walmart.com",
+  "target.com",
+  "bestbuy.com",
+  "ebay.com",
+  "coupang.com",
+  "gmarket.co.kr",
+];
+
+function isBlockedMerchantDomain(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, "");
+    return BLOCKED_MERCHANT_DOMAINS.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch (_) {
+    return false;
+  }
+}
+
 function isExcludedMerchantHost(hostname) {
   const h = String(hostname || "").toLowerCase().replace(/^www\./, "");
   if (!h) return true;
@@ -927,8 +947,8 @@ async function handleLiveScan(request, env) {
       item.title = meta.title || rawInput;
       const metaDesc = String(meta.description || "").trim();
 
-      // 쇼핑몰 보안/봇 차단 등으로 본문 설명이 비어 있거나 30자 미만이면 AI 추측 대신 즉시 주의 안내 반환
-      if (!metaDesc || metaDesc.length < 30) {
+      // 대형 쇼핑몰 도메인이거나 메타 설명이 120자 미만이면 상세 약관을 읽지 못하므로 섣불리 SAFE를 주지 않고 즉시 CAUTION 반환
+      if (isBlockedMerchantDomain(item.link) || isBlockedMerchantDomain(rawInput) || metaDesc.length < 120) {
         return sendJson(200, {
           ok: true,
           verdict: "CAUTION",
