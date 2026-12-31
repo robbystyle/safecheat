@@ -2,253 +2,327 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>X-ray 아이템 빼기/넣기 테스트</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>공항 수하물 규격 시뮬레이터</title>
   <style>
+    :root {
+      --bg-deep: #071018;
+      --border-dim: #1c2e40;
+      --cyan: #38bdf8;
+      --cyan-glow: rgba(56, 189, 248, 0.45);
+      --green: #10b981;
+      --red: #ef4444;
+      --text-main: #f1f5f9;
+      --text-sub: #7f97ad;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body {
-      background: #071018;
-      color: #f8fafc;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      gap: 20px;
-    }
+    body { background: #04090e; color: var(--text-main); display: flex; justify-content: center; padding: 12px; min-height: 100vh; }
+    .app-shell { width: 100%; max-width: 410px; background: var(--bg-deep); border: 1px solid #162636; border-radius: 26px; padding: 16px 14px 20px; display: flex; flex-direction: column; gap: 15px; box-shadow: 0 24px 60px rgba(0,0,0,0.85); }
 
-    h1 { font-size: 18px; color: #38bdf8; }
+    .viewport-card { position: relative; background: radial-gradient(circle at 50% 45%, #0d2233 0%, #071018 72%); border: 1px solid var(--border-dim); border-radius: 18px; padding: 10px 10px 14px; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+    .luggage-stage { position: relative; width: 250px; height: 290px; }
+    .luggage-wrapper { position: relative; width: 100%; height: 100%; }
+    .luggage-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 0.25s ease; }
+    .layer-front { clip-path: polygon(0% 0%, 60% 0%, 60% 100%, 0% 100%); transform-origin: 60% 55%; }
+    .layer-side { clip-path: polygon(60% 0%, 100% 0%, 100% 86%, 84% 86%, 84% 100%, 60% 100%); transform-origin: 60% 55%; mix-blend-mode: lighten; }
 
-    /* 무게 상태 배지 */
-    .weight-pill {
-      background: #0f1e2e;
-      border: 1px solid #1e3a5f;
-      padding: 8px 18px;
-      border-radius: 999px;
-      font-size: 15px;
-      font-weight: 800;
-      color: #38bdf8;
-      transition: all 0.25s ease;
-    }
-    .weight-pill.is-over {
-      border-color: #ef4444;
-      color: #fca5a5;
-      background: rgba(127, 29, 29, 0.35);
-    }
+    .mask-container { position: absolute; inset: 0; pointer-events: none; transform-origin: 60% 55%; transition: transform 0.25s ease; }
+    .item-mask { position: absolute; background: radial-gradient(ellipse at center, rgba(9, 22, 36, 0.94) 55%, rgba(9, 22, 36, 0.45) 85%, transparent 100%); backdrop-filter: blur(2px); border-radius: 10px; opacity: 0; transition: opacity 0.3s ease; display: flex; align-items: center; justify-content: center; }
+    .item-mask.removed { opacity: 1; }
+    .removed-badge { font-size: 9px; font-weight: 800; color: var(--cyan); background: rgba(7, 16, 24, 0.9); border: 1px dashed var(--cyan); padding: 2px 6px; border-radius: 4px; }
+    .mask-laptop { top: 33%; left: 34%; width: 33%; height: 22%; transform: skewY(14deg); }
+    .mask-jacket { top: 52%; left: 25%; width: 29%; height: 14%; transform: rotate(-8deg); }
 
-    /* 캐리어 무대 */
-    .stage {
-      position: relative;
-      width: 320px;
-      height: 420px;
-      background: #071018;
-      border: 1px solid #1e293b;
-      border-radius: 16px;
-      overflow: hidden;
-    }
+    .live-pill { margin-top: -6px; z-index: 5; background: linear-gradient(180deg, #0e2438 0%, #091724 100%); border: 1.5px solid var(--cyan); box-shadow: 0 0 18px rgba(56, 189, 248, 0.25); border-radius: 999px; padding: 6px 18px; font-size: 13.5px; font-weight: 800; color: #e0f2fe; }
+    .legs-row { margin-top: 10px; display: flex; gap: 6px; width: 100%; justify-content: center; flex-wrap: wrap; }
+    .leg-badge { font-size: 10.5px; font-weight: 700; padding: 5px 9px; border-radius: 999px; border: 1px solid; }
+    .leg-pass { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+    .leg-over { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
+    .section-title { font-size: 11.5px; font-weight: 800; color: #cbd5e1; margin-bottom: 7px; }
+    .board-card { background: linear-gradient(180deg, #0f1b27 0%, #0a131c 100%); border: 1px solid var(--border-dim); border-radius: 14px; padding: 10px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.6); }
+    .board-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .tab-chip { font-size: 10.5px; font-weight: 700; padding: 4px 9px; border-radius: 6px; background: #142230; color: var(--text-sub); border: 1px solid #1e3144; }
+    .tab-chip.active { background: #1e354d; color: #fff; border-color: #38bdf8; }
+    .airline-row { padding: 7px 0; border-top: 1px solid #162534; }
+    .airline-row:first-of-type { border-top: none; padding-top: 0; }
+    .airline-name { font-size: 9.5px; font-weight: 800; color: var(--text-sub); margin-bottom: 5px; }
+    .flap-line { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .flap-group { display: flex; align-items: center; gap: 2px; }
+    .flap-digit { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 24px; background: linear-gradient(180deg, #1b2836 0%, #121c26 49%, #0a1017 51%, #15212e 100%); border: 1px solid #26384a; border-radius: 3px; font-family: monospace; font-size: 13px; font-weight: 800; color: #f8fafc; }
+    .flap-digit::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0, 0, 0, 0.85); }
+    .flap-unit { font-size: 10px; color: var(--text-sub); margin: 0 2px; font-weight: 700; }
+    .status-pill { font-size: 9.5px; font-weight: 800; padding: 4px 7px; border-radius: 5px; white-space: nowrap; }
+    .st-pass { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .st-over { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .st-sel { background: #12382b; color: #6ee7b7; border: 1px solid #10b981; }
 
-    .luggage-img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      display: block;
-    }
+    .tags-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 8px; }
+    .luggage-tag { position: relative; background: linear-gradient(160deg, #162636 0%, #0d1822 100%); border: 1px solid #273e54; border-radius: 12px; padding: 18px 10px 12px; cursor: pointer; text-align: left; color: var(--text-main); transition: all 0.2s ease; }
+    .luggage-tag::before { content: ""; position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 14px; height: 16px; border: 2px solid #4b6580; border-radius: 50%; }
+    .tag-hole { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); width: 9px; height: 9px; border-radius: 50%; background: #060d13; border: 1.5px solid #4b6580; }
+    .tag-barcode { height: 7px; width: 55%; margin: 0 auto 8px; opacity: 0.35; background: repeating-linear-gradient(90deg, #94a3b8 0px, #94a3b8 2px, transparent 2px, transparent 4px); }
+    .luggage-tag.active { background: linear-gradient(160deg, #10332b 0%, #091f1a 100%); border-color: var(--green); }
+    .tag-body { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .tag-title { font-size: 11.5px; font-weight: 800; line-height: 1.25; }
+    .tag-stamp { font-size: 8.5px; font-weight: 900; padding: 3px 5px; border-radius: 4px; border: 1.5px solid #475569; color: #94a3b8; transform: rotate(-10deg); }
+    .luggage-tag.active .tag-stamp { border-color: #34d399; color: #34d399; background: rgba(16, 185, 129, 0.15); }
 
-    /* 물건 가림막(마스크) 공통 스타일 */
-    .item-mask {
-      position: absolute;
-      /* 원본 캐리어 내부 배경과 자연스럽게 섞이는 반투명 어두운 유리 효과 */
-      background: radial-gradient(ellipse at center, rgba(10, 24, 38, 0.92) 45%, rgba(10, 24, 38, 0.4) 80%, transparent 100%);
-      backdrop-filter: blur(2px);
-      border-radius: 14px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.35s ease, transform 0.35s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
+    .caliper-card { background: linear-gradient(180deg, #0e1a26 0%, #09121a 100%); border: 1px solid var(--border-dim); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 11px; }
+    .brand-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .brand-btn { background: #142230; border: 1px solid #263a4e; border-radius: 8px; padding: 7px 4px; color: #cbd5e1; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+    .brand-btn.active { border-color: var(--cyan); color: #fff; background: #183852; }
+    .caliper-row { display: grid; grid-template-columns: 70px 1fr 52px; align-items: center; gap: 8px; }
+    .caliper-label { font-size: 10px; font-weight: 800; color: var(--text-sub); }
+    .ruler-wrap { position: relative; height: 24px; display: flex; align-items: center; }
+    .ruler-ticks { position: absolute; left: 0; right: 0; top: 2px; height: 7px; opacity: 0.45; background-image: repeating-linear-gradient(90deg, #64748b 0px, #64748b 1px, transparent 1px, transparent 6px); pointer-events: none; }
+    input[type="range"].caliper-range { -webkit-appearance: none; width: 100%; height: 5px; background: #1a2c3d; border-radius: 3px; margin-top: 8px; }
+    input[type="range"].caliper-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 20px; border-radius: 3px; background: linear-gradient(180deg, #7dd3fc 0%, #0284c7 100%); border: 1px solid #e0f2fe; cursor: pointer; }
+    .digital-readout { background: #060d14; border: 1px solid #1e3347; border-radius: 6px; padding: 4px 6px; text-align: right; font-family: monospace; font-size: 11.5px; font-weight: 800; color: var(--cyan); }
 
-    /* 물건이 빠졌을 때(active) 가림막이 켜지면서 해당 아이템만 흐리게 가림 */
-    .item-mask.removed {
-      opacity: 1;
-      transform: scale(0.96);
-    }
-
-    .removed-tag {
-      font-size: 10.5px;
-      font-weight: 800;
-      color: #38bdf8;
-      background: rgba(7, 16, 24, 0.85);
-      border: 1px dashed #38bdf8;
-      padding: 3px 8px;
-      border-radius: 6px;
-      letter-spacing: 0.3px;
-    }
-
-    /* 1) 보라색 노트북 위치 좌표 */
-    .mask-laptop {
-      top: 34%;
-      left: 35%;
-      width: 28%;
-      height: 21%;
-      transform: skewY(14deg);
-    }
-    .mask-laptop.removed {
-      transform: skewY(14deg) scale(0.96);
-    }
-
-    /* 2) 초록색 셔츠(재킷) 위치 좌표 */
-    .mask-jacket {
-      top: 52%;
-      left: 26%;
-      width: 28%;
-      height: 14%;
-      transform: rotate(-8deg);
-    }
-    .mask-jacket.removed {
-      transform: rotate(-8deg) scale(0.96);
-    }
-
-    /* 3) 분홍색 신발 위치 좌표 (보너스 테스트용) */
-    .mask-shoes {
-      top: 57%;
-      left: 44%;
-      width: 20%;
-      height: 13%;
-    }
-
-    /* 게이트 구출 토글 스위치 영역 */
-    .rescue-panel {
-      width: 100%;
-      max-width: 360px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-
-    .rescue-btn {
-      background: #111c28;
-      border: 1px solid #1e293b;
-      border-radius: 14px;
-      padding: 12px;
-      color: #e2e8f0;
-      text-align: left;
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      transition: all 0.2s ease;
-    }
-    .rescue-btn:hover { border-color: #38bdf8; }
-    .rescue-btn.active {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: #10b981;
-    }
-
-    .rescue-title { font-size: 13px; font-weight: 800; }
-    .rescue-sub { font-size: 11.5px; color: #94a3b8; }
-    .rescue-status {
-      margin-top: 4px;
-      align-self: flex-end;
-      font-size: 10.5px;
-      font-weight: 800;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: #1e293b;
-      color: #94a3b8;
-    }
-    .rescue-btn.active .rescue-status {
-      background: #10b981;
-      color: #052e16;
-    }
+    .tray-box { background: linear-gradient(180deg, #13202d 0%, #091119 100%); border: 2px solid #25384a; border-radius: 14px; padding: 10px; }
+    .tray-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .tray-item { background: #0b151f; border: 1px solid #1f3245; border-radius: 9px; padding: 8px 4px 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .tray-item.warn { border-color: rgba(245, 158, 11, 0.5); }
+    .tray-item.ban { border-color: rgba(239, 68, 68, 0.6); background: rgba(127, 29, 29, 0.16); }
+    .tray-icon { font-size: 17px; }
+    .tray-name { font-size: 9px; font-weight: 800; color: #e2e8f0; }
+    .tray-sub { font-size: 7.5px; font-weight: 700; color: var(--text-sub); }
+    .tray-item.ban .tray-sub { color: #fca5a5; }
+    .conveyor-rollers { margin-top: 9px; height: 8px; border-radius: 4px; background: repeating-linear-gradient(90deg, #1e2e3e 0px, #47627d 6px, #14202b 12px, #090f15 16px); border: 1px solid #26394d; }
   </style>
 </head>
 <body>
-
-  <h1>🧳 X-ray 물건 빼기/넣기 테스트</h1>
-
-  <div class="weight-pill is-over" id="weightPill">
-    현재 무게: 8.2 kg (7kg 초과!)
-  </div>
-
-  <div class="stage">
-    <img src="bag.jpg" alt="X-ray 캐리어" class="luggage-img" />
-
-    <!-- 각 물건 위치에 맞춘 가림막 레이어 -->
-    <div class="item-mask mask-laptop" id="maskLaptop">
-      <span class="removed-tag">LAPTOP OUT</span>
+  <div class="app-shell">
+    <div class="viewport-card">
+      <div class="luggage-stage">
+        <div class="luggage-wrapper">
+          <img src="bag.jpg" alt="앞면" class="luggage-layer layer-front" id="layerFront" />
+          <img src="bag.jpg" alt="옆면" class="luggage-layer layer-side" id="layerSide" />
+          <div class="mask-container" id="maskContainer">
+            <div class="item-mask mask-laptop" id="maskLaptop"><span class="removed-badge">LAPTOP OUT</span></div>
+            <div class="item-mask mask-jacket" id="maskJacket"><span class="removed-badge">JACKET OUT</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="live-pill" id="livePill">55 × 37 × 22 CM · 8.2 KG</div>
+      <div class="legs-row">
+        <div class="leg-badge leg-pass" id="leg1Badge">✈ Leg 1 Korean Air (PASS ✓)</div>
+        <div class="leg-badge leg-over" id="leg2Badge">✈ Leg 2 AirAsia (+1.2kg OVER)</div>
+      </div>
     </div>
-    <div class="item-mask mask-jacket" id="maskJacket">
-      <span class="removed-tag">JACKET OUT</span>
+
+    <div>
+      <div class="section-title">Mechanical Airport Split-Flap Departure Board</div>
+      <div class="board-card">
+        <div class="board-tabs">
+          <span class="tab-chip active">All (45)</span>
+          <span class="tab-chip">LCC</span>
+          <span class="tab-chip">Asia</span>
+          <span class="tab-chip">Europe</span>
+        </div>
+        <div class="airline-row">
+          <div class="airline-name">KOREAN AIR (KR)</div>
+          <div class="flap-line">
+            <div class="flap-group">
+              <span class="flap-digit">5</span><span class="flap-digit">5</span><span class="flap-unit">×</span>
+              <span class="flap-digit">4</span><span class="flap-digit">0</span><span class="flap-unit">×</span>
+              <span class="flap-digit">2</span><span class="flap-digit">0</span><span class="flap-unit">cm</span>
+              <span class="flap-digit">1</span><span class="flap-digit">0</span><span class="flap-unit">kg</span>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <span class="status-pill st-pass" id="kaStatus">PASS</span>
+              <span class="status-pill st-sel">SELECTED ✓</span>
+            </div>
+          </div>
+        </div>
+        <div class="airline-row">
+          <div class="airline-name">AIRASIA (AK)</div>
+          <div class="flap-line">
+            <div class="flap-group">
+              <span class="flap-digit">5</span><span class="flap-digit">6</span><span class="flap-unit">×</span>
+              <span class="flap-digit">3</span><span class="flap-digit">6</span><span class="flap-unit">×</span>
+              <span class="flap-digit">2</span><span class="flap-digit">3</span><span class="flap-unit">cm</span>
+              <span class="flap-digit">0</span><span class="flap-digit">7</span><span class="flap-unit">kg</span>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <span class="status-pill st-over" id="akStatus">+1.2kg OVER</span>
+              <span class="status-pill st-sel">SELECTED ✓</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">GATE RESCUE - Airline Baggage Tag Switches</div>
+      <div class="tags-grid">
+        <button type="button" class="luggage-tag" id="tagJacket">
+          <span class="tag-hole"></span>
+          <div class="tag-barcode"></div>
+          <div class="tag-body">
+            <div class="tag-title">🧥 Wear Jacket<br/>(-1.2kg)</div>
+            <span class="tag-stamp" id="stampJacket">TRY</span>
+          </div>
+        </button>
+        <button type="button" class="luggage-tag" id="tagLaptop">
+          <span class="tag-hole"></span>
+          <div class="tag-barcode"></div>
+          <div class="tag-body">
+            <div class="tag-title">💻 Move Laptop<br/>(-1.5kg)</div>
+            <span class="tag-stamp" id="stampLaptop">TRY</span>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">Airport Digital Caliper &amp; Scale Setup</div>
+      <div class="caliper-card">
+        <div class="brand-row">
+          <button type="button" class="brand-btn active" data-h="55" data-w="40" data-d="20">🧳 Rimowa</button>
+          <button type="button" class="brand-btn" data-h="55" data-w="36" data-d="22">🧳 Samsonite</button>
+          <button type="button" class="brand-btn" data-h="55" data-w="37" data-d="22">🧳 Xiaomi</button>
+          <button type="button" class="brand-btn" data-h="54" data-w="37" data-d="23">🧳 Muji</button>
+        </div>
+        <div class="caliper-row">
+          <span class="caliper-label">HEIGHT (H)</span>
+          <div class="ruler-wrap"><div class="ruler-ticks"></div><input type="range" class="caliper-range" id="rangeH" min="45" max="65" value="55" /></div>
+          <div class="digital-readout" id="valH">55 cm</div>
+        </div>
+        <div class="caliper-row">
+          <span class="caliper-label">WIDTH (W)</span>
+          <div class="ruler-wrap"><div class="ruler-ticks"></div><input type="range" class="caliper-range" id="rangeW" min="28" max="50" value="37" /></div>
+          <div class="digital-readout" id="valW">37 cm</div>
+        </div>
+        <div class="caliper-row">
+          <span class="caliper-label">DEPTH (D)</span>
+          <div class="ruler-wrap"><div class="ruler-ticks"></div><input type="range" class="caliper-range" id="rangeD" min="15" max="32" value="22" /></div>
+          <div class="digital-readout" id="valD">22 cm</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-title">X-Ray Conveyor Security Tray</div>
+      <div class="tray-box">
+        <div class="tray-grid">
+          <div class="tray-item warn"><span class="tray-icon">🔋</span><span class="tray-name">Power Bank</span><span class="tray-sub">Cabin Only</span></div>
+          <div class="tray-item"><span class="tray-icon">🧴</span><span class="tray-name">Liquids</span><span class="tray-sub">100ml Max</span></div>
+          <div class="tray-item warn"><span class="tray-icon">🔥</span><span class="tray-name">Lighter</span><span class="tray-sub">1 Max</span></div>
+          <div class="tray-item ban"><span class="tray-icon">💇‍♀️</span><span class="tray-name">Cordless Iron</span><span class="tray-sub">NO CABIN</span></div>
+        </div>
+        <div class="conveyor-rollers"></div>
+      </div>
     </div>
   </div>
-
-  <div class="rescue-panel">
-    <button type="button" class="rescue-btn" id="btnLaptop">
-      <span class="rescue-title">💻 노트북 꺼내기</span>
-      <span class="rescue-sub">백팩/손으로 이동 (-1.5kg)</span>
-      <span class="rescue-status" id="statusLaptop">TRY</span>
-    </button>
-
-    <button type="button" class="rescue-btn" id="btnJacket">
-      <span class="rescue-title">🧥 재킷 꺼내 입기</span>
-      <span class="rescue-sub">기내 탑승 시 착용 (-1.2kg)</span>
-      <span class="rescue-status" id="statusJacket">TRY</span>
-    </button>
-  </div>
-
   <script>
-    const BASE_WEIGHT = 8.2;
-    const LIMIT_WEIGHT = 7.0;
+    const BASE_H = 55, BASE_W = 40, BASE_D = 20, BASE_KG = 8.2;
+    let jacketOut = false, laptopOut = false;
 
-    let laptopRemoved = false;
-    let jacketRemoved = false;
+    const rangeH = document.getElementById('rangeH');
+    const rangeW = document.getElementById('rangeW');
+    const rangeD = document.getElementById('rangeD');
+    const valH = document.getElementById('valH');
+    const valW = document.getElementById('valW');
+    const valD = document.getElementById('valD');
 
-    const weightPill = document.getElementById('weightPill');
-    const maskLaptop = document.getElementById('maskLaptop');
+    const layerFront = document.getElementById('layerFront');
+    const layerSide = document.getElementById('layerSide');
+    const maskContainer = document.getElementById('maskContainer');
+
+    const livePill = document.getElementById('livePill');
+    const leg1Badge = document.getElementById('leg1Badge');
+    const leg2Badge = document.getElementById('leg2Badge');
+    const kaStatus = document.getElementById('kaStatus');
+    const akStatus = document.getElementById('akStatus');
+
+    const tagJacket = document.getElementById('tagJacket');
+    const tagLaptop = document.getElementById('tagLaptop');
+    const stampJacket = document.getElementById('stampJacket');
+    const stampLaptop = document.getElementById('stampLaptop');
     const maskJacket = document.getElementById('maskJacket');
-    const btnLaptop = document.getElementById('btnLaptop');
-    const btnJacket = document.getElementById('btnJacket');
-    const statusLaptop = document.getElementById('statusLaptop');
-    const statusJacket = document.getElementById('statusJacket');
+    const maskLaptop = document.getElementById('maskLaptop');
 
-    function updateState() {
-      let current = BASE_WEIGHT;
-      if (laptopRemoved) current -= 1.5;
-      if (jacketRemoved) current -= 1.2;
-      current = Math.max(0, Number(current.toFixed(1)));
+    function updateAll() {
+      const h = Number(rangeH.value);
+      const w = Number(rangeW.value);
+      const d = Number(rangeD.value);
 
-      maskLaptop.classList.toggle('removed', laptopRemoved);
-      btnLaptop.classList.toggle('active', laptopRemoved);
-      statusLaptop.textContent = laptopRemoved ? 'APPLIED ✓' : 'TRY';
+      valH.textContent = `${h} cm`;
+      valW.textContent = `${w} cm`;
+      valD.textContent = `${d} cm`;
 
-      maskJacket.classList.toggle('removed', jacketRemoved);
-      btnJacket.classList.toggle('active', jacketRemoved);
-      statusJacket.textContent = jacketRemoved ? 'APPLIED ✓' : 'TRY';
+      const scaleY = 1 + ((h - BASE_H) / BASE_H) * 0.35;
+      const scaleW = 1 + ((w - BASE_W) / BASE_W) * 0.35;
+      const scaleD = 1 + ((d - BASE_D) / BASE_D) * 0.40;
 
-      if (current <= LIMIT_WEIGHT) {
-        weightPill.classList.remove('is-over');
-        weightPill.textContent = `현재 무게: ${current} kg (통과 PASS ✓)`;
+      layerFront.style.transform = `scale(${scaleW}, ${scaleY})`;
+      maskContainer.style.transform = `scale(${scaleW}, ${scaleY})`;
+      layerSide.style.transform = `scale(${scaleD}, ${scaleY})`;
+
+      let kg = BASE_KG;
+      if (jacketOut) kg -= 1.2;
+      if (laptopOut) kg -= 1.5;
+      kg = Number(kg.toFixed(1));
+
+      livePill.textContent = `${h} × ${w} × ${d} CM · ${kg} KG`;
+
+      const kaOk = h <= 55 && w <= 40 && d <= 20 && kg <= 10;
+      leg1Badge.className = `leg-badge ${kaOk ? 'leg-pass' : 'leg-over'}`;
+      leg1Badge.textContent = kaOk ? '✈ Leg 1 Korean Air (PASS ✓)' : '✈ Leg 1 Korean Air (SIZE OVER)';
+      kaStatus.className = `status-pill ${kaOk ? 'st-pass' : 'st-over'}`;
+      kaStatus.textContent = kaOk ? 'PASS' : 'OVER';
+
+      const akKgOver = Number((kg - 7.0).toFixed(1));
+      const akSizeOk = h <= 56 && w <= 36 && d <= 23;
+      if (akKgOver <= 0 && akSizeOk) {
+        leg2Badge.className = 'leg-badge leg-pass';
+        leg2Badge.textContent = '✈ Leg 2 AirAsia (PASS ✓)';
+        akStatus.className = 'status-pill st-pass';
+        akStatus.textContent = 'PASS';
       } else {
-        weightPill.classList.add('is-over');
-        const over = (current - LIMIT_WEIGHT).toFixed(1);
-        weightPill.textContent = `현재 무게: ${current} kg (+${over}kg 초과!)`;
+        leg2Badge.className = 'leg-badge leg-over';
+        const reason = akKgOver > 0 ? `+${akKgOver}kg OVER` : 'SIZE OVER';
+        leg2Badge.textContent = `✈ Leg 2 AirAsia (${reason})`;
+        akStatus.className = 'status-pill st-over';
+        akStatus.textContent = reason;
       }
+
+      tagJacket.classList.toggle('active', jacketOut);
+      maskJacket.classList.toggle('removed', jacketOut);
+      stampJacket.textContent = jacketOut ? 'APPLIED ✓' : 'TRY';
+
+      tagLaptop.classList.toggle('active', laptopOut);
+      maskLaptop.classList.toggle('removed', laptopOut);
+      stampLaptop.textContent = laptopOut ? 'APPLIED ✓' : 'TRY';
     }
 
-    btnLaptop.addEventListener('click', () => {
-      laptopRemoved = !laptopRemoved;
-      updateState();
+    rangeH.addEventListener('input', updateAll);
+    rangeW.addEventListener('input', updateAll);
+    rangeD.addEventListener('input', updateAll);
+
+    tagJacket.addEventListener('click', () => {
+      jacketOut = !jacketOut;
+      updateAll();
     });
 
-    btnJacket.addEventListener('click', () => {
-      jacketRemoved = !jacketRemoved;
-      updateState();
+    tagLaptop.addEventListener('click', () => {
+      laptopOut = !laptopOut;
+      updateAll();
     });
 
-    updateState();
+    document.querySelectorAll('.brand-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.brand-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        rangeH.value = btn.dataset.h;
+        rangeW.value = btn.dataset.w;
+        rangeD.value = btn.dataset.d;
+        updateAll();
+      });
+    });
+
+    updateAll();
   </script>
 </body>
 </html>
