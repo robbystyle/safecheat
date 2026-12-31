@@ -137,7 +137,68 @@
   .badge-payout { background: #dcfce7; color: #15803d; }
   .badge-noid { background: #f3e8ff; color: #7e22ce; }
   .badge-top { background: #fee2e2; color: #b91c1c; }
+  .badge-hourly { background: #dbeafe; color: #1e40af; }
+  .badge-hourly.is-low { background: #f1f5f9; color: #64748b; }
   .badge-age { margin-left: auto; background: #f1f5f9; color: #475569; font-weight: 700; }
+
+  /* Live Scanner & Search */
+  .scanner-wrap { padding: 12px 16px 0; }
+  .scanner-card {
+    background: var(--card);
+    border: 1px solid #bfdbfe;
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .scanner-title { font-size: 13.5px; font-weight: 800; color: #0f172a; }
+  .scanner-sub { font-size: 11.5px; color: #64748b; }
+  .scanner-row { display: flex; gap: 8px; }
+  .scanner-input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-size: 13px;
+    outline: none;
+  }
+  .scanner-input:focus { border-color: var(--primary); }
+  .btn-scan {
+    flex-shrink: 0;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-scan:disabled { opacity: 0.65; cursor: wait; }
+  .scan-result-box {
+    display: none;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 10px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .scan-result-box.open { display: flex; }
+
+  .search-wrap { padding: 10px 16px 0; }
+  .search-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fff;
+    font-size: 12.5px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--primary); }
 
   .title { font-size: 16px; font-weight: 800; line-height: 1.38; color: var(--text); }
   .tldr-box {
@@ -247,10 +308,8 @@
   }
   .btn-done.active { background: #16a34a; color: #fff; border-color: #16a34a; }
 
-  .vote-group { display: inline-flex; gap: 6px; }
-  .btn-vote {
+  .btn-share {
     min-height: 36px;
-    min-width: 54px;
     padding: 7px 12px;
     touch-action: manipulation;
     background: #f8fafc;
@@ -258,16 +317,14 @@
     border-radius: 8px;
     font-size: 11px;
     font-weight: 700;
-    color: #475569;
+    color: #334155;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
   }
-  .btn-vote * { pointer-events: none; }
-  .btn-vote.voted { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
-  .btn-vote.voted-expired { border-color: #dc2626; color: #dc2626; background: #fef2f2; }
+  .btn-share.copied { border-color: #16a34a; color: #16a34a; background: #f0fdf4; }
 
   .empty { text-align: center; color: var(--sub); padding: 48px 20px; font-size: 14px; }
 
@@ -422,6 +479,24 @@
   </div>
 </div>
 
+<section class="scanner-wrap">
+  <div class="scanner-card">
+    <div>
+      <div class="scanner-title">🔎 Live Deal &amp; Catch Scanner</div>
+      <div class="scanner-sub">Paste any promo URL or ad text to check hidden catches &amp; real hourly value.</div>
+    </div>
+    <div class="scanner-row">
+      <input type="text" class="scanner-input" id="scanInput" placeholder="Paste promo URL or ad text here..." />
+      <button type="button" class="btn-scan" id="scanBtn">Scan Deal</button>
+    </div>
+    <div class="scan-result-box" id="scanResultBox"></div>
+  </div>
+</section>
+
+<div class="search-wrap">
+  <input type="search" class="search-input" id="searchInput" placeholder="Search deals, apps, or brands (e.g. Amazon, PayPal, Free)..." />
+</div>
+
 <div class="filter-bar">
   <label class="hide-completed-label">
     <input type="checkbox" id="hideCompletedChk">
@@ -480,16 +555,14 @@
 <script>
   const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
-  const VOTE_API_URL = '/api/vote';
 
-  // Save Extra 팁 카드용 링크 상수 (나중에 본인 링크 발급 시 아래 2줄만 교체하세요)
-  const RAKUTEN_TIP_URL = 'https://www.rakuten.com';
-  const TOPCASHBACK_TIP_URL = 'https://www.topcashback.com';
+  // 승인된 리워드 머천트가 생기면 아래 2개 상수만 채워 넣으세요 (비워두면 팁 박스 자동 숨김)
+  const TIP_LINK_1 = "";
+  const TIP_LINK_1_NAME = "";
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   const HISTORY_KEY = 'perkdrop_completed_history_v1';
-  const VOTES_KEY = 'perkdrop_user_votes_v1';
 
   const MILESTONES = [
     { label: '☕ Coffee ($5)', target: 5 },
@@ -504,6 +577,7 @@
   let selectedCat = 'All';
   let sortMode = 'featured';
   let hideCompleted = false;
+  let searchQuery = '';
   let toastTimer = null;
 
   function escapeHtml(str) {
@@ -536,14 +610,6 @@
   function saveHistory(list) {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
     updateTrackerUI();
-  }
-
-  function loadVotes() {
-    try { return JSON.parse(localStorage.getItem(VOTES_KEY) || '{}'); } catch (_) { return {}; }
-  }
-
-  function saveVotes(map) {
-    localStorage.setItem(VOTES_KEY, JSON.stringify(map));
   }
 
   function updateTrackerUI() {
@@ -646,11 +712,34 @@
     return `https://calendar.google.com/calendar/render?${params.toString()}`;
   }
 
-  function isDeadDeal(ev) {
-    if (ev.is_pinned) return false;
-    const working = Number(ev.votes_working || 0);
-    const expired = Number(ev.votes_expired || 0);
-    return expired >= 10 && expired > working * 2;
+  function estimateMinutesFromOffer(ev) {
+    if (ev && Number(ev.est_minutes) > 0) return Math.max(1, Number(ev.est_minutes));
+    const text = `${ev?.reward_badge || ''} ${ev?.summary || ''} ${ev?.title || ''}`;
+    const minMatch = text.match(/\b(\d{1,3})\s*(?:mins?|minutes?)\b/i);
+    if (minMatch) return Math.max(1, Number(minMatch[1]));
+    const hrMatch = text.match(/\b(\d{1,2})\s*(?:hrs?|hours?)\b/i);
+    if (hrMatch) return Math.max(1, Number(hrMatch[1]) * 60);
+    return 0;
+  }
+
+  function buildHourlyValueBadge(rewardValue, estMinutes) {
+    const val = Number(rewardValue || 0);
+    const mins = Number(estMinutes || 0);
+    if (val <= 0 || mins <= 0) return '';
+    const hourly = (val / mins) * 60;
+    if (hourly < 5) {
+      return '<span class="badge badge-hourly is-low">🐢 Low Hourly Value</span>';
+    }
+    return `<span class="badge badge-hourly">⚡ ~$${Math.round(hourly)}/hr Value</span>`;
+  }
+
+  function renderTipBoxHtml(prefixText) {
+    if (!TIP_LINK_1 || !TIP_LINK_1_NAME) return '';
+    return `
+      <div class="cashback-tip">
+        ${escapeHtml(prefixText)} <a href="${escapeHtml(TIP_LINK_1)}" target="_blank" rel="noopener noreferrer">${escapeHtml(TIP_LINK_1_NAME)}</a>
+      </div>
+    `;
   }
 
   function toggleDone(ev) {
@@ -711,7 +800,6 @@
     const feed = document.getElementById('feed');
     const history = loadHistory();
     const doneSet = new Set(history.map((h) => String(h.id)));
-    const userVotes = loadVotes();
 
     let list = [...eventsData];
     if (selectedCat !== 'All') {
@@ -726,17 +814,19 @@
     if (hideCompleted) {
       list = list.filter((ev) => !doneSet.has(String(ev.id)));
     }
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter((ev) => {
+        const hay = `${ev.title || ''} ${ev.summary || ''} ${ev.reward_badge || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
 
     list.sort((a, b) => {
       // is_pinned: true 상시 오퍼는 Top Tier와 Newest 정렬 모두에서 항상 최상단 고정
       const aPinned = a.is_pinned ? 1 : 0;
       const bPinned = b.is_pinned ? 1 : 0;
       if (aPinned !== bPinned) return bPinned - aPinned;
-
-      // Dead Deal로 판정된 딜은 항상 후순위로 이동
-      const aDead = isDeadDeal(a) ? 1 : 0;
-      const bDead = isDeadDeal(b) ? 1 : 0;
-      if (aDead !== bDead) return aDead - bDead;
 
       if (sortMode === 'featured') {
         const aTop = a.tier === 'TIER_1_DIRECT' ? 1 : 0;
@@ -758,7 +848,6 @@
     list.forEach((ev) => {
       const idStr = String(ev.id);
       const isDone = doneSet.has(idStr);
-      const dead = isDeadDeal(ev);
       const { tldr, details } = splitSummary(ev.summary);
       const { body: tldrBody, catchLine } = parseTldrAndCatch(tldr);
       const refCode = String(ev.referral_code || '').trim();
@@ -768,17 +857,18 @@
       const cleanTitle = String(ev.title || '').replace(/^\[(Global|US)\]\s*/i, '');
       const rewardBadge = ev.reward_badge || (Number(ev.reward_value || 0) > 0 ? `+$${Number(ev.reward_value).toFixed(2)}` : ev.reward || 'Deal');
       const scanStatus = getScanStatus(rewardBadge, catchLine, ev.title);
-      const myVote = userVotes[idStr] || '';
+      const hourlyBadge = buildHourlyValueBadge(ev.reward_value, estimateMinutesFromOffer(ev));
       const ageLabel = formatRelativeAge(ev.created_at);
       const needsCancelReminder = /\b(free\s*trial|auto-?renew|subscription|recurring\s*charge|cancel\s*anytime|cancel\s*before)\b/i.test(`${ev.title || ''} ${ev.summary || ''}`);
       const cancelDays = needsCancelReminder ? getCancelReminderDays(`${ev.title || ''} ${ev.summary || ''}`) : 6;
       const isOldHotDeal = !ev.is_pinned && ev.category === 'Hot Deals' && (Date.now() - (Date.parse(ev.created_at || 0) || Date.now()) > 7 * 24 * 60 * 60 * 1000);
+      const shareText = `[DealScanner] ${cleanTitle}\n• ${(tldrBody.split('\n')[0] || rewardBadge)}\n• Catch: ${catchLine || 'None'}\n• Scan yours: ${location.origin}`;
 
       const card = document.createElement('article');
-      card.className = `card ${isDone ? 'is-done' : ''} ${dead ? 'is-dead' : ''}`;
+      card.className = `card ${isDone ? 'is-done' : ''}`;
       card.innerHTML = `
-        <div class="scan-strip ${dead ? 'scan-trap' : scanStatus.cls}">
-          <span>${dead ? '⚠️ Possible Expiration · Verify Before Claiming' : scanStatus.label}</span>
+        <div class="scan-strip ${scanStatus.cls}">
+          <span>${scanStatus.label}</span>
           ${ageLabel ? `<span style="font-weight:700;opacity:0.85;">${escapeHtml(ageLabel)}</span>` : ''}
         </div>
         <div class="badge-row">
@@ -786,6 +876,7 @@
           ${ev.tier === 'TIER_1_DIRECT' ? '<span class="badge badge-top">🔥 TOP PICK</span>' : ''}
           <span class="badge badge-region">${escapeHtml(regionBadge)}</span>
           <span class="badge badge-reward">${escapeHtml(rewardBadge)}</span>
+          ${hourlyBadge}
           ${ev.payout_method ? `<span class="badge badge-payout">${escapeHtml(ev.payout_method)}</span>` : ''}
           ${ev.no_id_needed ? '<span class="badge badge-noid">No ID Needed</span>' : ''}
         </div>
@@ -798,11 +889,7 @@
         ` : ''}
         ${tldrBody ? `<div class="tldr-box">${escapeHtml(tldrBody)}</div>` : ''}
         ${catchLine ? `<div class="trap-box ${scanStatus.isTrap ? '' : 'is-warn'}">🔍 Trap Check: ${escapeHtml(catchLine)}</div>` : ''}
-        ${(ev.tier === 'TIER_3_TRAFFIC' && ev.category === 'Hot Deals') ? `
-          <div class="cashback-tip">
-            💡 Save Extra: Check <a href="${escapeHtml(RAKUTEN_TIP_URL)}" target="_blank" rel="noopener noreferrer">Rakuten</a> or <a href="${escapeHtml(TOPCASHBACK_TIP_URL)}" target="_blank" rel="noopener noreferrer">TopCashback</a> before checkout to claim a welcome bonus &amp; extra cashback.
-          </div>
-        ` : ''}
+        ${(ev.tier === 'TIER_3_TRAFFIC' && ev.category === 'Hot Deals') ? renderTipBoxHtml('💡 Save Extra: Check') : ''}
         ${details ? `
           <button type="button" class="guide-toggle" data-guide-toggle="${escapeHtml(idStr)}">
             <span>▼ Step-by-Step Guide</span>
@@ -822,75 +909,74 @@
           <button type="button" class="btn-done ${isDone ? 'active' : ''}" data-done-id="${escapeHtml(idStr)}">
             ${isDone ? '✓ Done' : '✓ Mark Done'}
           </button>
-          <div class="vote-group">
-            <button type="button" class="btn-vote ${myVote === 'working' ? 'voted' : ''}" data-vote-id="${escapeHtml(idStr)}" data-vote-type="working">
-              <span class="vote-icon">👍</span> <span class="vote-cnt">${Number(ev.votes_working || 0)}</span>
-            </button>
-            <button type="button" class="btn-vote ${myVote === 'expired' ? 'voted-expired' : ''}" data-vote-id="${escapeHtml(idStr)}" data-vote-type="expired">
-              <span class="vote-icon">👎</span> <span class="vote-cnt">${Number(ev.votes_expired || 0)}</span>
-            </button>
-          </div>
+          <button type="button" class="btn-share" data-share-text="${escapeHtml(shareText)}">Share 📤</button>
         </div>
       `;
       feed.appendChild(card);
     });
   }
 
-  async function handleVoteClick(eventId, voteType) {
-    const userVotes = loadVotes();
-    const prevVote = userVotes[eventId] || '';
-    let action = 'add';
-
-    if (prevVote === voteType) {
-      action = 'remove';
-    } else if (prevVote && prevVote !== voteType) {
-      action = 'switch';
+  async function runLiveScan() {
+    const inputEl = document.getElementById('scanInput');
+    const btn = document.getElementById('scanBtn');
+    const box = document.getElementById('scanResultBox');
+    const raw = (inputEl.value || '').trim();
+    if (!raw) {
+      inputEl.focus();
+      return;
     }
 
-    // Optimistic UI: API 응답 전 화면 숫자와 버튼 활성화 상태를 먼저 즉시 반영
-    const ev = eventsData.find((item) => String(item.id) === String(eventId));
-    if (ev) {
-      let nextWorking = Number(ev.votes_working ?? 0) || 0;
-      let nextExpired = Number(ev.votes_expired ?? 0) || 0;
-
-      if (action === 'remove') {
-        if (voteType === 'working') nextWorking = Math.max(0, nextWorking - 1);
-        else nextExpired = Math.max(0, nextExpired - 1);
-        delete userVotes[eventId];
-      } else if (action === 'switch') {
-        if (voteType === 'working') {
-          nextWorking += 1;
-          nextExpired = Math.max(0, nextExpired - 1);
-        } else {
-          nextExpired += 1;
-          nextWorking = Math.max(0, nextWorking - 1);
-        }
-        userVotes[eventId] = voteType;
-      } else {
-        if (voteType === 'working') nextWorking += 1;
-        else nextExpired += 1;
-        userVotes[eventId] = voteType;
-      }
-
-      ev.votes_working = nextWorking;
-      ev.votes_expired = nextExpired;
-      saveVotes(userVotes);
-      renderFeed();
-    }
+    btn.disabled = true;
+    btn.textContent = 'Scanning...';
+    box.className = 'scan-result-box open';
+    box.innerHTML = '<div style="font-size:12px;color:#64748b;">Analyzing terms, catches, and real hourly value...</div>';
 
     try {
-      const resp = await fetch(VOTE_API_URL, {
+      const resp = await fetch('/api/scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event_id: eventId, vote: voteType, action }),
+        body: JSON.stringify({ input: raw }),
       });
       const data = await resp.json();
-      if (data.ok && ev) {
-        ev.votes_working = Number(data.votes_working ?? 0) || 0;
-        ev.votes_expired = Number(data.votes_expired ?? 0) || 0;
-        renderFeed();
+      if (!data.ok) {
+        box.innerHTML = `<div class="trap-box">Scan failed: ${escapeHtml(data.error || 'Try again later.')}</div>`;
+        return;
       }
-    } catch (_) {}
+
+      const isSafe = data.verdict === 'SAFE' && !data.blocked;
+      const stripCls = data.verdict === 'SAFE' ? 'scan-clean' : (data.verdict === 'TRAP' ? 'scan-trap' : 'scan-warn');
+      const stripText = data.verdict === 'SAFE'
+        ? '🟢 Verified Clean Offer'
+        : (data.verdict === 'TRAP' ? '🔴 Trap Alert · Link Blocked' : '🟡 Check Conditions · Link Blocked');
+      const hourlyBadge = buildHourlyValueBadge(data.reward_value, data.est_minutes);
+
+      box.innerHTML = `
+        <div class="scan-strip ${stripCls}">
+          <span>${stripText}</span>
+          <span>Est. ${Number(data.est_minutes || 1)} min</span>
+        </div>
+        <div class="badge-row">
+          <span class="badge badge-reward">${escapeHtml(data.reward_badge || '')}</span>
+          ${Number(data.reward_value || 0) > 0 ? `<span class="badge badge-payout">Real Value: $${Number(data.reward_value).toFixed(2)}</span>` : ''}
+          ${hourlyBadge}
+        </div>
+        ${data.tldr ? `<div class="tldr-box">${escapeHtml(data.tldr)}</div>` : ''}
+        ${data.catch_line ? `<div class="trap-box ${data.verdict === 'TRAP' ? '' : 'is-warn'}">🔍 Catch: ${escapeHtml(data.catch_line)}</div>` : ''}
+        ${isSafe && data.safeUrl
+          ? `<a href="${escapeHtml(data.safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-claim">Go to Verified Offer ↗</a>`
+          : `<div class="expired-notice">🛑 Direct link hidden for your protection due to detected conditions or traps.</div>${renderTipBoxHtml('💡 Alternative Reward:')}`
+        }
+      `;
+
+      if (isSafe && data.safeUrl) {
+        loadEvents();
+      }
+    } catch (_) {
+      box.innerHTML = '<div class="trap-box">Network error during scan. Please try again.</div>';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Scan Deal';
+    }
   }
 
   async function loadEvents() {
@@ -929,6 +1015,16 @@
       const btn = e.target.closest('.tab');
       if (!btn) return;
       selectCategory(btn.dataset.cat);
+    });
+
+    document.getElementById('scanBtn').addEventListener('click', runLiveScan);
+    document.getElementById('scanInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') runLiveScan();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim();
+      renderFeed();
     });
 
     document.getElementById('hideCompletedChk').addEventListener('change', (e) => {
@@ -1005,9 +1101,17 @@
         return;
       }
 
-      const voteBtn = e.target.closest('[data-vote-id]');
-      if (voteBtn) {
-        handleVoteClick(voteBtn.dataset.voteId, voteBtn.dataset.voteType);
+      const shareBtn = e.target.closest('[data-share-text]');
+      if (shareBtn) {
+        const txt = shareBtn.dataset.shareText || '';
+        navigator.clipboard?.writeText(txt).catch(() => {});
+        const orig = shareBtn.innerHTML;
+        shareBtn.classList.add('copied');
+        shareBtn.innerHTML = '✓ Copied!';
+        setTimeout(() => {
+          shareBtn.classList.remove('copied');
+          shareBtn.innerHTML = orig;
+        }, 1600);
         return;
       }
 
