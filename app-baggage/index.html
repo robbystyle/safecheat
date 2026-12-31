@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>캐리어 3축 독립 크기 조절 테스트</title>
+  <title>캐리어 3축 독립 변형 (찌그러짐 방지 최종본)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     body {
-      background: #0b131b;
+      background: #071018;
       color: #f8fafc;
       min-height: 100vh;
       display: flex;
@@ -20,12 +20,12 @@
 
     h1 { font-size: 18px; color: #38bdf8; }
 
-    /* 캐리어 무대 영역 */
+    /* 캐리어 무대 영역 (원본 이미지 배경색과 일치시켜 경계선 제거) */
     .stage {
       position: relative;
       width: 320px;
       height: 420px;
-      background: #0b131b;
+      background: #071018;
       border: 1px solid #1e293b;
       border-radius: 16px;
       overflow: hidden;
@@ -40,7 +40,6 @@
       height: 100%;
     }
 
-    /* 공통 이미지 레이어 */
     .luggage-layer {
       position: absolute;
       inset: 0;
@@ -51,22 +50,19 @@
       will-change: transform;
     }
 
-    /* 1) 왼쪽 앞면 + 상단 손잡이 + 앞바퀴 영역 */
+    /* 1) 앞면 영역 (경계선을 60%로 미세 이동해 지퍼 겹침 방지) */
     .layer-front {
-      /* 앞면과 옆면이 만나는 세로 모서리(약 56% 지점) 기준으로 왼쪽만 표시 */
-      clip-path: polygon(0% 0%, 56% 0%, 56% 100%, 0% 100%);
-      transform-origin: 56% 55%;
+      clip-path: polygon(0% 0%, 60% 0%, 60% 100%, 0% 100%);
+      transform-origin: 60% 55%;
     }
 
-    /* 2) 오른쪽 옆면(깊이/두께) 영역 */
+    /* 2) 옆면 영역 (우측 하단 마크 제외하고 자르기) */
     .layer-side {
-      /* 56% 지점부터 오른쪽 끝까지 표시 */
-      clip-path: polygon(56% 0%, 100% 0%, 100% 100%, 56% 100%);
-      transform-origin: 56% 55%;
+      clip-path: polygon(60% 0%, 100% 0%, 100% 88%, 85% 88%, 85% 100%, 60% 100%);
+      transform-origin: 60% 55%;
       mix-blend-mode: lighten;
     }
 
-    /* 컨트롤 패널 */
     .controls {
       width: 100%;
       max-width: 360px;
@@ -118,13 +114,12 @@
 </head>
 <body>
 
-  <h1>🧳 캐리어 3축 독립 변형 테스트</h1>
+  <h1>🧳 캐리어 3축 독립 변형 (찌그러짐 방지)</h1>
 
   <div class="stage">
-    <div class="luggage-wrapper" id="luggageWrapper">
-      <!-- 같은 원본 이미지를 두 겹으로 배치 -->
-      <img src="bag.jpg" alt="캐리어 앞면" class="luggage-layer layer-front" id="layerFront" />
-      <img src="bag.jpg" alt="캐리어 옆면" class="luggage-layer layer-side" id="layerSide" />
+    <div class="luggage-wrapper">
+      <img src="luggage.png" alt="캐리어 앞면" class="luggage-layer layer-front" id="layerFront" />
+      <img src="luggage.png" alt="캐리어 옆면" class="luggage-layer layer-side" id="layerSide" />
     </div>
   </div>
 
@@ -168,7 +163,6 @@
     const layerFront = document.getElementById('layerFront');
     const layerSide = document.getElementById('layerSide');
 
-    // 기준 치수 (기내 표준 55 x 40 x 20 cm)
     const BASE_H = 55;
     const BASE_W = 40;
     const BASE_D = 20;
@@ -182,13 +176,11 @@
       valW.textContent = `${w} cm`;
       valD.textContent = `${d} cm`;
 
-      // 시각적으로 너무 찌그러지지 않도록 변형 비율 계산
-      const scaleY = h / BASE_H;
-      const scaleW = w / BASE_W;
-      const scaleD = d / BASE_D;
+      // 치수 변화폭의 35~40%만 시각적으로 반영해 바퀴·로고 찌그러짐 차단
+      const scaleY = 1 + ((h - BASE_H) / BASE_H) * 0.35;
+      const scaleW = 1 + ((w - BASE_W) / BASE_W) * 0.35;
+      const scaleD = 1 + ((d - BASE_D) / BASE_D) * 0.40;
 
-      // 기준선(56%)이 중앙에 고정되어 있으므로,
-      // 앞면(왼쪽)과 옆면(오른쪽)이 56% 경계선에서 항상 맞물린 채로 각각 축소/확대됨
       layerFront.style.transform = `scale(${scaleW}, ${scaleY})`;
       layerSide.style.transform = `scale(${scaleD}, ${scaleY})`;
     }
