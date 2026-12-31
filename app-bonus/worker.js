@@ -2,8 +2,9 @@
  * DealScanner - Global Consumer-Defense Deal & Freebie Scanner Worker
  * - SSR for index.html (Fast LCP + SEO)
  * - Scheduled Cron: RSS Feeds (dedupe + round-robin + slice(0, 15))
- * - AI Fact-Check & Summary: gemini-3.5-flash-lite with 503 fallback
+ * - AI Fact-Check & Summary: gemini-3.5-flash-lite with 503 fallback & AI Gateway support
  * - Vote Toggle API: POST /api/vote (add | remove | switch)
+ * - Live Scan API: POST /api/scan
  */
 
 const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
@@ -457,8 +458,10 @@ async function fetchExistingUrlsSet(env) {
   return urlSet;
 }
 
-async function callGemini(model, promptText, apiKey) {
-  const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+async function callGemini(model, promptText, apiKey, aiGatewayUrl) {
+  const baseUrl = String(aiGatewayUrl || "").trim().replace(/\/$/, "")
+    || "https://generativelanguage.googleapis.com";
+  const geminiUrl = `${baseUrl}/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
   return fetch(geminiUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -475,6 +478,7 @@ async function callGemini(model, promptText, apiKey) {
 async function analyzeItemWithGemini(item, env) {
   const apiKey = (env.GEMINI_API_KEY || "").trim();
   if (!apiKey) throw new Error("GEMINI_API_KEY 환경변수가 없습니다.");
+  const aiGatewayUrl = (env.AI_GATEWAY_URL || "").trim();
 
   const systemPrompt = `You are a strict consumer-defense fact-checker and monetization curator for "DealScanner", a global English web app that cuts through marketing hype ("Up to $100") and exposes hidden catches.
 
@@ -542,12 +546,12 @@ Return strictly valid JSON:
   const promptText = `${systemPrompt}\n\n---\n${userContent}`;
 
   let usedModel = GEMINI_MODEL;
-  let resp = await callGemini(usedModel, promptText, apiKey);
+  let resp = await callGemini(usedModel, promptText, apiKey, aiGatewayUrl);
 
   // 503 과부하 시 폴백 모델로 1회 재시도
   if (resp.status === 503) {
     usedModel = GEMINI_FALLBACK_MODEL;
-    resp = await callGemini(usedModel, promptText, apiKey);
+    resp = await callGemini(usedModel, promptText, apiKey, aiGatewayUrl);
   }
 
   if (!resp.ok) {
