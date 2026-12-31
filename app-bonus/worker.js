@@ -925,7 +925,25 @@ async function handleLiveScan(request, env) {
       const meta = await fetchUrlMeta(rawInput);
       item.link = meta.finalUrl || rawInput;
       item.title = meta.title || rawInput;
-      item.description = meta.description || `URL scanned by user: ${item.link}`;
+      const metaDesc = String(meta.description || "").trim();
+
+      // 쇼핑몰 보안/봇 차단 등으로 본문 설명이 비어 있거나 30자 미만이면 AI 추측 대신 즉시 주의 안내 반환
+      if (!metaDesc || metaDesc.length < 30) {
+        return sendJson(200, {
+          ok: true,
+          verdict: "CAUTION",
+          blocked: true,
+          safeUrl: "",
+          title: item.title,
+          reward_badge: "🟡 Terms Blocked by Site",
+          reward_value: 0,
+          est_minutes: 1,
+          tldr: "This merchant blocks automated page reading, so hidden terms could not be verified from the URL alone.",
+          catch_line: "Please copy & paste the promo text or fine print directly into the scanner above for an accurate trap check.",
+        });
+      }
+
+      item.description = metaDesc;
     }
 
     if (isBlockedFinancialOffer(item)) {
@@ -964,6 +982,13 @@ async function handleLiveScan(request, env) {
       verdict = "CAUTION";
     } else if (badge.startsWith("🟢")) {
       verdict = "SAFE";
+    }
+
+    // 본문 또는 AI 분석 결과에 구독/멤버십/자동결제/프라임 관련 키워드가 있으면 SAFE(🟢) 부여 차단
+    const trapKeywordText = `${rawInput} ${item.title || ""} ${item.description || ""} ${ai?.title || ""} ${ai?.summary || ""} ${badge}`;
+    const hasCautionTrapKeyword = /\b(Auto\s*Buy|Subscribe\s*&\s*Save|Prime|Restock|Trial|Membership)\b/i.test(trapKeywordText);
+    if (verdict === "SAFE" && hasCautionTrapKeyword) {
+      verdict = "CAUTION";
     }
 
     const isSafe = verdict === "SAFE";
