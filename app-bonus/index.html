@@ -216,6 +216,23 @@
     white-space: nowrap;
   }
   .btn-scan:disabled { opacity: 0.65; cursor: wait; }
+  .scanner-helper-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn-sample-trap {
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-sample-trap:hover { background: #fee2e2; }
   .scan-result-box {
     display: none;
     border-top: 1px solid #e2e8f0;
@@ -224,6 +241,27 @@
     gap: 8px;
   }
   .scan-result-box.open { display: flex; }
+  .scan-actions-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 2px;
+  }
+  .btn-copy-verdict {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #334155;
+    cursor: pointer;
+  }
+  .btn-copy-verdict.copied {
+    border-color: #16a34a;
+    color: #16a34a;
+    background: #f0fdf4;
+  }
 
   .search-wrap { padding: 10px 16px 0; }
   .search-input {
@@ -529,6 +567,9 @@
       </div>
       <button type="button" class="btn-scan" id="scanBtn">Scan Deal</button>
     </div>
+    <div class="scanner-helper-row">
+      <button type="button" class="btn-sample-trap" id="trySampleTrapBtn">🧪 Try Sample Trap</button>
+    </div>
     <div class="scan-result-box" id="scanResultBox"></div>
   </div>
 </section>
@@ -602,6 +643,8 @@
   // 승인된 리워드 머천트가 생기면 아래 2개 상수만 채워 넣으세요 (비워두면 팁 박스 자동 숨김)
   const TIP_LINK_1 = "";
   const TIP_LINK_1_NAME = "";
+
+  const SAMPLE_TRAP_TEXT = "Get a FREE $100 Welcome Bonus today! 7-day free trial automatically converts to $49.99/month auto-renew subscription billed monthly. Non-refundable after trial ends. New users only, credit card required.";
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -687,7 +730,6 @@
       histBtn.textContent = `📋 My History (${history.length})`;
     }
 
-    // 실물 목표 달성 프로그레스 바 계산
     const goal = MILESTONES.find((m) => totalSum < m.target) || MILESTONES[MILESTONES.length - 1];
     const pct = Math.min(100, Math.round((totalSum / goal.target) * 100));
     const goalLabel = document.getElementById('goalLabel');
@@ -726,7 +768,6 @@
         bodyLines.push(line);
       }
     }
-    // AI가 Catch: 줄을 ---DETAILS--- 아래쪽에 잘못 배치한 경우에도 전체 summary에서 자동 복구
     if (!catchLine && fullSummaryText) {
       const fullLines = String(fullSummaryText).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const foundCatch = fullLines.find((l) => /^catch\s*:/i.test(l));
@@ -887,8 +928,8 @@
     if (selectedCat !== 'All') {
       list = list.filter((ev) => {
         if (selectedCat === 'Top Sign-Up ($10+)') {
-          const isTier1Or2 = ev.tier === 'TIER_1_DIRECT' || ev.tier === 'TIER_2_GPT';
-          return isTier1Or2 && Number(ev.reward_value || 0) >= 10;
+          // 티어 제한 해제: 공식 가입 보너스(카테고리 일치) 또는 $10+ 오퍼 모두 노출
+          return (ev.category || '') === 'Top Sign-Up ($10+)' || Number(ev.reward_value || 0) >= 10;
         }
         return (ev.category || '') === selectedCat;
       });
@@ -910,7 +951,6 @@
     };
 
     list.sort((a, b) => {
-      // is_pinned: true 상시 오퍼는 Top Tier와 Newest 정렬 모두에서 항상 최상단 고정
       const aPinned = a.is_pinned ? 1 : 0;
       const bPinned = b.is_pinned ? 1 : 0;
       if (aPinned !== bPinned) return bPinned - aPinned;
@@ -1059,13 +1099,23 @@
 
       const hourlyBadge = buildHourlyValueBadge(data.reward_value, data.est_minutes, `${data.reward_badge || ''} ${data.title || ''} ${data.tldr || ''}`);
       const showTrapWarning = verdict === 'TRAP' || verdict === 'CAUTION';
+      const hideDuplicateBadgeRow = verdict === 'BLOCKED_BY_SITE' || verdict === 'SKIP';
+
+      const copyVerdictText = [
+        `[DealScanner Verdict] ${stripText}`,
+        data.title ? `Offer: ${data.title}` : '',
+        data.reward_badge ? `Badge: ${data.reward_badge}` : '',
+        data.catch_line ? `Catch: ${data.catch_line}` : '',
+        data.tldr ? data.tldr : '',
+        `Checked at: ${location.origin}`,
+      ].filter(Boolean).join('\n');
 
       box.innerHTML = `
         <div class="scan-strip ${stripCls}">
           <span>${stripText}</span>
           ${isNeutral || verdict === 'INVALID' ? '' : `<span>Est. ${Number(data.est_minutes || 1)} min</span>`}
         </div>
-        ${verdict === 'BLOCKED_BY_SITE' ? '' : `
+        ${hideDuplicateBadgeRow ? '' : `
           <div class="badge-row">
             <span class="badge badge-reward">${escapeHtml(data.reward_badge || '')}</span>
             ${Number(data.reward_value || 0) > 0 ? `<span class="badge badge-payout">Real Value: $${Number(data.reward_value).toFixed(2)}</span>` : ''}
@@ -1082,7 +1132,24 @@
                   ? `<div class="expired-notice">🛑 Direct link hidden for your protection due to detected conditions or traps.</div>${renderTipBoxHtml('💡 Alternative Reward:')}`
                   : ''))
         }
+        <div class="scan-actions-row">
+          <button type="button" class="btn-copy-verdict" id="copyVerdictBtn" data-verdict-text="${escapeHtml(copyVerdictText)}">📋 Copy Verdict</button>
+        </div>
       `;
+
+      const copyVerdictBtn = document.getElementById('copyVerdictBtn');
+      if (copyVerdictBtn) {
+        copyVerdictBtn.addEventListener('click', () => {
+          const textToCopy = copyVerdictBtn.dataset.verdictText || '';
+          navigator.clipboard?.writeText(textToCopy).catch(() => {});
+          copyVerdictBtn.classList.add('copied');
+          copyVerdictBtn.textContent = '✓ Copied!';
+          setTimeout(() => {
+            copyVerdictBtn.classList.remove('copied');
+            copyVerdictBtn.textContent = '📋 Copy Verdict';
+          }, 1600);
+        });
+      }
 
       if (isSafe && data.safeUrl) {
         loadEvents();
@@ -1148,6 +1215,12 @@
     document.getElementById('scanBtn').addEventListener('click', runLiveScan);
     scanInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') runLiveScan();
+    });
+
+    document.getElementById('trySampleTrapBtn').addEventListener('click', () => {
+      scanInput.value = SAMPLE_TRAP_TEXT;
+      syncClearBtn();
+      runLiveScan();
     });
 
     document.getElementById('searchInput').addEventListener('input', (e) => {
