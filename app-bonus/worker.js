@@ -4,7 +4,7 @@
  * - Scheduled Cron: RSS Feeds (dedupe + round-robin + slice(0, 15))
  * - AI Fact-Check & Summary: OpenRouter (Gemini) with Google AI Studio fallback & 503 retry
  * - Vote Toggle API: POST /api/vote (add | remove | switch)
- * - Live Scan API: POST /api/scan
+ * - Live Scan API: POST /api/scan (with IP Rate Limit, Full-Text Extraction, INVALID / NOT_A_DEAL / SKIP)
  */
 
 const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
@@ -838,7 +838,6 @@ async function handleVote(request, env) {
     const body = await request.json().catch(() => ({}));
     const eventId = String(body.event_id || "").trim();
     const voteType = body.vote === "expired" ? "votes_expired" : "votes_working";
-    const oppositeType = voteType === "votes_expired" ? "votes_working" : "votes_expired";
     const action = body.action === "remove" || body.action === "switch" ? body.action : "add";
     if (!eventId) return sendJson(400, { ok: false, error: "event_id required" });
 
@@ -896,29 +895,98 @@ async function handleVote(request, env) {
   }
 }
 
-async function fetchUrlMeta(rawUrl) {
+/**
+ * IP 기반 Rate Limit (Cloudflare caches.default 사용: 60초당 최대 10회)
+ */
+async function checkScanRateLimit(request) {
+  try {
+    const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+    const windowBucket = Math.floor(Date.now() / 60000);
+    const cacheKey = new Request(`https://rate-limit.dealscanner.local/scan/${encodeURIComponent(ip)}/${windowBucket}`);
+    const cache = caches.default;
+    const cached = await cache.match(cacheKey);
+    const currentCount = cached ? Number(await cached.text()) || 0 : 0;
+
+    if (currentCount >= 10) {
+      return { allowed: false, count: currentCount };
+    }
+
+    await cache.put(
+      cacheKey,
+      new Response(String(currentCount + 1), {
+        headers: {
+          "Content-Type": "text/plain",
+          "Cache-Control": "public, max-age=60",
+        },
+      })
+    );
+    return { allowed: true, count: currentCount + 1 };
+  } catch (_) {
+    // 캐시 API 사용 불가 환경에서는 통과 처리
+    return { allowed: true, count: 0 };
+  }
+}
+
+/**
+ * URL 정밀 본문 추출 (최대 4,000자)
+ * - unreachable: DNS 오류, 타임아웃, 404/500 등 페이지 접속 불가
+ * - blockedBySite: HTTP 403/429 봇 차단 또는 본문 80자 미만
+ */
+async function fetchUrlFullText(rawUrl) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4000);
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const resp = await fetch(rawUrl, {
       method: "GET",
       redirect: "follow",
       signal: controller.signal,
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)",
+        "Accept": "text/html,application/xhtml+xml",
+      },
     });
     const finalUrl = resp.url || rawUrl;
-    if (!resp.ok) return { finalUrl, title: "", description: "" };
-    const html = (await resp.text()).slice(0, 60000);
+
+    if (resp.status === 403 || resp.status === 429) {
+      return { finalUrl, status: resp.status, blockedBySite: true, unreachable: false, title: "", description: "", bodyText: "" };
+    }
+
+    if (!resp.ok) {
+      return { finalUrl, status: resp.status, blockedBySite: false, unreachable: true, title: "", description: "", bodyText: "" };
+    }
+
+    const html = (await resp.text()).slice(0, 180000);
     const titleMatch = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
       || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const descMatch = html.match(/<meta[^>]+(?:property=["']og:description["']|name=["']description["'])[^>]+content=["']([^"']+)["']/i);
+
+    const title = decodeXmlEntities(titleMatch ? titleMatch[1] : "").slice(0, 200);
+    const metaDesc = decodeXmlEntities(descMatch ? descMatch[1] : "").slice(0, 1000);
+
+    // 불필요한 레이아웃/스크립트 영역 제거 후 순수 본문 최대 4,000자 추출
+    const cleanedHtml = html
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+      .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, " ")
+      .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, " ")
+      .replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, " ")
+      .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, " ")
+      .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, " ");
+
+    const bodyText = decodeXmlEntities(cleanedHtml).slice(0, 4000);
+    const combinedText = [title, metaDesc, bodyText].filter(Boolean).join("\n").slice(0, 4500);
+
     return {
       finalUrl,
-      title: decodeXmlEntities(titleMatch ? titleMatch[1] : "").slice(0, 200),
-      description: decodeXmlEntities(descMatch ? descMatch[1] : "").slice(0, 1200),
+      status: resp.status,
+      blockedBySite: bodyText.length < 80,
+      unreachable: false,
+      title,
+      description: metaDesc,
+      bodyText: combinedText,
     };
   } catch (_) {
-    return { finalUrl: rawUrl, title: "", description: "" };
+    return { finalUrl: rawUrl, status: 0, blockedBySite: false, unreachable: true, title: "", description: "", bodyText: "" };
   } finally {
     clearTimeout(timer);
   }
@@ -927,6 +995,15 @@ async function fetchUrlMeta(rawUrl) {
 async function handleLiveScan(request, env) {
   if (request.method === "OPTIONS") return sendJson(204, {});
   if (request.method !== "POST") return sendJson(405, { ok: false, error: "Method Not Allowed" });
+
+  // [1] 악의적 연속 호출 방지 (IP당 60초에 최대 10회)
+  const rate = await checkScanRateLimit(request);
+  if (!rate.allowed) {
+    return sendJson(429, {
+      ok: false,
+      error: "Too many scans. Please wait a minute and try again.",
+    });
+  }
 
   try {
     const body = await request.json().catch(() => ({}));
@@ -938,17 +1015,68 @@ async function handleLiveScan(request, env) {
       source: "User Live Scan",
       title: rawInput.slice(0, 140),
       link: isUrl ? rawInput : "",
-      description: isUrl ? "" : rawInput.slice(0, 1500),
+      description: isUrl ? "" : rawInput.slice(0, 4000),
     };
 
     if (isUrl) {
-      const meta = await fetchUrlMeta(rawInput);
-      item.link = meta.finalUrl || rawInput;
-      item.title = meta.title || rawInput;
-      const metaDesc = String(meta.description || "").trim();
+      // [2] URL 형식 유효성 검증
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(rawInput);
+      } catch (_) {
+        return sendJson(200, {
+          ok: true,
+          verdict: "INVALID",
+          blocked: true,
+          safeUrl: "",
+          title: rawInput.slice(0, 120),
+          reward_badge: "❌ Invalid or Unreachable URL",
+          reward_value: 0,
+          est_minutes: 1,
+          tldr: "Could not reach this website. Please check for typos or paste the promo text directly.",
+          catch_line: "",
+        });
+      }
 
-      // 대형 쇼핑몰 도메인이거나 메타 설명이 120자 미만이면 상세 약관을 읽지 못하므로 섣불리 SAFE를 주지 않고 즉시 CAUTION 반환
-      if (isBlockedMerchantDomain(item.link) || isBlockedMerchantDomain(rawInput) || metaDesc.length < 120) {
+      // [3] 대형 쇼핑몰 도메인 즉시 차단 (봇 방어 및 약관 누락 방지)
+      if (isBlockedMerchantDomain(parsedUrl.toString())) {
+        return sendJson(200, {
+          ok: true,
+          verdict: "CAUTION",
+          blocked: true,
+          safeUrl: "",
+          title: parsedUrl.hostname,
+          reward_badge: "🟡 Terms Blocked by Site",
+          reward_value: 0,
+          est_minutes: 1,
+          tldr: "This merchant blocks automated page reading, so hidden terms could not be verified from the URL alone.",
+          catch_line: "Please copy & paste the promo text or fine print directly into the scanner above for an accurate trap check.",
+        });
+      }
+
+      // 페이지 본문 정밀 추출 (최대 4,000자)
+      const fetched = await fetchUrlFullText(parsedUrl.toString());
+      item.link = fetched.finalUrl || rawInput;
+      item.title = fetched.title || rawInput;
+
+      // 접속 불가 (DNS 오류, 타임아웃, HTTP 404/500 등)
+      if (fetched.unreachable) {
+        return sendJson(200, {
+          ok: true,
+          verdict: "INVALID",
+          blocked: true,
+          safeUrl: "",
+          title: item.title,
+          reward_badge: "❌ Invalid or Unreachable URL",
+          reward_value: 0,
+          est_minutes: 1,
+          tldr: "Could not reach this website. Please check for typos or paste the promo text directly.",
+          catch_line: "",
+        });
+      }
+
+      // 도착 도메인이 대형 쇼핑몰이거나 403/429 차단 또는 본문 80자 미만인 경우
+      if (isBlockedMerchantDomain(item.link) || fetched.blockedBySite) {
         return sendJson(200, {
           ok: true,
           verdict: "CAUTION",
@@ -963,7 +1091,24 @@ async function handleLiveScan(request, env) {
         });
       }
 
-      item.description = metaDesc;
+      item.description = fetched.bodyText;
+    } else {
+      // [4] 일반 문구 최소 조건 검사 (15자 미만 또는 숫자/혜택 키워드 전혀 없음)
+      const hasDealSignal = /([0-9$%]|\bfree\b|\bbonus\b|\bdeal\b|\boff\b|\bcash\b|\breward\b)/i.test(rawInput);
+      if (rawInput.length < 15 || !hasDealSignal) {
+        return sendJson(200, {
+          ok: true,
+          verdict: "NOT_A_DEAL",
+          blocked: true,
+          safeUrl: "",
+          title: "Not a Deal or Promo",
+          reward_badge: "ℹ️ Not a Deal or Promo",
+          reward_value: 0,
+          est_minutes: 1,
+          tldr: "Please paste a valid promo description, discount offer, or terms text.",
+          catch_line: "",
+        });
+      }
     }
 
     if (isBlockedFinancialOffer(item)) {
@@ -982,6 +1127,23 @@ async function handleLiveScan(request, env) {
     }
 
     const ai = await analyzeItemWithGemini(item, env);
+
+    // [4] AI 분석 결과 DROP(관공서, 뉴스, 위키 등 프로모션과 무관한 페이지)이면 NOT_A_DEAL 반환
+    if (!ai || ai.tier === "DROP") {
+      return sendJson(200, {
+        ok: true,
+        verdict: "NOT_A_DEAL",
+        blocked: true,
+        safeUrl: "",
+        title: String(item.title || "Not a Deal or Promo").slice(0, 120),
+        reward_badge: "ℹ️ Not a Deal or Promo",
+        reward_value: 0,
+        est_minutes: 1,
+        tldr: "This page does not appear to be a deal, coupon, or sign-up bonus offer.",
+        catch_line: "",
+      });
+    }
+
     const badge = String(ai?.reward_badge || "");
     const rewardValue = Number(ai?.reward_value || 0) || 0;
     const estMinutes = Math.max(1, parseInt(ai?.est_minutes || 2, 10) || 2);
@@ -995,23 +1157,31 @@ async function handleLiveScan(request, env) {
       else bodyLines.push(line);
     }
 
+    // [5] 판정 등급 보정 (SKIP / TRAP / CAUTION / SAFE)
     let verdict = "CAUTION";
-    if (!ai || ai.tier === "DROP" || badge.startsWith("🔴")) {
+    if (badge.startsWith("🔴")) {
       verdict = "TRAP";
     } else if (badge.startsWith("⚪")) {
-      verdict = "CAUTION";
+      verdict = "SKIP";
     } else if (badge.startsWith("🟢")) {
       verdict = "SAFE";
     }
 
-    // 본문 또는 AI 분석 결과에 구독/멤버십/자동결제/프라임 관련 키워드가 있으면 SAFE(🟢) 부여 차단
-    const trapKeywordText = `${rawInput} ${item.title || ""} ${item.description || ""} ${ai?.title || ""} ${ai?.summary || ""} ${badge}`;
-    const hasCautionTrapKeyword = /\b(Auto\s*Buy|Subscribe\s*&\s*Save|Prime|Restock|Trial|Membership)\b/i.test(trapKeywordText);
+    const combinedText = `${rawInput} ${item.title || ""} ${item.description || ""} ${ai?.title || ""} ${ai?.summary || ""} ${badge}`;
+
+    // 추첨(Sweepstakes/Giveaway/Raffle/Contest) 포함 시 절대 SAFE 부여 및 DB 자동 저장 금지
+    const hasSweepstakesKeyword = /\b(Sweepstakes|Giveaway|Raffle|Contest)\b/i.test(combinedText);
+    if (hasSweepstakesKeyword && verdict === "SAFE") {
+      verdict = "CAUTION";
+    }
+
+    // 구독/멤버십/자동결제/프라임 관련 키워드가 있으면 SAFE(🟢) 부여 차단
+    const hasCautionTrapKeyword = /\b(Auto\s*Buy|Subscribe\s*&\s*Save|Prime|Restock|Trial|Membership)\b/i.test(combinedText);
     if (verdict === "SAFE" && hasCautionTrapKeyword) {
       verdict = "CAUTION";
     }
 
-    const isSafe = verdict === "SAFE";
+    const isSafe = verdict === "SAFE" && !hasSweepstakesKeyword;
     let safeUrl = "";
     if (isSafe && isUrl) {
       const cleanUrl = stripTrackingParams(item.link) || item.link;
@@ -1063,7 +1233,7 @@ async function handleLiveScan(request, env) {
       blocked: !isSafe,
       safeUrl,
       title: String(ai?.title || item.title).replace(/^\[(Global|US)\]\s*/i, ""),
-      reward_badge: badge || (isSafe ? "🟢 Clean Offer" : "🟡 Check Conditions"),
+      reward_badge: badge || (isSafe ? "🟢 Clean Offer" : (verdict === "SKIP" ? "⚪ Skip Recommended · Low Time Value" : "🟡 Check Conditions")),
       reward_value: rewardValue,
       est_minutes: estMinutes,
       catch_line: catchLine || (isSafe ? "" : "Verify hidden conditions before signing up."),
