@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Independent 3-Axis Carrier Test</title>
+  <title>3D GLB Carrier Scale Test</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -23,89 +23,42 @@
       gap: 14px;
     }
 
-    /* 상단 홀로그램 뷰어 박스 */
     .viewer-box {
       position: relative;
       width: 100%;
       height: 300px;
       border-radius: 18px;
-      background: radial-gradient(circle at 50% 45%, rgba(20, 184, 166, 0.16) 0%, #090f17 72%);
-      border: 1px solid rgba(45, 212, 191, 0.25);
-      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.7), inset 0 0 24px rgba(20, 184, 166, 0.08);
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, rgba(20, 184, 166, 0.18) 0%, #090f17 75%);
+      border: 1px solid rgba(45, 212, 191, 0.3);
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.75), inset 0 0 24px rgba(20, 184, 166, 0.1);
       overflow: hidden;
-      perspective: 750px;
     }
 
-    /* 캐리어 + 치수 가이드 래퍼 */
-    .bag-stage {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transform-style: preserve-3d;
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      cursor: grab;
     }
 
-    .bag-img {
-      width: 210px;
-      height: auto;
-      object-fit: contain;
-      mix-blend-mode: lighten;
-      clip-path: inset(0 0 9% 0);
-      -webkit-mask-image: radial-gradient(ellipse 62% 65% at 50% 47%, #000 58%, transparent 94%);
-      mask-image: radial-gradient(ellipse 62% 65% at 50% 47%, #000 58%, transparent 94%);
-      transform-origin: center center;
-      transition: transform 0.05s ease-out;
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    .loading-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 12px;
+      color: #5eead4;
       pointer-events: none;
-    }
-
-    /* 네온 시안 치수 가이드선 (H, W, D) */
-    .guide-h {
-      position: absolute;
-      left: 16px;
-      top: 16%;
-      bottom: 18%;
-      width: 1px;
-      background: rgba(45, 212, 191, 0.55);
-      display: flex;
-      align-items: center;
-    }
-    .guide-h::before, .guide-h::after {
-      content: "";
-      position: absolute;
-      left: -3px;
-      width: 7px;
-      height: 1px;
-      background: #2dd4bf;
-    }
-    .guide-h::before { top: 0; }
-    .guide-h::after { bottom: 0; }
-
-    .guide-w {
-      position: absolute;
-      bottom: 42px;
-      left: 24%;
-      width: 34%;
-      height: 1px;
-      background: rgba(56, 189, 248, 0.65);
-      transform: rotate(15deg);
-    }
-
-    .guide-d {
-      position: absolute;
-      bottom: 44px;
-      right: 23%;
-      width: 20%;
-      height: 1px;
-      background: rgba(167, 139, 250, 0.7);
-      transform: rotate(-28deg);
     }
 
     .dim-pill {
       position: absolute;
       bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
       background: linear-gradient(180deg, #163038 0%, #0e2026 100%);
       border: 1px solid rgba(45, 212, 191, 0.55);
       box-shadow: 0 0 16px rgba(45, 212, 191, 0.25);
@@ -115,9 +68,10 @@
       font-size: 13px;
       font-weight: 700;
       color: #ccfbf1;
+      white-space: nowrap;
+      pointer-events: none;
     }
 
-    /* 3축 슬라이더 조절 패널 */
     .control-card {
       background: #121922;
       border: 1px solid rgba(255, 255, 255, 0.08);
@@ -174,16 +128,20 @@
       color: #7dd3fc;
     }
   </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com",
+        "three/addons/": "https://unpkg.com"
+      }
+    }
+  </script>
 </head>
 <body>
   <div class="wrap">
     <div class="viewer-box">
-      <div class="bag-stage">
-        <img src="bag.jpg" alt="Baggage" class="bag-img" id="bagImg" />
-        <div class="guide-h" id="guideH"></div>
-        <div class="guide-w" id="guideW"></div>
-        <div class="guide-d" id="guideD"></div>
-      </div>
+      <div id="canvas-container"></div>
+      <div class="loading-text" id="loadingMsg">Loading bag.glb...</div>
       <div class="dim-pill" id="dimPill">55 × 37 × 22 CM</div>
     </div>
 
@@ -208,41 +166,124 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(2.4, 1.5, 3.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.enableZoom = false;
+    controls.enablePan = false;
+
+    // 조명 세팅
+    scene.add(new THREE.AmbientLight(0x5eead4, 1.2));
+    const dirLight = new THREE.DirectionalLight(0x99f6e4, 2.2);
+    dirLight.position.set(4, 6, 5);
+    scene.add(dirLight);
+
+    // 시안과 같은 홀로그램 X-Ray 재질 & 엣지 라인
+    const holoMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0d9488,
+      emissive: 0x115e59,
+      emissiveIntensity: 0.65,
+      transparent: true,
+      opacity: 0.38,
+      roughness: 0.2,
+      metalness: 0.1,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+
+    const edgeMat = new THREE.LineBasicMaterial({
+      color: 0x5eead4,
+      transparent: true,
+      opacity: 0.75
+    });
+
+    let bagRoot = null;
+    let baseScale = 1;
+
+    const loader = new GLTFLoader();
+    loader.load(
+      'bag.glb',
+      (gltf) => {
+        document.getElementById('loadingMsg').style.display = 'none';
+        const model = gltf.scene;
+
+        // 모든 메시에 홀로그램 X-Ray 유리 재질 + 빛나는 윤곽선 적용
+        model.traverse((child) => {
+          if (child.isMesh) {
+            child.material = holoMat;
+            const edges = new THREE.EdgesGeometry(child.geometry, 22);
+            const line = new THREE.LineSegments(edges, edgeMat);
+            child.add(line);
+          }
+        });
+
+        // 모델 크기 자동 정규화 및 중앙 정렬
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z);
+        baseScale = 1.85 / maxDim;
+
+        model.position.sub(center);
+
+        bagRoot = new THREE.Group();
+        bagRoot.add(model);
+        bagRoot.scale.set(baseScale, baseScale, baseScale);
+        scene.add(bagRoot);
+      },
+      undefined,
+      (err) => {
+        document.getElementById('loadingMsg').textContent = 'bag.glb 로드 실패 (경로 확인 필요)';
+        console.error(err);
+      }
+    );
+
     const sliderH = document.getElementById('sliderH');
     const sliderW = document.getElementById('sliderW');
     const sliderD = document.getElementById('sliderD');
-    const bagImg = document.getElementById('bagImg');
-    const guideH = document.getElementById('guideH');
-    const guideW = document.getElementById('guideW');
-    const guideD = document.getElementById('guideD');
 
-    function updateBag() {
+    function updateDimensions() {
       const h = parseInt(sliderH.value);
       const w = parseInt(sliderW.value);
       const d = parseInt(sliderD.value);
-
-      // 1. HEIGHT: 오직 세로(scaleY)만 독립 변경
-      const scaleY = (h / 55).toFixed(3);
-      // 2. WIDTH: 오직 가로(scaleX)만 독립 변경
-      const scaleX = (w / 37).toFixed(3);
-      // 3. DEPTH: 가로/세로 크기를 건드리지 않고 Y축 3D 원근 각도만 독립 변경 (-28도 ~ +28도)
-      const rotateY = ((d - 22) * 2.1).toFixed(1);
-
-      bagImg.style.transform = `rotateY(${rotateY}deg) scale(${scaleX}, ${scaleY})`;
-
-      // 가이드선 길이도 각 축에 맞춰 독립 반응
-      guideH.style.transform = `scaleY(${scaleY})`;
-      guideW.style.transform = `rotate(15deg) scaleX(${scaleX})`;
-      guideD.style.transform = `rotate(-28deg) scaleX(${(d / 22).toFixed(3)})`;
 
       document.getElementById('valH').textContent = h;
       document.getElementById('valW').textContent = w;
       document.getElementById('valD').textContent = d;
       document.getElementById('dimPill').textContent = `${h} × ${w} × ${d} CM`;
+
+      if (bagRoot) {
+        // X(너비), Y(높이), Z(깊이) 3축 100% 독립 변형
+        const sx = baseScale * (w / 37);
+        const sy = baseScale * (h / 55);
+        const sz = baseScale * (d / 22);
+        bagRoot.scale.set(sx, sy, sz);
+      }
     }
 
-    [sliderH, sliderW, sliderD].forEach(el => el.addEventListener('input', updateBag));
+    [sliderH, sliderW, sliderD].forEach(s => s.addEventListener('input', updateDimensions));
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
   </script>
 </body>
 </html>
