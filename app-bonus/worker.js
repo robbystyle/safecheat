@@ -110,6 +110,266 @@ const TIER_BADGES = {
   TIER_3_TRAFFIC: "⚪ 수익 없음 (트래픽·애드센스용)",
 };
 
+// ============================================================================
+// [복구됨] 누락된 7개 핵심 헬퍼 함수 구현
+// ============================================================================
+
+/**
+ * 1. safeParseJsonResponse
+ * AI 모델이 반환한 텍스트(마크다운 코드블록 포함 가능)에서 JSON 객체를 안전하게 파싱합니다.
+ */
+function safeParseJsonResponse(rawText) {
+  let text = String(rawText || "").trim();
+  if (!text) {
+    throw new SyntaxError("Empty AI JSON response");
+  }
+  // ```json ... ``` 또는 ``` ... ``` 마크다운 펜스 제거
+  if (text.startsWith("```")) {
+    text = text.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+  }
+  try {
+    return JSON.parse(text);
+  } catch (firstErr) {
+    // 앞뒤 불필요한 설명 텍스트가 섞인 경우 첫 '{' ~ 마지막 '}' 구간 추출 후 재파싱
+    const startIdx = text.indexOf("{");
+    const endIdx = text.lastIndexOf("}");
+    if (startIdx !== -1 && endIdx > startIdx) {
+      return JSON.parse(text.slice(startIdx, endIdx + 1));
+    }
+    throw firstErr;
+  }
+}
+
+/**
+ * 2. expireOutdatedEvents
+ * end_date가 오늘(UTC)보다 이전인 활성(active) 이벤트를 expired 상태로 자동 정리합니다.
+ */
+async function expireOutdatedEvents(supabaseUrl, serviceKey) {
+  try {
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    await fetch(
+      `${supabaseUrl}/rest/v1/events_global?status=eq.active&end_date=lt.${encodeURIComponent(todayUtc)}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          "Content-Type": "application/json",
+          Prefer: "return=minimal",
+        },
+        body: JSON.stringify({ status: "expired" }),
+      }
+    );
+  } catch (err) {
+    console.error("expireOutdatedEvents error:", err.message || String(err));
+  }
+}
+
+/**
+ * 3. fetchExistingUrlsSet
+ * 최근 등록된 events_global의 url 및 original_url을 조회하여 중복 크롤링 방지용 Set을 반환합니다.
+ */
+async function fetchExistingUrlsSet(env) {
+  const urlSet = new Set();
+  try {
+    const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+    const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+    const resp = await fetch(
+      `${supabaseUrl}/rest/v1/events_global?select=url,original_url&order=created_at.desc&limit=500`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+      }
+    );
+    if (resp.ok) {
+      const rows = await resp.json();
+      for (const row of Array.isArray(rows) ? rows : []) {
+        if (row.url) urlSet.add(String(row.url).trim());
+        if (row.original_url) urlSet.add(String(row.original_url).trim());
+      }
+    }
+  } catch (err) {
+    console.error("fetchExistingUrlsSet error:", err.message || String(err));
+  }
+  return urlSet;
+}
+
+/**
+ * 4. fetchUpperTierKeywords
+ * 현재 상위 티어(TIER_1_DIRECT, TIER_2_GPT)로 운영 중인 이벤트 제목에서 키워드를 추출합니다.
+ * 레이더 감지 시 이미 수익화 중인 서비스와 중복/연관되는지 판별할 때 사용됩니다.
+ */
+async function fetchUpperTierKeywords(supabaseUrl, serviceKey) {
+  const keywords = new Set();
+  try {
+    const resp = await fetch(
+      `${supabaseUrl}/rest/v1/events_global?tier=in.(TIER_1_DIRECT,TIER_2_GPT)&status=in.(active,published)&select=title&limit=200`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+      }
+    );
+    if (resp.ok) {
+      const rows = await resp.json();
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const cleaned = String(row.title || "")
+          .replace(/^\[(Global|US)\]\s*/i, "")
+          .toLowerCase();
+        const words = cleaned.split(/[^a-z0-9]+/).filter((w) => w.length >= 4);
+        words.forEach((w) => keywords.add(w));
+      }
+    }
+  } catch (err) {
+    console.error("fetchUpperTierKeywords error:", err.message || String(err));
+  }
+  return Array.from(keywords);
+}
+
+/**
+ * 5. fetchTodayHotDealsCount
+ * 오늘(UTC 00:00 이후) 자동 게시된 Hot Deals(TIER_3_TRAFFIC) 개수를 반환합니다.
+ */
+async function fetchTodayHotDealsCount(env) {
+  try {
+    const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+    const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+    const todayStartIso = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+    const resp = await fetch(
+      `${supabaseUrl}/rest/v1/events_global?category=eq.Hot%20Deals&tier=eq.TIER_3_TRAFFIC&created_at=gte.${encodeURIComponent(todayStartIso)}&select=id`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+      }
+    );
+    if (resp.ok) {
+      const rows = await resp.json();
+      return Array.isArray(rows) ? rows.length : 0;
+    }
+  } catch (err) {
+    console.error("fetchTodayHotDealsCount error:", err.message || String(err));
+  }
+  return 0;
+}
+
+/**
+ * 6. fetchTodayCaseCCount
+ * 오늘(UTC 00:00 이후) 자동 게시된 케이스 C(비-Hot Deals + TIER_3_TRAFFIC) 개수를 반환합니다.
+ */
+async function fetchTodayCaseCCount(env) {
+  try {
+    const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+    const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+    const todayStartIso = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+    const resp = await fetch(
+      `${supabaseUrl}/rest/v1/events_global?category=neq.Hot%20Deals&tier=eq.TIER_3_TRAFFIC&created_at=gte.${encodeURIComponent(todayStartIso)}&select=id`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+      }
+    );
+    if (resp.ok) {
+      const rows = await resp.json();
+      return Array.isArray(rows) ? rows.length : 0;
+    }
+  } catch (err) {
+    console.error("fetchTodayCaseCCount error:", err.message || String(err));
+  }
+  return 0;
+}
+
+/**
+ * 7. recordRadarHit
+ * 타인 추천 코드/링크가 포함된 항목을 radar_global 테이블에 기록/업데이트하고,
+ * 일정 횟수(3건) 이상 누적 시 텔레그램 알림을 발송합니다.
+ */
+async function recordRadarHit(env, supabaseUrl, serviceKey, item, upperTierKeywords = []) {
+  try {
+    const { key: serviceKeyName, name: serviceName } = normalizeServiceFromItem(item);
+    const nowIso = new Date().toISOString();
+
+    // 상위 티어 키워드 포함 시 로그 기록 (필요시 알림 필터링 확장 가능)
+    const lowerTitle = String(item.title || "").toLowerCase();
+    const matchesUpper = Array.isArray(upperTierKeywords)
+      && upperTierKeywords.some((kw) => kw && lowerTitle.includes(String(kw).toLowerCase()));
+
+    const findResp = await fetch(
+      `${supabaseUrl}/rest/v1/radar_global?service_key=eq.${encodeURIComponent(serviceKeyName)}&select=id,hit_count,alert_sent&limit=1`,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+      }
+    );
+
+    if (findResp.ok) {
+      const existingRows = await findResp.json();
+      if (Array.isArray(existingRows) && existingRows.length > 0) {
+        const current = existingRows[0];
+        const nextHitCount = (Number(current.hit_count) || 0) + 1;
+        let nextAlertSent = Boolean(current.alert_sent);
+
+        if (!nextAlertSent && nextHitCount >= 3 && !matchesUpper) {
+          const sent = await sendTelegramRadarAlert(env, "GLOBAL", serviceName, nextHitCount, item.link);
+          if (sent) nextAlertSent = true;
+        }
+
+        await fetch(`${supabaseUrl}/rest/v1/radar_global?id=eq.${encodeURIComponent(current.id)}`, {
+          method: "PATCH",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal",
+          },
+          body: JSON.stringify({
+            hit_count: nextHitCount,
+            last_seen_at: nowIso,
+            sample_url: item.link || "",
+            sample_title: String(item.title || "").slice(0, 200),
+            alert_sent: nextAlertSent,
+          }),
+        });
+        return;
+      }
+    }
+
+    await fetch(`${supabaseUrl}/rest/v1/radar_global`, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        service_key: serviceKeyName,
+        service_name: serviceName,
+        hit_count: 1,
+        first_seen_at: nowIso,
+        last_seen_at: nowIso,
+        sample_url: item.link || "",
+        sample_title: String(item.title || "").slice(0, 200),
+        alert_sent: false,
+      }),
+    });
+  } catch (err) {
+    console.error("recordRadarHit error:", err.message || String(err));
+  }
+}
+
+// ============================================================================
+// 기존 로직 유지
+// ============================================================================
+
 function isBlockedMerchantDomain(rawUrl) {
   try {
     const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, "");
