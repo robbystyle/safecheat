@@ -1,10 +1,11 @@
 /**
  * DealScanner - Global Consumer-Defense Deal & Freebie Scanner Worker
  * - SSR for index.html (Fast LCP + SEO)
- * - Scheduled Cron: RSS Feeds (dedupe + round-robin + slice(0, 15))
- * - AI Fact-Check & Summary: OpenRouter (Gemini) with Google AI Studio fallback & 503 retry
+ * - Scheduled Cron: RSS Feeds (dedupe + round-robin + slice(0, 15) + full-article extraction)
+ * - Auto-publish pipeline across ALL categories (Case A / B / C + Case C daily quota + expiry cleanup)
+ * - AI Fact-Check & Summary: OpenRouter (Gemini) with Google AI Studio fallback & 503/JSON retry
  * - Vote Toggle API: POST /api/vote (add | remove | switch)
- * - Live Scan API: POST /api/scan (with IP Rate Limit, Full-Text Extraction, INVALID / NOT_A_DEAL / SKIP)
+ * - Live Scan API: POST /api/scan (Rate Limit, Mixed Input, <article>/<main>, SPA/Redirect, BLOCKED_BY_SITE)
  */
 
 const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
@@ -14,10 +15,10 @@ const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_FALLBACK_MODEL = "gemini-3-flash-preview";
 const OPENROUTER_MODEL = "google/gemini-2.5-flash-lite";
 const OPENROUTER_FALLBACK_MODEL = "google/gemini-3-flash-preview";
-const MAX_DAILY_HOT_DEALS = 8; // 하루 자동 게시 Hot Deals 상한 (5~10건)
+const MAX_DAILY_HOT_DEALS = 8; // 하루 자동 게시 Hot Deals 상한
+const MAX_DAILY_CASE_C = 4; // 하루 자동 게시 케이스 C(제휴 없는 비-Hot Deals 일반 오퍼) 상한
 
-// 승인된 상점 도메인별 딥링크 규칙표 (나중에 승인된 도메인 규칙만 추가하세요)
-// 예: "walmart.com": (cleanUrl) => `https://...&u=${encodeURIComponent(cleanUrl)}`
+// 승인된 상점 도메인별 딥링크 규칙표
 const AFFILIATE_RULES = {
   "amazon.com": (cleanUrl) => {
     try {
@@ -43,11 +44,20 @@ const TRACKING_PARAMS = new Set([
   "ascsubtag", "affid", "irclickid", "irgwc", "awc", "cjevent", "ref", "ref_",
 ]);
 
+// 수집처, 소셜, 광고·트래킹·뉴스레터 도메인 차단 목록 강화
 const AGGREGATOR_AND_SOCIAL_DOMAINS = [
   "slickdeals.net", "dealnews.com", "hip2save.com", "bradsdeals.com",
   "clarkdeals.com", "freebieshark.com", "moneysavingmom.com",
   "thepennyhoarder.com", "doctorofcredit.com",
   "facebook.com", "twitter.com", "x.com", "pinterest.com", "reddit.com",
+  "instagram.com", "tiktok.com", "youtube.com",
+  // 광고·트래킹·제휴 리다이렉터·뉴스레터·댓글 위젯 차단
+  "adthrive.com", "doubleclick.net", "googleadservices.com", "googlesyndication.com",
+  "mediavine.com", "shareasale.com", "skimresources.com", "howl.me",
+  "mailchimp.com", "substack.com", "disqus.com", "list-manage.com",
+  "outbrain.com", "taboola.com", "criteo.com", "amazon-adsystem.com",
+  "raptive.com", "cj.com", "anrdoezrs.net", "dpbolvw.net", "jdoqocy.com",
+  "tkqlhce.com", "kqzyfj.com", "pntra.com", "pntrac.com", "pjtra.com",
 ];
 
 // 상세 약관·보안 차단이 빈번한 대형 쇼핑몰 도메인 목록 (Live Scan URL 차단 대상)
@@ -84,6 +94,29 @@ function isAffiliateDomainHost(hostname) {
   });
 }
 
+function extractMainArticleHtml(html) {
+  const src = String(html || "");
+  const cleaned = src
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, " ")
+    .replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, " ")
+    .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, " ")
+    .replace(/<aside\b[^>]*>[\s\S]*?<\/aside>/gi, " ");
+
+  const articleMatch = cleaned.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+  if (articleMatch && articleMatch[1]) {
+    return articleMatch[1];
+  }
+  const mainMatch = cleaned.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+  if (mainMatch && mainMatch[1]) {
+    return mainMatch[1];
+  }
+  return cleaned;
+}
+
 function pickBestExternalUrlFromHtml(html) {
   const candidates = [];
   const regex = /href=["'](https?:\/\/[^"'\s>]+)["']/gi;
@@ -93,7 +126,7 @@ function pickBestExternalUrlFromHtml(html) {
     try {
       const u = new URL(raw);
       if (isExcludedMerchantHost(u.hostname)) continue;
-      if (/\.(png|jpe?g|gif|webp|svg|css|js|ico)(\?|$)/i.test(u.pathname)) continue;
+      if (/\.(png|jpe?g|gif|webp|svg|css|js|ico|woff2?|ttf|pdf)(\?|$)/i.test(u.pathname)) continue;
       candidates.push({ url: raw, isAffiliate: isAffiliateDomainHost(u.hostname) });
     } catch (_) {}
   }
@@ -101,15 +134,19 @@ function pickBestExternalUrlFromHtml(html) {
   return preferred ? preferred.url : (candidates[0]?.url || "");
 }
 
-async function extractMerchantUrl(item) {
-  // 1) RSS description 원본 HTML에서 외부 상점 링크 우선 추출
-  const fromDesc = pickBestExternalUrlFromHtml(item.rawDescription || item.description || "");
-  if (fromDesc) return fromDesc;
+/**
+ * 수집처 원문 페이지에서 <article>/<main> 본문 텍스트(최대 3,000자)와
+ * 실제 상점/이벤트 URL을 함께 추출합니다.
+ */
+async function fetchSourceArticleAndUrl(item) {
+  const fallbackDesc = String(item.description || "").slice(0, 1500);
+  const fromRssDesc = pickBestExternalUrlFromHtml(item.rawDescription || item.description || "");
+  if (!item.link) {
+    return { targetUrl: fromRssDesc, articleText: fallbackDesc };
+  }
 
-  // 2) 수집처 페이지 HTML fetch (타임아웃 4초)
-  if (!item.link) return "";
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4000);
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const resp = await fetch(item.link, {
       method: "GET",
@@ -117,11 +154,21 @@ async function extractMerchantUrl(item) {
       signal: controller.signal,
       headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
     });
-    if (!resp.ok) return "";
-    const html = await resp.text();
-    return pickBestExternalUrlFromHtml(html);
+    if (!resp.ok) {
+      return { targetUrl: fromRssDesc, articleText: fallbackDesc };
+    }
+    const html = (await resp.text()).slice(0, 200000);
+    const articleHtml = extractMainArticleHtml(html);
+    const extractedText = decodeXmlEntities(articleHtml).slice(0, 3000);
+    const fromArticle = pickBestExternalUrlFromHtml(articleHtml);
+    const targetUrl = fromArticle || fromRssDesc || pickBestExternalUrlFromHtml(html);
+    const combinedText = [fallbackDesc, extractedText].filter(Boolean).join("\n").slice(0, 3000);
+    return {
+      targetUrl,
+      articleText: combinedText || fallbackDesc,
+    };
   } catch (_) {
-    return "";
+    return { targetUrl: fromRssDesc, articleText: fallbackDesc };
   } finally {
     clearTimeout(timer);
   }
@@ -282,7 +329,7 @@ function escapeHtmlServer(str) {
 // 타인 추천 코드/링크 포함 여부 감지
 const REFERRAL_KEYWORD_REGEX = /(추천인|추천코드|초대코드|referral\s*code|invite\s*code|referral\s*link|invite\s*link)/i;
 
-// 미국 신용카드·전통 은행계좌 오퍼 원천 차단 필터 (Rakuten/캐시백 언급 여부와 무관하게 DROP)
+// 미국 신용카드·전통 은행계좌 오퍼 원천 차단 필터
 const BLOCKED_FINANCIAL_REGEX = /\b(credit\s*card|checking\s*bonus|savings\s*bonus|ssn|credit\s*history|credit\s*score|apr)\b/i;
 
 function isBlockedFinancialOffer(item) {
@@ -343,6 +390,25 @@ async function cleanupOldRadarEntries(supabaseUrl, serviceKey) {
   }).catch(() => {});
 }
 
+/**
+ * 만료일(end_date)이 오늘(UTC)보다 지난 active 게시물을 자동으로 status = 'expired'로 업데이트
+ */
+async function expireOutdatedEvents(supabaseUrl, serviceKey) {
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  await fetch(
+    `${supabaseUrl}/rest/v1/events_global?status=eq.active&end_date=not.is.null&end_date=lt.${encodeURIComponent(todayUtc)}`,
+    {
+      method: "PATCH",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status: "expired" }),
+    }
+  ).catch(() => {});
+}
+
 async function fetchUpperTierKeywords(supabaseUrl, serviceKey) {
   const keywords = new Set();
   try {
@@ -367,7 +433,6 @@ async function fetchUpperTierKeywords(supabaseUrl, serviceKey) {
 
 async function recordRadarHit(env, supabaseUrl, serviceKey, item, upperTierKeywords) {
   const { key, name } = normalizeServiceFromItem(item);
-  // 이미 상위 티어(TIER_1/TIER_2)에 등록된 서비스는 집계에서 자동 제외
   for (const kw of upperTierKeywords) {
     if (kw.includes(key)) return;
   }
@@ -458,11 +523,25 @@ async function fetchTodayHotDealsCount(env) {
   }
 }
 
+async function fetchTodayCaseCCount(env) {
+  const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+  const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+  const startOfDayIso = new Date(new Date().setUTCHours(0, 0, 0, 0)).toISOString();
+  const endpoint = `${supabaseUrl}/rest/v1/events_global?select=id&tier=eq.TIER_3_TRAFFIC&category=neq.${encodeURIComponent("Hot Deals")}&status=eq.active&created_at=gte.${encodeURIComponent(startOfDayIso)}`;
+  try {
+    const resp = await fetch(endpoint, { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } });
+    if (!resp.ok) return 0;
+    const rows = await resp.json();
+    return Array.isArray(rows) ? rows.length : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
 async function fetchExistingUrlsSet(env) {
   const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
   const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
 
-  // is_pinned=true 글은 중복 제거·자동 정리 대상에서 제외
   const endpoint = `${supabaseUrl}/rest/v1/events_global?select=original_url,url,is_pinned&order=created_at.desc&limit=1000`;
   const resp = await fetch(endpoint, {
     headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` },
@@ -474,29 +553,39 @@ async function fetchExistingUrlsSet(env) {
   const rows = await resp.json();
   for (const row of Array.isArray(rows) ? rows : []) {
     if (row.is_pinned) continue;
-    if (row.original_url) urlSet.add(String(row.original_url).trim());
-    if (row.url) urlSet.add(String(row.url).trim());
+    if (row.original_url) {
+      const orig = String(row.original_url).trim();
+      urlSet.add(orig);
+      const cleanOrig = stripTrackingParams(orig);
+      if (cleanOrig) urlSet.add(cleanOrig);
+    }
+    if (row.url) {
+      const u = String(row.url).trim();
+      urlSet.add(u);
+      const cleanU = stripTrackingParams(u);
+      if (cleanU) urlSet.add(cleanU);
+    }
   }
   return urlSet;
 }
 
 /**
- * 마크다운 코드블록(```json ... ```)이 섞인 AI 응답 문자열을 안전하게 정리해 JSON으로 파싱합니다.
+ * 첫 '{'부터 마지막 '}'까지 안전하게 추출해 JSON으로 파싱합니다.
  */
 function safeParseJsonResponse(rawText) {
-  let cleaned = String(rawText || "{}").trim();
+  let cleaned = String(rawText || "").trim();
   const codeBlockMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
   if (codeBlockMatch) {
     cleaned = codeBlockMatch[1].trim();
   }
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+  }
   return JSON.parse(cleaned || "{}");
 }
 
-/**
- * Gemini 모델 호출 헬퍼
- * - env.OPENROUTER_API_KEY가 있으면 OpenRouter Chat Completions API로 호출 (한국 IP 지역 차단 우회)
- * - 없으면 기존 Google AI Studio (또는 AI Gateway) 엔드포인트로 폴백 호출
- */
 async function callGemini(model, promptText, env) {
   const openRouterKey = (env.OPENROUTER_API_KEY || "").trim();
   if (openRouterKey) {
@@ -550,7 +639,7 @@ async function analyzeItemWithGemini(item, env) {
   const systemPrompt = `You are a strict consumer-defense fact-checker and monetization curator for "DealScanner", a global English web app that cuts through marketing hype ("Up to $100") and exposes hidden catches.
 
 Classify the post into one of:
-- "DROP": Discard if it is clearly spam, completely expired, pure unrelated news/politics, OR if it mentions ANY US credit card / traditional bank account requirement (credit card, checking bonus, savings bonus, SSN, credit history, credit score, APR) — EVEN IF Rakuten or cashback is also mentioned.
+- "DROP": Discard if it is clearly spam, completely expired, pure unrelated news/politics/government/wikipedia, OR if it mentions ANY US credit card / traditional bank account requirement (credit card, checking bonus, savings bonus, SSN, credit history, credit score, APR) — EVEN IF Rakuten or cashback is also mentioned.
 - "TIER_1_DIRECT": Official sign-up bonus, promo code, crypto/PayPal/Wise/global reward app, or referral promotion where the operator can join globally and share their own referral code/link.
 - "TIER_2_GPT": Classify into TIER_2_GPT whenever the post mentions ANY of: Swagbucks, Freecash, Rakuten, Temu, TopCashback, cashback, surveys, reward apps, side hustles, ways to make extra money, gift card earnings, game offers, app installs, or shopping deals that can be paired with an existing referral link.
 - "TIER_3_TRAFFIC": 100% official brand freebies, free games (Steam/Epic), or standalone retail/grocery coupons/clearance discounts with no reward/cashback angle.
@@ -591,7 +680,7 @@ Strict Consumer-Defense Rules for fields (if NOT DROP):
 - korean_summary: 2 lines in Korean explaining what app/event it is, real reward amount, and key condition.
 - korean_operator_guide: 1-2 lines in Korean telling the operator which referral link/code to attach.
 
-Return strictly valid JSON:
+Return strictly valid JSON only:
 {
   "tier": "DROP" | "TIER_1_DIRECT" | "TIER_2_GPT" | "TIER_3_TRAFFIC",
   "title": "",
@@ -612,26 +701,33 @@ Return strictly valid JSON:
   const userContent = `Source: ${item.source}\nOriginal Title: ${item.title}\nOriginal URL: ${item.link}\nContent: ${item.description}`;
   const promptText = `${systemPrompt}\n\n---\n${userContent}`;
 
+  const invokeAndParse = async (modelName) => {
+    const resp = await callGemini(modelName, promptText, env);
+    if (!resp.ok) {
+      const errText = await resp.text();
+      const providerLabel = useOpenRouter ? "OpenRouter" : "Gemini";
+      const err = new Error(`${providerLabel} API 오류 [모델:${modelName}] (${resp.status}): ${errText.slice(0, 200)}`);
+      err.status = resp.status;
+      throw err;
+    }
+    const data = await resp.json();
+    const rawText = useOpenRouter
+      ? (data?.choices?.[0]?.message?.content || "{}")
+      : (data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
+    return safeParseJsonResponse(rawText);
+  };
+
   let usedModel = useOpenRouter ? OPENROUTER_MODEL : GEMINI_MODEL;
-  let resp = await callGemini(usedModel, promptText, env);
-
-  // 503 과부하 시 폴백 모델로 1회 재시도
-  if (resp.status === 503) {
-    usedModel = useOpenRouter ? OPENROUTER_FALLBACK_MODEL : GEMINI_FALLBACK_MODEL;
-    resp = await callGemini(usedModel, promptText, env);
+  try {
+    return await invokeAndParse(usedModel);
+  } catch (err) {
+    // 503 과부하 또는 JSON 파싱 실패 시 폴백 모델로 1회 재시도
+    if (err.status === 503 || err instanceof SyntaxError) {
+      usedModel = useOpenRouter ? OPENROUTER_FALLBACK_MODEL : GEMINI_FALLBACK_MODEL;
+      return await invokeAndParse(usedModel);
+    }
+    throw err;
   }
-
-  if (!resp.ok) {
-    const errText = await resp.text();
-    const providerLabel = useOpenRouter ? "OpenRouter" : "Gemini";
-    throw new Error(`${providerLabel} API 오류 [모델:${usedModel}] (${resp.status}): ${errText.slice(0, 200)}`);
-  }
-
-  const data = await resp.json();
-  const rawText = useOpenRouter
-    ? (data?.choices?.[0]?.message?.content || "{}")
-    : (data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}");
-  return safeParseJsonResponse(rawText);
 }
 
 async function runCrawlPipeline(env) {
@@ -641,8 +737,11 @@ async function runCrawlPipeline(env) {
     return { ok: false, error: "SUPABASE_SERVICE_ROLE_KEY 누락" };
   }
 
-  const existingUrls = await fetchExistingUrlsSet(env);
+  // 만료된 활성 딜 자동 정리 및 오래된 레이더 항목 삭제
+  await expireOutdatedEvents(supabaseUrl, serviceKey);
   await cleanupOldRadarEntries(supabaseUrl, serviceKey);
+
+  const existingUrls = await fetchExistingUrlsSet(env);
   const upperTierKeywords = await fetchUpperTierKeywords(supabaseUrl, serviceKey);
   const feedBuckets = [];
   const errors = [];
@@ -666,7 +765,7 @@ async function runCrawlPipeline(env) {
     }
   }
 
-  // 사이트별 1개씩 번갈아 담아(라운드 로빈) 특정 사이트에 쏠리지 않게 15개 구성
+  // 라운드 로빈으로 사이트 편중 없이 최대 15건 구성
   const fetchedItems = [];
   let round = 0;
   let added = true;
@@ -685,33 +784,54 @@ async function runCrawlPipeline(env) {
   let savedCount = 0;
   let droppedCount = 0;
   let radarCount = 0;
+
   const existingHotDealsToday = await fetchTodayHotDealsCount(env);
-  let remainingHotDealsQuota = Math.max(0, MAX_DAILY_HOT_DEALS - existingHotDealsToday);
-  const hotDealCandidates = [];
-  const otherPayloads = [];
+  const remainingHotDealsQuota = Math.max(0, MAX_DAILY_HOT_DEALS - existingHotDealsToday);
+  const existingCaseCToday = await fetchTodayCaseCCount(env);
+  const remainingCaseCQuota = Math.max(0, MAX_DAILY_CASE_C - existingCaseCToday);
+
+  const caseAPayloads = []; // AFFILIATE_RULES 제휴 매칭 성공 (즉시 게시)
+  const caseBCandidates = []; // Hot Deals + 제휴 미매칭 (일일 상한 적용)
+  const caseCCandidates = []; // 비-Hot Deals 일반 공식 오퍼 + 제휴 미매칭 (일일 상한 적용)
+
+  const todayUtc = new Date().toISOString().slice(0, 10);
 
   for (const item of batch) {
     try {
-      // 미국 신용카드·은행계좌 오퍼는 Rakuten/캐시백 언급 여부와 무관하게 원천 DROP
+      // 1) 미국 신용카드·전통 은행계좌 오퍼 원천 차단
       if (isBlockedFinancialOffer(item)) {
         droppedCount += 1;
         continue;
       }
 
-      // 타인 추천 코드·링크 포함 글은 공개 목록/사이트맵/일일 상한에서 제외하고 비공개 RADAR로 집계
+      // 2) 타인 추천 코드·링크 포함 글은 비공개 RADAR로 직행
       if (hasExternalReferral(item)) {
         await recordRadarHit(env, supabaseUrl, serviceKey, item, upperTierKeywords);
         radarCount += 1;
         continue;
       }
 
-      const ai = await analyzeItemWithGemini(item, env);
+      // 3) 원문 HTML <article>/<main> 본문(최대 3,000자) 및 실제 타겟 URL 동시 추출
+      const { targetUrl: extractedUrl, articleText } = await fetchSourceArticleAndUrl(item);
+      const enrichedItem = {
+        ...item,
+        description: articleText || item.description,
+      };
+
+      // 4) 원문 기반 AI 분석
+      const ai = await analyzeItemWithGemini(enrichedItem, env);
       if (!ai || ai.tier === "DROP") {
         droppedCount += 1;
         continue;
       }
 
-      // 카테고리 안전장치: TIER_3_TRAFFIC은 절대 Top Sign-Up ($10+)에 들어가지 않도록 차단
+      // 이미 만료된 딜 제외
+      if (ai.end_date && String(ai.end_date).slice(0, 10) < todayUtc) {
+        droppedCount += 1;
+        continue;
+      }
+
+      // 5) 카테고리 안전장치
       let safeCategory = ai.category || (ai.tier === "TIER_1_DIRECT" ? "Top Sign-Up ($10+)" : "1-Min Tasks");
       const allowedCategories = ["Top Sign-Up ($10+)", "1-Min Tasks", "100% Freebies", "PayPal / Instant", "Hot Deals"];
       if (!allowedCategories.includes(safeCategory)) {
@@ -723,29 +843,35 @@ async function runCrawlPipeline(env) {
         safeCategory = isFreebieOrGiveaway ? "100% Freebies" : "Hot Deals";
       }
 
-      let finalTier = ai.tier;
-      let finalUrl = ai.tier === "TIER_3_TRAFFIC" ? item.link : "";
-      let finalStatus = ai.tier === "TIER_3_TRAFFIC" ? "active" : "pending";
-      let isApprovedHotDeal = false;
-      let discountScore = 0;
-      // Hot Deals 전용: 본문 내 실제 상점 URL 추출 -> 리다이렉트 추적 -> 추적 파라미터 제거 -> AFFILIATE_RULES 딥링크 변환
-      if (safeCategory === "Hot Deals") {
-        const merchantCandidate = await extractMerchantUrl(item);
-        const resolvedUrl = await resolveFinalUrl(merchantCandidate || item.link);
-        const cleanUrl = stripTrackingParams(resolvedUrl || merchantCandidate || item.link);
-        const deepLink = matchAffiliateDeepLink(cleanUrl);
-        discountScore = extractDiscountScore(ai.title || item.title, ai.reward || ai.reward_badge);
+      // 6) 전 카테고리 공통: 최종 URL 리다이렉트 추적 -> 트래킹 파라미터 제거 -> 중복 검사 -> 제휴 매칭
+      const candidateUrl = extractedUrl || item.link;
+      const resolvedUrl = await resolveFinalUrl(candidateUrl);
+      const cleanUrl = stripTrackingParams(resolvedUrl || candidateUrl) || candidateUrl;
 
-        if (deepLink) {
-          finalTier = "TIER_2_GPT";
-          finalUrl = deepLink;
-          finalStatus = "active";
-          isApprovedHotDeal = true;
-        } else {
-          finalTier = "TIER_3_TRAFFIC";
-          finalUrl = cleanUrl || item.link;
-          finalStatus = "active";
-        }
+      if (existingUrls.has(cleanUrl)) {
+        droppedCount += 1;
+        continue;
+      }
+      existingUrls.add(cleanUrl);
+      existingUrls.add(item.link);
+
+      const deepLink = matchAffiliateDeepLink(cleanUrl);
+      const rewardValue = Number(ai.reward_value || 0) || 0;
+      const discountScore = extractDiscountScore(ai.title || item.title, ai.reward || ai.reward_badge);
+
+      // 7) 3갈래 자동 게시 분기 (status: "active")
+      let finalTier = "TIER_3_TRAFFIC";
+      let finalUrl = cleanUrl;
+      const finalStatus = "active";
+
+      if (deepLink) {
+        // 케이스 A: AFFILIATE_RULES 제휴 딥링크 매칭 성공 (전 카테고리 유지)
+        finalTier = "TIER_2_GPT";
+        finalUrl = deepLink;
+      } else {
+        // 케이스 B(Hot Deals) & 케이스 C(비-Hot Deals 공식 오퍼)
+        finalTier = "TIER_3_TRAFFIC";
+        finalUrl = cleanUrl;
       }
 
       const payload = {
@@ -758,12 +884,10 @@ async function runCrawlPipeline(env) {
         url: finalUrl,
         original_url: item.link,
         tier: finalTier,
-        monetization_badge: finalTier !== ai.tier
-          ? (TIER_BADGES[finalTier] || TIER_BADGES.TIER_3_TRAFFIC)
-          : (ai.monetization_badge || TIER_BADGES[finalTier] || TIER_BADGES.TIER_2_GPT),
+        monetization_badge: TIER_BADGES[finalTier] || TIER_BADGES.TIER_3_TRAFFIC,
         korean_summary: ai.korean_summary || "",
         korean_operator_guide: ai.korean_operator_guide || "",
-        reward_value: Number(ai.reward_value || 0) || 0,
+        reward_value: rewardValue,
         reward_badge: ai.reward_badge || "",
         payout_method: ai.payout_method || "",
         no_id_needed: Boolean(ai.no_id_needed),
@@ -771,10 +895,12 @@ async function runCrawlPipeline(env) {
         status: finalStatus,
       };
 
-      if (safeCategory === "Hot Deals") {
-        hotDealCandidates.push({ payload, originalLink: item.link, isApprovedHotDeal, discountScore });
+      if (deepLink) {
+        caseAPayloads.push({ payload, originalLink: item.link });
+      } else if (safeCategory === "Hot Deals") {
+        caseBCandidates.push({ payload, originalLink: item.link, discountScore });
       } else {
-        otherPayloads.push({ payload, originalLink: item.link });
+        caseCCandidates.push({ payload, originalLink: item.link, rewardValue });
       }
     } catch (err) {
       console.error("Item pipeline error:", err.message || String(err));
@@ -782,15 +908,17 @@ async function runCrawlPipeline(env) {
     }
   }
 
-  // Hot Deals 우선순위 정렬: 승인 상점(AFFILIATE_RULES) 우선 -> 할인 폭이 큰 TIER_3 딜 순
-  hotDealCandidates.sort((a, b) => {
-    if (a.isApprovedHotDeal !== b.isApprovedHotDeal) return a.isApprovedHotDeal ? -1 : 1;
-    return b.discountScore - a.discountScore;
-  });
-  const selectedHotDeals = hotDealCandidates.slice(0, remainingHotDealsQuota);
-  droppedCount += Math.max(0, hotDealCandidates.length - selectedHotDeals.length);
+  // 케이스 B (Hot Deals 비제휴): 할인 폭 높은 순으로 일일 상한 내 선별
+  caseBCandidates.sort((a, b) => b.discountScore - a.discountScore);
+  const selectedCaseB = caseBCandidates.slice(0, remainingHotDealsQuota);
+  droppedCount += Math.max(0, caseBCandidates.length - selectedCaseB.length);
 
-  const toInsert = [...otherPayloads, ...selectedHotDeals];
+  // 케이스 C (비-Hot Deals 비제휴 공식 오퍼): 보상 가치(reward_value) 높은 순으로 일일 최대 4건 선별
+  caseCCandidates.sort((a, b) => b.rewardValue - a.rewardValue);
+  const selectedCaseC = caseCCandidates.slice(0, remainingCaseCQuota);
+  droppedCount += Math.max(0, caseCCandidates.length - selectedCaseC.length);
+
+  const toInsert = [...caseAPayloads, ...selectedCaseB, ...selectedCaseC];
   for (const entry of toInsert) {
     try {
       const insertResp = await fetch(`${supabaseUrl}/rest/v1/events_global`, {
@@ -806,7 +934,6 @@ async function runCrawlPipeline(env) {
 
       if (insertResp.ok) {
         savedCount += 1;
-        existingUrls.add(entry.originalLink);
       } else {
         const errBody = await insertResp.text();
         console.error("Supabase insert failed:", insertResp.status, errBody);
@@ -823,6 +950,9 @@ async function runCrawlPipeline(env) {
     candidates: fetchedItems.length,
     processed: batch.length,
     saved: savedCount,
+    caseA: caseAPayloads.length,
+    caseB: selectedCaseB.length,
+    caseC: selectedCaseC.length,
     dropped: droppedCount,
     radar: radarCount,
     errors: errors.slice(0, 5),
@@ -922,17 +1052,16 @@ async function checkScanRateLimit(request) {
     );
     return { allowed: true, count: currentCount + 1 };
   } catch (_) {
-    // 캐시 API 사용 불가 환경에서는 통과 처리
     return { allowed: true, count: 0 };
   }
 }
 
 /**
- * URL 정밀 본문 추출 (최대 4,000자)
- * - unreachable: DNS 오류, 타임아웃, 404/500 등 페이지 접속 불가
- * - blockedBySite: HTTP 403/429 봇 차단 또는 본문 80자 미만
+ * URL 정밀 본문 추출 (<article>/<main> 우선, 최대 4,000자)
+ * - SPA/Meta/JS 리다이렉트 1회 추가 추적
+ * - "enable JavaScript" 등 JS 필수 안내만 있거나 유효 본문 250자 미만이면 blockedBySite = true
  */
-async function fetchUrlFullText(rawUrl) {
+async function fetchUrlFullText(rawUrl, redirectDepth = 0) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
@@ -956,6 +1085,20 @@ async function fetchUrlFullText(rawUrl) {
     }
 
     const html = (await resp.text()).slice(0, 180000);
+
+    // 짧은 HTML 내 Meta refresh 또는 JS location.href 리다이렉트 감지 (1회 추적)
+    if (redirectDepth < 1 && html.length < 500) {
+      const metaRefresh = html.match(/<meta[^>]+http-equiv=["']refresh["'][^>]+content=["'][^"']*url=([^"'\s>]+)/i);
+      const jsRedirect = html.match(/location\.href\s*=\s*["']([^"']+)["']/i);
+      const nextTarget = metaRefresh?.[1] || jsRedirect?.[1];
+      if (nextTarget) {
+        try {
+          const absUrl = new URL(nextTarget.trim(), finalUrl).toString();
+          return await fetchUrlFullText(absUrl, redirectDepth + 1);
+        } catch (_) {}
+      }
+    }
+
     const titleMatch = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
       || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const descMatch = html.match(/<meta[^>]+(?:property=["']og:description["']|name=["']description["'])[^>]+content=["']([^"']+)["']/i);
@@ -963,23 +1106,18 @@ async function fetchUrlFullText(rawUrl) {
     const title = decodeXmlEntities(titleMatch ? titleMatch[1] : "").slice(0, 200);
     const metaDesc = decodeXmlEntities(descMatch ? descMatch[1] : "").slice(0, 1000);
 
-    // 불필요한 레이아웃/스크립트 영역 제거 후 순수 본문 최대 4,000자 추출
-    const cleanedHtml = html
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-      .replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, " ")
-      .replace(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi, " ")
-      .replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, " ")
-      .replace(/<footer\b[^>]*>[\s\S]*?<\/footer>/gi, " ")
-      .replace(/<nav\b[^>]*>[\s\S]*?<\/nav>/gi, " ");
-
-    const bodyText = decodeXmlEntities(cleanedHtml).slice(0, 4000);
+    // <script>/<style>/<nav>/<header>/<footer>/<aside> 제거 후 <article>/<main> 우선 추출
+    const mainHtml = extractMainArticleHtml(html);
+    const bodyText = decodeXmlEntities(mainHtml).slice(0, 4000);
     const combinedText = [title, metaDesc, bodyText].filter(Boolean).join("\n").slice(0, 4500);
+
+    const requiresJs = /(enable\s+javascript|javascript\s+is\s+required|turn\s+on\s+javascript)/i.test(combinedText);
+    const blockedBySite = bodyText.length < 250 || (requiresJs && bodyText.length < 600);
 
     return {
       finalUrl,
       status: resp.status,
-      blockedBySite: bodyText.length < 80,
+      blockedBySite,
       unreachable: false,
       title,
       description: metaDesc,
@@ -992,11 +1130,23 @@ async function fetchUrlFullText(rawUrl) {
   }
 }
 
+/**
+ * 프로토콜 없는 도메인 패턴(예: example.com, www.example.com/deal) 감지 및 https:// 보정
+ */
+function normalizePossibleUrl(rawInput) {
+  const trimmed = String(rawInput || "").trim();
+  if (/^https?:\/\/\S+$/i.test(trimmed)) return trimmed;
+  if (!/\s/.test(trimmed) && /^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/\S*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return "";
+}
+
 async function handleLiveScan(request, env) {
   if (request.method === "OPTIONS") return sendJson(204, {});
   if (request.method !== "POST") return sendJson(405, { ok: false, error: "Method Not Allowed" });
 
-  // [1] 악의적 연속 호출 방지 (IP당 60초에 최대 10회)
+  // IP당 60초에 최대 10회 Rate Limit
   const rate = await checkScanRateLimit(request);
   if (!rate.allowed) {
     return sendJson(429, {
@@ -1010,19 +1160,26 @@ async function handleLiveScan(request, env) {
     const rawInput = String(body.input || "").trim();
     if (!rawInput) return sendJson(400, { ok: false, error: "Please paste a promo URL or ad text." });
 
-    const isUrl = /^https?:\/\/\S+$/i.test(rawInput);
+    const standaloneUrl = normalizePossibleUrl(rawInput);
+    const embeddedUrlMatch = !standaloneUrl ? rawInput.match(/https?:\/\/\S+/i) : null;
+    const isUrl = Boolean(standaloneUrl);
+
+    // 긴 텍스트(4,000자 초과)는 앞 2,500자 + 뒤 2,000자를 결합해 맨 끝 독소 조항까지 탐지
+    const smartText = rawInput.length > 4000
+      ? `${rawInput.slice(0, 2500)}\n...\n${rawInput.slice(-2000)}`
+      : rawInput;
+
     let item = {
       source: "User Live Scan",
       title: rawInput.slice(0, 140),
-      link: isUrl ? rawInput : "",
-      description: isUrl ? "" : rawInput.slice(0, 4000),
+      link: isUrl ? standaloneUrl : (embeddedUrlMatch ? embeddedUrlMatch[0] : ""),
+      description: isUrl ? "" : smartText,
     };
 
     if (isUrl) {
-      // [2] URL 형식 유효성 검증
       let parsedUrl;
       try {
-        parsedUrl = new URL(rawInput);
+        parsedUrl = new URL(standaloneUrl);
       } catch (_) {
         return sendJson(200, {
           ok: true,
@@ -1038,28 +1195,26 @@ async function handleLiveScan(request, env) {
         });
       }
 
-      // [3] 대형 쇼핑몰 도메인 즉시 차단 (봇 방어 및 약관 누락 방지)
+      // 대형 쇼핑몰 도메인 즉시 BLOCKED_BY_SITE 반환
       if (isBlockedMerchantDomain(parsedUrl.toString())) {
         return sendJson(200, {
           ok: true,
-          verdict: "CAUTION",
+          verdict: "BLOCKED_BY_SITE",
           blocked: true,
           safeUrl: "",
           title: parsedUrl.hostname,
-          reward_badge: "🟡 Terms Blocked by Site",
+          reward_badge: "🔒 Site Blocked Auto-Scan",
           reward_value: 0,
           est_minutes: 1,
-          tldr: "This merchant blocks automated page reading, so hidden terms could not be verified from the URL alone.",
-          catch_line: "Please copy & paste the promo text or fine print directly into the scanner above for an accurate trap check.",
+          tldr: "This website blocks automated scanning for security reasons. Please copy and paste the promo text or fine print directly into the scanner.",
+          catch_line: "",
         });
       }
 
-      // 페이지 본문 정밀 추출 (최대 4,000자)
       const fetched = await fetchUrlFullText(parsedUrl.toString());
-      item.link = fetched.finalUrl || rawInput;
-      item.title = fetched.title || rawInput;
+      item.link = fetched.finalUrl || standaloneUrl;
+      item.title = fetched.title || standaloneUrl;
 
-      // 접속 불가 (DNS 오류, 타임아웃, HTTP 404/500 등)
       if (fetched.unreachable) {
         return sendJson(200, {
           ok: true,
@@ -1075,26 +1230,35 @@ async function handleLiveScan(request, env) {
         });
       }
 
-      // 도착 도메인이 대형 쇼핑몰이거나 403/429 차단 또는 본문 80자 미만인 경우
       if (isBlockedMerchantDomain(item.link) || fetched.blockedBySite) {
         return sendJson(200, {
           ok: true,
-          verdict: "CAUTION",
+          verdict: "BLOCKED_BY_SITE",
           blocked: true,
           safeUrl: "",
           title: item.title,
-          reward_badge: "🟡 Terms Blocked by Site",
+          reward_badge: "🔒 Site Blocked Auto-Scan",
           reward_value: 0,
           est_minutes: 1,
-          tldr: "This merchant blocks automated page reading, so hidden terms could not be verified from the URL alone.",
-          catch_line: "Please copy & paste the promo text or fine print directly into the scanner above for an accurate trap check.",
+          tldr: "This website blocks automated scanning for security reasons. Please copy and paste the promo text or fine print directly into the scanner.",
+          catch_line: "",
         });
       }
 
       item.description = fetched.bodyText;
+    } else if (embeddedUrlMatch) {
+      // "홍보 문구 + URL" 혼합 입력: 백그라운드로 본문을 읽어와 텍스트와 결합
+      const embeddedUrl = embeddedUrlMatch[0];
+      if (!isBlockedMerchantDomain(embeddedUrl)) {
+        const fetched = await fetchUrlFullText(embeddedUrl);
+        if (!fetched.unreachable && !fetched.blockedBySite && fetched.bodyText) {
+          item.link = fetched.finalUrl || embeddedUrl;
+          item.description = `${smartText}\n\n[Fetched Page Content]\n${fetched.bodyText}`.slice(0, 5000);
+        }
+      }
     } else {
-      // [4] 일반 문구 최소 조건 검사 (15자 미만 또는 숫자/혜택 키워드 전혀 없음)
-      const hasDealSignal = /([0-9$%]|\bfree\b|\bbonus\b|\bdeal\b|\boff\b|\bcash\b|\breward\b)/i.test(rawInput);
+      // 일반 문구 최소 조건 검사
+      const hasDealSignal = /([0-9$%]|\bfree\b|\bbonus\b|\bdeal\b|\boff\b|\bcash\b|\breward\b|\bcoupon\b|\bpromo\b)/i.test(rawInput);
       if (rawInput.length < 15 || !hasDealSignal) {
         return sendJson(200, {
           ok: true,
@@ -1128,7 +1292,6 @@ async function handleLiveScan(request, env) {
 
     const ai = await analyzeItemWithGemini(item, env);
 
-    // [4] AI 분석 결과 DROP(관공서, 뉴스, 위키 등 프로모션과 무관한 페이지)이면 NOT_A_DEAL 반환
     if (!ai || ai.tier === "DROP") {
       return sendJson(200, {
         ok: true,
@@ -1157,7 +1320,6 @@ async function handleLiveScan(request, env) {
       else bodyLines.push(line);
     }
 
-    // [5] 판정 등급 보정 (SKIP / TRAP / CAUTION / SAFE)
     let verdict = "CAUTION";
     if (badge.startsWith("🔴")) {
       verdict = "TRAP";
@@ -1169,21 +1331,21 @@ async function handleLiveScan(request, env) {
 
     const combinedText = `${rawInput} ${item.title || ""} ${item.description || ""} ${ai?.title || ""} ${ai?.summary || ""} ${badge}`;
 
-    // 추첨(Sweepstakes/Giveaway/Raffle/Contest) 포함 시 절대 SAFE 부여 및 DB 자동 저장 금지
+    // 추첨 포함 시 절대 SAFE 부여 및 DB 자동 저장 금지
     const hasSweepstakesKeyword = /\b(Sweepstakes|Giveaway|Raffle|Contest)\b/i.test(combinedText);
     if (hasSweepstakesKeyword && verdict === "SAFE") {
       verdict = "CAUTION";
     }
 
-    // 구독/멤버십/자동결제/프라임 관련 키워드가 있으면 SAFE(🟢) 부여 차단
-    const hasCautionTrapKeyword = /\b(Auto\s*Buy|Subscribe\s*&\s*Save|Prime|Restock|Trial|Membership)\b/i.test(combinedText);
-    if (verdict === "SAFE" && hasCautionTrapKeyword) {
+    // 정교화된 금전적 함정 문맥 검사 (단순 Prime/Restock/Membership 단독 단어 제외)
+    const hasFinancialTrapContext = /\b(auto-?renew|auto\s*buy|subscribe\s*&\s*save|paid\s*membership\s*required|credit\s*card\s*required|recurring\s*charge|billed\s*monthly|billed\s*annually|free\s*trial\s*converts)\b/i.test(combinedText);
+    if (verdict === "SAFE" && hasFinancialTrapContext) {
       verdict = "CAUTION";
     }
 
     const isSafe = verdict === "SAFE" && !hasSweepstakesKeyword;
     let safeUrl = "";
-    if (isSafe && isUrl) {
+    if (isSafe && item.link) {
       const cleanUrl = stripTrackingParams(item.link) || item.link;
       const deepLink = matchAffiliateDeepLink(cleanUrl);
       safeUrl = deepLink || cleanUrl;
@@ -1251,7 +1413,6 @@ async function handleMainSsr(request, env) {
   const assetResp = await env.ASSETS.fetch(assetReq);
   let html = await assetResp.text();
 
-  // JS 미실행 수집·심사 봇을 위해 최신 게시 글 최대 6건을 초기 HTML에 기본 포함
   try {
     const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
     const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
