@@ -51,6 +51,7 @@
       transform: translate(-50%, -50%);
       font-size: 12px;
       color: #5eead4;
+      text-align: center;
       pointer-events: none;
     }
 
@@ -128,15 +129,6 @@
       color: #7dd3fc;
     }
   </style>
-    <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com",
-        "three/addons/": "https://unpkg.com"
-      }
-    }
-  </script>
-
 </head>
 <body>
   <div class="wrap">
@@ -168,11 +160,12 @@
   </div>
 
   <script type="module">
-    import * as THREE from 'three';
-    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import * as THREE from 'https://esm.sh';
+    import { GLTFLoader } from 'https://esm.sh';
+    import { OrbitControls } from 'https://esm.sh';
 
     const container = document.getElementById('canvas-container');
+    const loadingMsg = document.getElementById('loadingMsg');
     const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 100);
@@ -188,13 +181,11 @@
     controls.enableZoom = false;
     controls.enablePan = false;
 
-    // 조명 세팅
     scene.add(new THREE.AmbientLight(0x5eead4, 1.2));
     const dirLight = new THREE.DirectionalLight(0x99f6e4, 2.2);
     dirLight.position.set(4, 6, 5);
     scene.add(dirLight);
 
-    // 시안과 같은 홀로그램 X-Ray 재질 & 엣지 라인
     const holoMat = new THREE.MeshPhysicalMaterial({
       color: 0x0d9488,
       emissive: 0x115e59,
@@ -218,12 +209,11 @@
 
     const loader = new GLTFLoader();
     loader.load(
-      'bag.glb',
+      './bag.glb',
       (gltf) => {
-        document.getElementById('loadingMsg').style.display = 'none';
+        loadingMsg.style.display = 'none';
         const model = gltf.scene;
 
-        // 모든 메시에 홀로그램 X-Ray 유리 재질 + 빛나는 윤곽선 적용
         model.traverse((child) => {
           if (child.isMesh) {
             child.material = holoMat;
@@ -233,7 +223,6 @@
           }
         });
 
-        // 모델 크기 자동 정규화 및 중앙 정렬
         const box = new THREE.Box3().setFromObject(model);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
@@ -249,7 +238,7 @@
       },
       undefined,
       (err) => {
-        document.getElementById('loadingMsg').textContent = 'bag.glb 로드 실패 (경로 확인 필요)';
+        loadingMsg.textContent = '로드 에러: ' + (err.message || 'bag.glb 파일을 찾을 수 없습니다');
         console.error(err);
       }
     );
@@ -269,7 +258,6 @@
       document.getElementById('dimPill').textContent = `${h} × ${w} × ${d} CM`;
 
       if (bagRoot) {
-        // X(너비), Y(높이), Z(깊이) 3축 100% 독립 변형
         const sx = baseScale * (w / 37);
         const sy = baseScale * (h / 55);
         const sz = baseScale * (d / 22);
