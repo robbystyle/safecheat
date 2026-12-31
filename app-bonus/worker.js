@@ -1416,6 +1416,7 @@ async function handleMainSsr(request, env) {
   try {
     const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
     const apiKey = (env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY).trim();
+    const todayUtc = new Date().toISOString().slice(0, 10);
 
     if (dealId) {
       const dealResp = await fetch(
@@ -1435,7 +1436,7 @@ async function handleMainSsr(request, env) {
     }
 
     const resp = await fetch(
-      `${supabaseUrl}/rest/v1/events_global?select=id,title,summary,reward_badge,category,url,original_url,tier,is_pinned,created_at&status=in.(active,published)&order=is_pinned.desc.nullslast,created_at.desc&limit=6`,
+      `${supabaseUrl}/rest/v1/events_global?select=id,title,summary,reward_badge,category,url,original_url,tier,is_pinned,created_at&status=in.(active,published)&or=(end_date.is.null,end_date.gte.${todayUtc})&order=is_pinned.desc.nullslast,created_at.desc&limit=6`,
       { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } }
     );
     if (resp.ok) {
