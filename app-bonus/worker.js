@@ -10,7 +10,7 @@ const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz";
 const DEFAULT_WEBAPP_BASE_URL = "https://bonus.tapifykit.com";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const GEMINI_FALLBACK_MODEL = "gemini-2.5-flash-lite";
+const GEMINI_FALLBACK_MODEL = "gemini-3-flash-preview";
 const MAX_DAILY_HOT_DEALS = 8; // 하루 자동 게시 Hot Deals 상한 (5~10건)
 
 // 승인된 상점 도메인별 딥링크 규칙표 (나중에 승인된 도메인 규칙만 추가하세요)
@@ -501,7 +501,9 @@ Strict Consumer-Defense Rules for fields (if NOT DROP):
   * Simple, instant payout/discount: "🟢 +$10.00 · 2 mins" or "🟢 40% OFF · Instant"
   * Has min cashout, limited qty, app install, or new-user limit: "🟡 +$5.00 · $25 Min Cashout"
   * Has auto-renew trial trap, steep min spend, or coupon-splitting catch: "🔴 Trap Alert · Auto-Renew"
+  * Low time-to-value (e.g., takes 10+ minutes for under $1.00 guaranteed reward): "⚪ Skip Recommended · Low Time Value"
   * MANDATORY SWEEPSTAKES RULE: Random-draw offers (sweepstakes, giveaway, raffle, contest, lucky winner, random draw) have NO guaranteed payout even if free to enter. NEVER start them with "🟢" (Clean Offer). You MUST start reward_badge with either "🔴 Trap Alert · Low Win Odds" or "🟡 Check Conditions · Sweepstakes".
+- est_minutes: integer estimated minutes required for a normal user to complete the offer (minimum 1).
 - payout_method: Short text (e.g. "PayPal ($1 Min)", "Crypto", "Retail Discount").
 - no_id_needed: boolean.
 - summary: EXACTLY divided by "\\n---DETAILS---\\n":
@@ -526,6 +528,7 @@ Return strictly valid JSON:
   "reward": "",
   "reward_value": 0,
   "reward_badge": "",
+  "est_minutes": 1,
   "payout_method": "",
   "no_id_needed": false,
   "summary": "",
@@ -819,6 +822,159 @@ async function handleVote(request, env) {
   }
 }
 
+async function fetchUrlMeta(rawUrl) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  try {
+    const resp = await fetch(rawUrl, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; DealScannerCurator/1.0)" },
+    });
+    const finalUrl = resp.url || rawUrl;
+    if (!resp.ok) return { finalUrl, title: "", description: "" };
+    const html = (await resp.text()).slice(0, 60000);
+    const titleMatch = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
+      || html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const descMatch = html.match(/<meta[^>]+(?:property=["']og:description["']|name=["']description["'])[^>]+content=["']([^"']+)["']/i);
+    return {
+      finalUrl,
+      title: decodeXmlEntities(titleMatch ? titleMatch[1] : "").slice(0, 200),
+      description: decodeXmlEntities(descMatch ? descMatch[1] : "").slice(0, 1200),
+    };
+  } catch (_) {
+    return { finalUrl: rawUrl, title: "", description: "" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handleLiveScan(request, env) {
+  if (request.method === "OPTIONS") return sendJson(204, {});
+  if (request.method !== "POST") return sendJson(405, { ok: false, error: "Method Not Allowed" });
+
+  try {
+    const body = await request.json().catch(() => ({}));
+    const rawInput = String(body.input || "").trim();
+    if (!rawInput) return sendJson(400, { ok: false, error: "Please paste a promo URL or ad text." });
+
+    const isUrl = /^https?:\/\/\S+$/i.test(rawInput);
+    let item = {
+      source: "User Live Scan",
+      title: rawInput.slice(0, 140),
+      link: isUrl ? rawInput : "",
+      description: isUrl ? "" : rawInput.slice(0, 1500),
+    };
+
+    if (isUrl) {
+      const meta = await fetchUrlMeta(rawInput);
+      item.link = meta.finalUrl || rawInput;
+      item.title = meta.title || rawInput;
+      item.description = meta.description || `URL scanned by user: ${item.link}`;
+    }
+
+    if (isBlockedFinancialOffer(item)) {
+      return sendJson(200, {
+        ok: true,
+        verdict: "TRAP",
+        blocked: true,
+        safeUrl: "",
+        title: item.title,
+        reward_badge: "🔴 Trap Alert · Restricted Financial Offer",
+        reward_value: 0,
+        est_minutes: 10,
+        catch_line: "US credit card or traditional bank account requirements detected (SSN/credit check).",
+        tldr: "This offer appears to involve a credit card or bank account bonus.",
+      });
+    }
+
+    const ai = await analyzeItemWithGemini(item, env);
+    const badge = String(ai?.reward_badge || "");
+    const rewardValue = Number(ai?.reward_value || 0) || 0;
+    const estMinutes = Math.max(1, parseInt(ai?.est_minutes || 2, 10) || 2);
+    const summaryText = String(ai?.summary || "");
+    const tldrRaw = summaryText.split("---DETAILS---")[0].trim();
+    const lines = tldrRaw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    let catchLine = "";
+    const bodyLines = [];
+    for (const line of lines) {
+      if (/^catch\s*:/i.test(line)) catchLine = line.replace(/^catch\s*:\s*/i, "").trim();
+      else bodyLines.push(line);
+    }
+
+    let verdict = "CAUTION";
+    if (!ai || ai.tier === "DROP" || badge.startsWith("🔴")) {
+      verdict = "TRAP";
+    } else if (badge.startsWith("⚪")) {
+      verdict = "CAUTION";
+    } else if (badge.startsWith("🟢")) {
+      verdict = "SAFE";
+    }
+
+    const isSafe = verdict === "SAFE";
+    let safeUrl = "";
+    if (isSafe && isUrl) {
+      const cleanUrl = stripTrackingParams(item.link) || item.link;
+      const deepLink = matchAffiliateDeepLink(cleanUrl);
+      safeUrl = deepLink || cleanUrl;
+
+      // SAFE이면서 유효한 URL인 경우 events_global에 active로 자동 저장
+      const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
+      const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+      if (serviceKey) {
+        const finalTier = deepLink ? "TIER_2_GPT" : (ai.tier && ai.tier !== "DROP" ? ai.tier : "TIER_3_TRAFFIC");
+        const allowedCategories = ["Top Sign-Up ($10+)", "1-Min Tasks", "100% Freebies", "PayPal / Instant", "Hot Deals"];
+        const safeCategory = allowedCategories.includes(ai.category) ? ai.category : "Hot Deals";
+        await fetch(`${supabaseUrl}/rest/v1/events_global`, {
+          method: "POST",
+          headers: {
+            apikey: serviceKey,
+            Authorization: `Bearer ${serviceKey}`,
+            "Content-Type": "application/json",
+            Prefer: "return=minimal",
+          },
+          body: JSON.stringify({
+            category: safeCategory,
+            title: ai.title || item.title,
+            reward: ai.reward || badge || "Verified Deal",
+            summary: ai.summary || "",
+            referral_code: null,
+            end_date: ai.end_date || null,
+            url: safeUrl,
+            original_url: item.link,
+            tier: finalTier,
+            monetization_badge: TIER_BADGES[finalTier] || TIER_BADGES.TIER_3_TRAFFIC,
+            korean_summary: ai.korean_summary || "",
+            korean_operator_guide: ai.korean_operator_guide || "",
+            reward_value: rewardValue,
+            reward_badge: badge,
+            payout_method: ai.payout_method || "",
+            no_id_needed: Boolean(ai.no_id_needed),
+            is_pinned: false,
+            status: "active",
+          }),
+        }).catch(() => {});
+      }
+    }
+
+    return sendJson(200, {
+      ok: true,
+      verdict,
+      blocked: !isSafe,
+      safeUrl,
+      title: String(ai?.title || item.title).replace(/^\[(Global|US)\]\s*/i, ""),
+      reward_badge: badge || (isSafe ? "🟢 Clean Offer" : "🟡 Check Conditions"),
+      reward_value: rewardValue,
+      est_minutes: estMinutes,
+      catch_line: catchLine || (isSafe ? "" : "Verify hidden conditions before signing up."),
+      tldr: bodyLines.join("\n"),
+    });
+  } catch (err) {
+    return sendJson(500, { ok: false, error: err.message || String(err) });
+  }
+}
+
 async function handleMainSsr(request, env) {
   const reqUrl = new URL(request.url);
   const dealId = reqUrl.searchParams.get("deal");
@@ -918,7 +1074,19 @@ export default {
       return handleVote(request, env);
     }
 
+    if (url.pathname === "/api/scan") {
+      return handleLiveScan(request, env);
+    }
+
     if (url.pathname === "/api/run-crawl" && request.method === "POST") {
+      const adminToken = (env.ADMIN_TOKEN || "").trim();
+      if (adminToken) {
+        const authHeader = request.headers.get("Authorization") || "";
+        const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+        if (bearer !== adminToken) {
+          return sendJson(401, { ok: false, error: "Unauthorized" });
+        }
+      }
       const result = await runCrawlPipeline(env);
       return sendJson(result.ok ? 200 : 500, result);
     }
