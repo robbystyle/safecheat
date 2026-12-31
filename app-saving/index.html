@@ -537,35 +537,39 @@
       align-items: center;
       gap: 6px;
     }
-    .btn-vote {
-      background: transparent;
+    .btn-share {
+      background: var(--primary-soft);
       border: 1px solid var(--border);
-      color: var(--muted);
+      color: var(--primary);
       font-size: 0.78rem;
       font-weight: 700;
-      padding: 6px 10px;
+      padding: 6px 12px;
       border-radius: 9px;
       cursor: pointer;
-      min-height: 36px;
-      min-width: 54px;
+      min-height: 34px;
       touch-action: manipulation;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 4px;
+      white-space: nowrap;
     }
-    .btn-vote * {
-      pointer-events: none;
+    .search-box {
+      margin-bottom: 10px;
     }
-    .btn-vote.up-active {
-      border-color: var(--tier1);
-      background: var(--tier1-bg);
-      color: var(--tier1);
+    .search-input {
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 0.86rem;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      outline: none;
     }
-    .btn-vote.down-active {
-      border-color: var(--danger);
-      background: var(--danger-bg);
-      color: var(--danger);
+    .search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px var(--primary-soft);
     }
     .empty {
       text-align: center;
@@ -723,6 +727,10 @@
   </div>
 
   <div class="wrap">
+    <div class="search-box">
+      <input type="search" id="searchInput" class="search-input" placeholder="품목, 브랜드, 쇼핑몰 검색 (예: G마켓, 오메가3, 포인트)..." />
+    </div>
+
     <div class="filters" id="filters">
       <button class="chip active" data-cat="전체">전체</button>
       <button class="chip" data-cat="즉시 지급(포인트·쿠폰)">즉시 지급(포인트·쿠폰)</button>
@@ -756,7 +764,7 @@
         <button type="button" data-policy="privacy">개인정보처리방침</button>
         <button type="button" data-policy="contact">문의</button>
       </div>
-      <p id="contactLine" style="margin-top:8px;">문의 및 제보:tapifykit@gmail.com</p>
+      <p id="contactLine" style="margin-top:8px;">문의 및 제보: 준비 중</p>
     </footer>
   </div>
 
@@ -790,13 +798,13 @@
     const SUPABASE_ANON_KEY = "sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz";
     const STORAGE_HISTORY_KEY = "app_saving_history_v1";
     const STORAGE_SAVE_KEY = "app_saving_saved_ids_v1";
-    const STORAGE_VOTE_KEY = "app_saving_votes_v1";
     const BENEFIT_TIP_URL_1 = "https://link.coupang.com/a/jUEpC7FpOC";
 
     let allPosts = [];
     let currentCat = "전체";
     let currentSort = "tier";
     let hideDone = false;
+    let searchQuery = "";
     let benefitTipUrl1 = BENEFIT_TIP_URL_1;
     let contactEmail = "";
 
@@ -894,31 +902,8 @@
       } catch (_) {}
     }
 
-    function loadVoteMap() {
-      try {
-        const raw = localStorage.getItem(STORAGE_VOTE_KEY);
-        const parsed = JSON.parse(raw || "{}");
-        return parsed && typeof parsed === "object" ? parsed : {};
-      } catch (_) {
-        return {};
-      }
-    }
-
-    function saveVoteMap(map) {
-      try {
-        localStorage.setItem(STORAGE_VOTE_KEY, JSON.stringify(map));
-      } catch (_) {}
-    }
-
     function normalizePercentText(str) {
       return String(str || "").replace(/(\d+(?:\.\d+)?)\s*퍼센트/g, "$1%");
-    }
-
-    function isExpiredReported(ev) {
-      if (ev.is_pinned) return false;
-      const up = Number(ev.votes_working || 0);
-      const down = Number(ev.votes_expired || 0);
-      return down >= 10 && down > up * 2;
     }
 
     function todayDateStr() {
@@ -1118,53 +1103,28 @@
       ];
     }
 
-    async function toggleVote(postId, type) {
-      const idStr = String(postId);
-      const post = allPosts.find((p) => String(p.id) === idStr);
-      if (!post) return;
-      const voteMap = loadVoteMap();
-      const prevType = voteMap[idStr] || "";
-
-      // 낙관적 UI 업데이트 (한 게시글당 up/down 최대 1개만 선택 가능)
-      let up = Math.max(0, Number(post.votes_working || 0));
-      let down = Math.max(0, Number(post.votes_expired || 0));
-      if (prevType === type) {
-        if (type === "up") up = Math.max(0, up - 1);
-        else down = Math.max(0, down - 1);
-        delete voteMap[idStr];
-      } else {
-        if (prevType === "up") up = Math.max(0, up - 1);
-        if (prevType === "down") down = Math.max(0, down - 1);
-        if (type === "up") up += 1;
-        else down += 1;
-        voteMap[idStr] = type;
-      }
-      post.votes_working = up;
-      post.votes_expired = down;
-      saveVoteMap(voteMap);
-      renderPosts();
-
+    async function copyShareText(post) {
+      const content = parsePostContent(post);
+      const title = normalizePercentText(post.title || "");
+      const text = `[딜스캐너 판독] ${title}\n• 혜택: ${content.benefitSummary}\n• 숨은 조건: ${content.catchNote}\n• 바로 확인: ${location.origin}`;
       try {
-        const resp = await fetch("/api/vote", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: idStr, type, prevType }),
-        });
-        if (!resp.ok) return;
-        const data = await resp.json();
-        if (
-          data &&
-          data.ok &&
-          typeof data.votes_working === "number" &&
-          Number.isFinite(data.votes_working) &&
-          typeof data.votes_expired === "number" &&
-          Number.isFinite(data.votes_expired)
-        ) {
-          post.votes_working = Math.max(0, data.votes_working);
-          post.votes_expired = Math.max(0, data.votes_expired);
-          renderPosts();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
         }
-      } catch (_) {}
+        showToast("판독 결과가 복사되었습니다. 단톡방에 붙여넣기 하세요!");
+      } catch (_) {
+        showToast("복사에 실패했습니다. 다시 시도해 주세요.");
+      }
     }
 
     function renderPosts() {
@@ -1172,20 +1132,22 @@
       const history = loadHistory();
       const doneSet = new Set(history.map((it) => String(it.id)));
       const savedSet = loadSavedSet();
-      const voteMap = loadVoteMap();
+      const q = String(searchQuery || "").trim().toLowerCase();
 
       let filtered = allPosts.filter((p) => {
         if (hideDone && doneSet.has(String(p.id))) return false;
-        if (currentCat === "저장함") return savedSet.has(String(p.id)) || savedSet.has(p.id);
-        if (currentCat === "전체") return true;
-        return p.category === currentCat;
+        if (currentCat === "저장함" && !(savedSet.has(String(p.id)) || savedSet.has(p.id))) return false;
+        if (currentCat !== "전체" && currentCat !== "저장함" && p.category !== currentCat) return false;
+        if (q) {
+          const content = parsePostContent(p);
+          const haystack = `${p.title || ""} ${content.benefitSummary || ""} ${content.howToDo || ""} ${content.catchNote || ""}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
       });
 
       filtered = [...filtered].sort((a, b) => {
         if (Boolean(a.is_pinned) !== Boolean(b.is_pinned)) return a.is_pinned ? -1 : 1;
-        const aExp = isExpiredReported(a);
-        const bExp = isExpiredReported(b);
-        if (aExp !== bExp) return aExp ? 1 : -1;
         if (currentSort === "tier") {
           const aWorth = Number(parsePostContent(a).realWorth || 0);
           const bWorth = Number(parsePostContent(b).realWorth || 0);
@@ -1207,14 +1169,10 @@
         const isDone = doneSet.has(String(ev.id));
         const isSaved = savedSet.has(String(ev.id)) || savedSet.has(ev.id);
         const isOld = !ev.is_pinned && isOlderThan7Days(ev.published_at);
-        const isExpRep = isExpiredReported(ev);
-        const myVote = voteMap[String(ev.id)] || "";
         const freshLabel = formatElapsedLabel(ev.published_at);
         const isTier1 = ev.tier === "TIER_1" && Boolean(ev.affiliate_url);
         const content = parsePostContent(ev);
-        const trapMeta = isExpRep
-          ? { cls: "trap", text: "⚠️ 조건 변경·조기 종료 제보 다수 (참여 전 확인)" }
-          : getTrapStripMeta(content.trapLevel);
+        const trapMeta = getTrapStripMeta(content.trapLevel);
         const showCoupangTip = shouldShowCoupangTip(ev, content);
         const showCalendarBtn = SUBSCRIPTION_KEYWORD_REGEX.test(`${ev.title || ""} ${content.catchNote || ""}`);
         const ctaLabel = isTier1 ? "제휴몰 특가 바로가기 ↗" : "원문 혜택 확인하기 ↗";
@@ -1285,11 +1243,8 @@
                 </button>
               </div>
               <div class="footer-right">
-                <button class="btn-vote ${myVote === "up" ? "up-active" : ""}" data-vote-id="${escapeHtml(ev.id)}" data-vote-type="up">
-                  <span>👍</span><span>${Number(ev.votes_working || 0)}</span>
-                </button>
-                <button class="btn-vote ${myVote === "down" ? "down-active" : ""}" data-vote-id="${escapeHtml(ev.id)}" data-vote-type="down">
-                  <span>👎</span><span>${Number(ev.votes_expired || 0)}</span>
+                <button class="btn-share" type="button" data-share-id="${escapeHtml(ev.id)}">
+                  공유하기 📤
                 </button>
               </div>
             </div>
@@ -1359,6 +1314,11 @@
       renderPosts();
     });
 
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderPosts();
+    });
+
     document.getElementById("postList").addEventListener("click", (e) => {
       const doneBtn = e.target.closest("[data-done-id]");
       if (doneBtn) {
@@ -1376,9 +1336,10 @@
         renderPosts();
         return;
       }
-      const voteBtn = e.target.closest("[data-vote-id]");
-      if (voteBtn) {
-        toggleVote(voteBtn.dataset.voteId, voteBtn.dataset.voteType);
+      const shareBtn = e.target.closest("[data-share-id]");
+      if (shareBtn) {
+        const post = allPosts.find((p) => String(p.id) === String(shareBtn.dataset.shareId));
+        if (post) copyShareText(post);
       }
     });
 
@@ -1414,7 +1375,7 @@
       },
       contact: {
         title: "문의",
-        body: `제휴·오류 제보·삭제 요청은 이메일(${contactEmail || "tapifykit@gmail.com"})로 연락해 주세요.`
+        body: `제휴·오류 제보·삭제 요청은 이메일(${contactEmail || "환경변수 CONTACT_EMAIL 설정 필요"})로 연락해 주세요.`
       }
     };
     document.querySelectorAll("[data-policy]").forEach((btn) => {
