@@ -42,8 +42,16 @@
     justify-content: space-between;
     align-items: center;
     gap: 8px;
+    flex-wrap: nowrap;
   }
-  .tracker-info { font-weight: 700; line-height: 1.35; }
+  .tracker-info {
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .tracker-info span { color: #fde047; }
   .btn-history {
     flex-shrink: 0;
@@ -157,6 +165,10 @@
   .scanner-title { font-size: 13.5px; font-weight: 800; color: #0f172a; }
   .scanner-sub { font-size: 11.5px; color: #64748b; }
   .scanner-row { display: flex; gap: 8px; }
+  @media (max-width: 420px) {
+    .scanner-row { flex-direction: column; }
+    .btn-scan { width: 100%; padding: 11px 14px; }
+  }
   .scanner-input-wrap {
     position: relative;
     flex: 1;
@@ -479,7 +491,7 @@
   <div class="tracker-bar">
     <div class="tracker-top-row">
       <div class="tracker-info" id="trackerDisplay">
-        Personal Tracker | Today: <span>$0.00</span> · Total: <span>$0.00</span>
+        Today: <span>$0.00</span> | Total: <span>$0.00</span>
       </div>
       <button type="button" class="btn-history" id="openHistoryBtn">📋 My History (0)</button>
     </div>
@@ -653,7 +665,7 @@
     const display = document.getElementById('trackerDisplay');
     const histBtn = document.getElementById('openHistoryBtn');
     if (display) {
-      display.innerHTML = `Personal Tracker | Today: <span>$${todaySum.toFixed(2)}</span> · Total: <span>$${totalSum.toFixed(2)}</span>`;
+      display.innerHTML = `Today: <span>$${todaySum.toFixed(2)}</span> | Total: <span>$${totalSum.toFixed(2)}</span>`;
     }
     if (histBtn) {
       histBtn.textContent = `📋 My History (${history.length})`;
@@ -705,9 +717,12 @@
     const badge = String(rewardBadge || '');
     const combined = `${badge} ${catchLine || ''} ${title || ''}`;
     const hardTrapHint = /\b(ssn|credit\s*card|credit\s*history|high\s*minimum\s*spend|deposit\s*required|auto-renew|trap\s*alert)\b/i.test(combined);
-    const sweepstakesHint = /\b(sweepstakes|giveaway|raffle)\b/i.test(combined);
+    const sweepstakesHint = /\b(sweepstakes|giveaway|raffle|contest)\b/i.test(combined);
     const trapHint = /(auto-renew|trap|trial|subscription|membership|cancel|min\s*spend|shipping\s*fee)/i.test(combined);
     if (badge.startsWith('🔴') || hardTrapHint) {
+      if (sweepstakesHint && /trap\s*alert/i.test(badge)) {
+        return { cls: 'scan-trap', label: '🔴 Sweepstakes · Read Catch First', isTrap: true, isWarn: false };
+      }
       return { cls: 'scan-trap', label: '🔴 Trap Alert · Read Catch First', isTrap: true, isWarn: false };
     }
     if (sweepstakesHint) {
@@ -834,8 +849,14 @@
     const feed = document.getElementById('feed');
     const history = loadHistory();
     const doneSet = new Set(history.map((h) => String(h.id)));
+    const todayStr = getTodayKey();
 
-    let list = [...eventsData];
+    // 만료 딜(end_date < today) 즉시 숨김
+    let list = eventsData.filter((ev) => {
+      if (!ev.end_date) return true;
+      return String(ev.end_date).slice(0, 10) >= todayStr;
+    });
+
     if (selectedCat !== 'All') {
       list = list.filter((ev) => {
         if (selectedCat === 'Top Sign-Up ($10+)') {
@@ -850,11 +871,11 @@
     }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
-      list = list.filter((ev) => {
-        const hay = `${ev.title || ''} ${ev.summary || ''} ${ev.reward_badge || ''}`.toLowerCase();
-        return hay.includes(q);
-      });
-    }
+    const TIER_RANK = {
+      TIER_1_DIRECT: 3,
+      TIER_2_GPT: 2,
+      TIER_3_TRAFFIC: 1,
+    };
 
     list.sort((a, b) => {
       // is_pinned: true 상시 오퍼는 Top Tier와 Newest 정렬 모두에서 항상 최상단 고정
@@ -863,9 +884,9 @@
       if (aPinned !== bPinned) return bPinned - aPinned;
 
       if (sortMode === 'featured') {
-        const aTop = a.tier === 'TIER_1_DIRECT' ? 1 : 0;
-        const bTop = b.tier === 'TIER_1_DIRECT' ? 1 : 0;
-        if (aTop !== bTop) return bTop - aTop;
+        const aRank = TIER_RANK[a.tier] || 0;
+        const bRank = TIER_RANK[b.tier] || 0;
+        if (aRank !== bRank) return bRank - aRank;
         const aVal = Number(a.reward_value || 0);
         const bVal = Number(b.reward_value || 0);
         if (aVal !== bVal) return bVal - aVal;
@@ -979,7 +1000,7 @@
 
       const verdict = String(data.verdict || 'CAUTION').toUpperCase();
       const isSafe = verdict === 'SAFE' && !data.blocked;
-      const isNeutral = verdict === 'SKIP' || verdict === 'NOT_A_DEAL';
+      const isNeutral = verdict === 'SKIP' || verdict === 'NOT_A_DEAL' || verdict === 'BLOCKED_BY_SITE';
 
       let stripCls = 'scan-warn';
       let stripText = '🟡 Check Conditions · Link Blocked';
@@ -995,6 +1016,9 @@
       } else if (verdict === 'NOT_A_DEAL') {
         stripCls = 'scan-neutral';
         stripText = 'ℹ️ Not a Deal or Promo';
+      } else if (verdict === 'BLOCKED_BY_SITE') {
+        stripCls = 'scan-neutral';
+        stripText = '🔒 Site Blocked Auto-Scan';
       } else if (verdict === 'INVALID') {
         stripCls = 'scan-trap';
         stripText = '❌ Invalid or Unreachable URL';
@@ -1017,9 +1041,11 @@
         ${data.catch_line ? `<div class="trap-box ${verdict === 'TRAP' ? '' : 'is-warn'}">🔍 Catch: ${escapeHtml(data.catch_line)}</div>` : ''}
         ${isSafe && data.safeUrl
           ? `<a href="${escapeHtml(data.safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-claim">Go to Verified Offer ↗</a>`
-          : (showTrapWarning
-              ? `<div class="expired-notice">🛑 Direct link hidden for your protection due to detected conditions or traps.</div>${renderTipBoxHtml('💡 Alternative Reward:')}`
-              : '')
+          : (verdict === 'BLOCKED_BY_SITE'
+              ? `<div class="local-note">📋 Tip: Open the deal page, copy the promo description or fine print, and paste the text above for an accurate trap check.</div>`
+              : (showTrapWarning
+                  ? `<div class="expired-notice">🛑 Direct link hidden for your protection due to detected conditions or traps.</div>${renderTipBoxHtml('💡 Alternative Reward:')}`
+                  : ''))
         }
       `;
 
