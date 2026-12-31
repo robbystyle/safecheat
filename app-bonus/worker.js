@@ -1077,11 +1077,6 @@ async function runCrawlPipeline(env) {
         safeCategory = "Top Sign-Up ($10+)";
       }
 
-      // 6) 전 카테고리 공통: 중복 리다이렉트 추적 최적화 -> 트래킹 파라미터 제거 -> 중복 검사 -> 제휴 매칭
-      const candidateUrl = extractedUrl || item.link;
-      let isDirectAffiliate = false;
-      try {
-        isDirectAffiliate = isAffiliateDomainHost(new URL(candidateUrl).hostname);
       // [최적화 3] 불필요한 중복 리다이렉트 추적(resolveFinalUrl) 제거
       // fetchSourceArticleAndUrl에서 이미 추출된 candidateUrl에 바로 파라미터 제거 및 제휴 매칭 적용
       const candidateUrl = extractedUrl || item.link;
