@@ -119,6 +119,7 @@
   .scan-clean { background: #dcfce7; color: #166534; }
   .scan-warn { background: #fef9c3; color: #854d0e; }
   .scan-trap { background: #fee2e2; color: #991b1b; }
+  .scan-neutral { background: #f1f5f9; color: #475569; }
 
   .dead-deal-banner {
     background: #fef2f2;
@@ -156,16 +157,40 @@
   .scanner-title { font-size: 13.5px; font-weight: 800; color: #0f172a; }
   .scanner-sub { font-size: 11.5px; color: #64748b; }
   .scanner-row { display: flex; gap: 8px; }
-  .scanner-input {
+  .scanner-input-wrap {
+    position: relative;
     flex: 1;
     min-width: 0;
-    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+  }
+  .scanner-input {
+    width: 100%;
+    padding: 10px 32px 10px 12px;
     border: 1px solid #cbd5e1;
     border-radius: 10px;
     font-size: 13px;
     outline: none;
   }
   .scanner-input:focus { border-color: var(--primary); }
+  .btn-clear-scan {
+    display: none;
+    position: absolute;
+    right: 8px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: none;
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-clear-scan.show { display: inline-flex; }
   .btn-scan {
     flex-shrink: 0;
     background: var(--primary);
@@ -486,7 +511,10 @@
       <div class="scanner-sub">Paste promo text, fine print, or a deal URL to expose hidden catches &amp; real hourly value.</div>
     </div>
     <div class="scanner-row">
-      <input type="text" class="scanner-input" id="scanInput" placeholder="Paste ad text or promo URL (text gives best trap detection)..." />
+      <div class="scanner-input-wrap">
+        <input type="text" class="scanner-input" id="scanInput" placeholder="Paste ad text or promo URL (text gives best trap detection)..." />
+        <button type="button" class="btn-clear-scan" id="clearScanBtn" aria-label="Clear input">✕</button>
+      </div>
       <button type="button" class="btn-scan" id="scanBtn">Scan Deal</button>
     </div>
     <div class="scan-result-box" id="scanResultBox"></div>
@@ -949,17 +977,36 @@
         return;
       }
 
-      const isSafe = data.verdict === 'SAFE' && !data.blocked;
-      const stripCls = data.verdict === 'SAFE' ? 'scan-clean' : (data.verdict === 'TRAP' ? 'scan-trap' : 'scan-warn');
-      const stripText = data.verdict === 'SAFE'
-        ? '🟢 Verified Clean Offer'
-        : (data.verdict === 'TRAP' ? '🔴 Trap Alert · Link Blocked' : '🟡 Check Conditions · Link Blocked');
+      const verdict = String(data.verdict || 'CAUTION').toUpperCase();
+      const isSafe = verdict === 'SAFE' && !data.blocked;
+      const isNeutral = verdict === 'SKIP' || verdict === 'NOT_A_DEAL';
+
+      let stripCls = 'scan-warn';
+      let stripText = '🟡 Check Conditions · Link Blocked';
+      if (verdict === 'SAFE') {
+        stripCls = 'scan-clean';
+        stripText = '🟢 Verified Clean Offer';
+      } else if (verdict === 'TRAP') {
+        stripCls = 'scan-trap';
+        stripText = '🔴 Trap Alert · Link Blocked';
+      } else if (verdict === 'SKIP') {
+        stripCls = 'scan-neutral';
+        stripText = '⚪ Low Time Value · Skip Recommended';
+      } else if (verdict === 'NOT_A_DEAL') {
+        stripCls = 'scan-neutral';
+        stripText = 'ℹ️ Not a Deal or Promo';
+      } else if (verdict === 'INVALID') {
+        stripCls = 'scan-trap';
+        stripText = '❌ Invalid or Unreachable URL';
+      }
+
       const hourlyBadge = buildHourlyValueBadge(data.reward_value, data.est_minutes, `${data.reward_badge || ''} ${data.title || ''} ${data.tldr || ''}`);
+      const showTrapWarning = verdict === 'TRAP' || verdict === 'CAUTION';
 
       box.innerHTML = `
         <div class="scan-strip ${stripCls}">
           <span>${stripText}</span>
-          <span>Est. ${Number(data.est_minutes || 1)} min</span>
+          ${isNeutral || verdict === 'INVALID' ? '' : `<span>Est. ${Number(data.est_minutes || 1)} min</span>`}
         </div>
         <div class="badge-row">
           <span class="badge badge-reward">${escapeHtml(data.reward_badge || '')}</span>
@@ -967,10 +1014,12 @@
           ${hourlyBadge}
         </div>
         ${data.tldr ? `<div class="tldr-box">${escapeHtml(data.tldr)}</div>` : ''}
-        ${data.catch_line ? `<div class="trap-box ${data.verdict === 'TRAP' ? '' : 'is-warn'}">🔍 Catch: ${escapeHtml(data.catch_line)}</div>` : ''}
+        ${data.catch_line ? `<div class="trap-box ${verdict === 'TRAP' ? '' : 'is-warn'}">🔍 Catch: ${escapeHtml(data.catch_line)}</div>` : ''}
         ${isSafe && data.safeUrl
           ? `<a href="${escapeHtml(data.safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-claim">Go to Verified Offer ↗</a>`
-          : `<div class="expired-notice">🛑 Direct link hidden for your protection due to detected conditions or traps.</div>${renderTipBoxHtml('💡 Alternative Reward:')}`
+          : (showTrapWarning
+              ? `<div class="expired-notice">🛑 Direct link hidden for your protection due to detected conditions or traps.</div>${renderTipBoxHtml('💡 Alternative Reward:')}`
+              : '')
         }
       `;
 
@@ -1023,8 +1072,20 @@
       selectCategory(btn.dataset.cat);
     });
 
+    const scanInput = document.getElementById('scanInput');
+    const clearScanBtn = document.getElementById('clearScanBtn');
+    const syncClearBtn = () => {
+      clearScanBtn.classList.toggle('show', scanInput.value.length > 0);
+    };
+    scanInput.addEventListener('input', syncClearBtn);
+    clearScanBtn.addEventListener('click', () => {
+      scanInput.value = '';
+      syncClearBtn();
+      scanInput.focus();
+    });
+
     document.getElementById('scanBtn').addEventListener('click', runLiveScan);
-    document.getElementById('scanInput').addEventListener('keydown', (e) => {
+    scanInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') runLiveScan();
     });
 
