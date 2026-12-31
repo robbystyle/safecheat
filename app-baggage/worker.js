@@ -21,19 +21,27 @@ export default {
       const canonicalPath = lang === 'en' ? '/' : `/${lang}/`;
       const canonicalUrl = `https://baggage.tapifykit.com${canonicalPath}`;
 
-      html = html.replace(/<html lang="[^"]*">/, `<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`);
+      // 1. 치명적 버그 수정: dir 속성 포함 정규식으로 교체
+      html = html.replace(/<html lang="[^"]*" dir="[^"]*">/, `<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`);
       html = html.replace(/<title>.*?<\/title>/, `<title>${escapeHtml(dict.meta_title)}</title>`);
       html = html.replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${escapeHtml(dict.meta_desc)}">`);
+      
+      // 2. og:title, og:description SSR 치환 추가
+      html = html.replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${escapeHtml(dict.meta_title)}">`);
+      html = html.replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${escapeHtml(dict.meta_desc)}">`);
       html = html.replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${canonicalUrl}">`);
       html = html.replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${canonicalUrl}">`);
       html = html.replace(/data-active-lang="[^"]*"/, `data-active-lang="${lang}"`);
 
+      // data-i18n 속성 SSR 치환 (프리셋 버튼 포함)
       html = html.replace(/data-i18n="([^"]+)">([^<]*)</g, (match, key) => {
         const val = dict[key];
         return val ? `data-i18n="${key}">${escapeHtml(val)}<` : match;
       });
 
-      if (lang === 'en' && !firstSeg) {
+      // 루트('/') 접근 시 브라우저 언어 감지 -> suggestBar 데이터 주입
+      let isRootEnglish = (lang === 'en' && !firstSeg);
+      if (isRootEnglish) {
         const acceptLang = request.headers.get('Accept-Language') || '';
         const matched = SUPPORTED_LANGS.find(code => acceptLang.toLowerCase().includes(code));
         if (matched) {
@@ -42,13 +50,20 @@ export default {
         }
       }
 
-      return new Response(html, {
-        headers: {
-          'Content-Type': 'text/html; charset=UTF-8',
-          'Cache-Control': 'private, no-cache, max-age=0',
-          'Vary': 'Accept-Language'
-        }
-      });
+      // 3. Cache-Control 개선: 다국어 경로는 CDN 캐시 활성화, 루트('/')는 Accept-Language 기반 Vary 유지
+      const cacheControl = isRootEnglish
+        ? 'private, max-age=0, must-revalidate'
+        : 'public, max-age=3600, s-maxage=86400';
+
+      const headers = {
+        'Content-Type': 'text/html; charset=UTF-8',
+        'Cache-Control': cacheControl
+      };
+      if (isRootEnglish) {
+        headers['Vary'] = 'Accept-Language';
+      }
+
+      return new Response(html, { headers });
     } catch (err) {
       return new Response(`Worker Error: ${err.message}`, { status: 500 });
     }
