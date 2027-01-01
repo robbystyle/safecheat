@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://saving.tapifykit.com/sitemap.xml
