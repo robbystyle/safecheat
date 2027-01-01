@@ -10,8 +10,8 @@
 
 const MAX_DAILY_AUTO_POSTS = 8;
 const MAX_PER_MALL_PER_BATCH = 2;
-const MAX_RADAR_HITS_PER_RUN = 5;
-const MAX_CANDIDATES_PER_RUN = 10; // Cloudflare 50회 서브요청 방어용 배치 상한
+const MAX_RADAR_HITS_PER_RUN = 2;
+const MAX_CANDIDATES_PER_RUN = 5; // Cloudflare 50회 서브요청 방어용 배치 상한
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
