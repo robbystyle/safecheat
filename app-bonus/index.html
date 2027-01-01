@@ -928,8 +928,8 @@
     if (selectedCat !== 'All') {
       list = list.filter((ev) => {
         if (selectedCat === 'Top Sign-Up ($10+)') {
-          // 티어 제한 해제: 공식 가입 보너스(카테고리 일치) 또는 $10+ 오퍼 모두 노출
-          return (ev.category || '') === 'Top Sign-Up ($10+)' || Number(ev.reward_value || 0) >= 10;
+          // 유료 구매 딜(Hot Deals)은 reward_value가 $10 이상이더라도 제외
+          return (ev.category || '') === 'Top Sign-Up ($10+)' || ((ev.category || '') !== 'Hot Deals' && Number(ev.reward_value || 0) >= 10);
         }
         return (ev.category || '') === selectedCat;
       });
@@ -984,13 +984,22 @@
       const cleanTitle = String(ev.title || '').replace(/^\[(Global|US)\]\s*/i, '');
       const rewardBadge = ev.reward_badge || (Number(ev.reward_value || 0) > 0 ? `+$${Number(ev.reward_value).toFixed(2)}` : ev.reward || 'Deal');
       const scanStatus = getScanStatus(rewardBadge, catchLine, ev.title);
+
+      // catchLine이 비어 있거나 None이면 숨기고, 노란/빨간불일 경우 reward_badge 조건 텍스트로 대체 표시
+      const normalizedCatch = String(catchLine || '').trim();
+      const isCatchEmptyOrNone = !normalizedCatch || /^(none|no\s+hidden\s+catch|n\/a|nil|-)\.?$/i.test(normalizedCatch);
+      const badgeConditionFallback = String(rewardBadge || '').replace(/^[🟢🟡🔴⚪]\s*/, '').split('·').pop().trim();
+      const displayCatchLine = isCatchEmptyOrNone
+        ? ((scanStatus.isWarn || scanStatus.isTrap) && badgeConditionFallback ? badgeConditionFallback : '')
+        : normalizedCatch;
+
       const hourlyBadge = buildHourlyValueBadge(ev.reward_value, estimateMinutesFromOffer(ev), `${rewardBadge} ${ev.title || ''} ${ev.summary || ''}`);
       const ageLabel = formatRelativeAge(ev.created_at);
       const needsCancelReminder = /\b(free\s*trial|auto-?renew|subscription|recurring\s*charge|cancel\s*anytime|cancel\s*before)\b/i.test(`${ev.title || ''} ${ev.summary || ''}`);
       const cancelDays = needsCancelReminder ? getCancelReminderDays(`${ev.title || ''} ${ev.summary || ''}`) : 6;
       const isOldHotDeal = !ev.is_pinned && ev.category === 'Hot Deals' && (Date.now() - (Date.parse(ev.created_at || 0) || Date.now()) > 7 * 24 * 60 * 60 * 1000);
       const showSaveExtraTip = (ev.tier === 'TIER_3_TRAFFIC' && ev.category === 'Hot Deals') || isNonDeeplinkUrl(targetUrl);
-      const shareText = `[DealScanner] ${cleanTitle}\n• ${(tldrBody.split('\n')[0] || rewardBadge)}\n• Catch: ${catchLine || 'None'}\n• Scan yours: ${location.origin}`;
+      const shareText = `[DealScanner] ${cleanTitle}\n• ${(tldrBody.split('\n')[0] || rewardBadge)}\n• Catch: ${displayCatchLine || 'None'}\n• Scan yours: ${location.origin}`;
 
       const card = document.createElement('article');
       card.className = `card ${isDone ? 'is-done' : ''}`;
@@ -1016,7 +1025,7 @@
           </div>
         ` : ''}
         ${tldrBody ? `<div class="tldr-box">${escapeHtml(tldrBody)}</div>` : ''}
-        ${catchLine ? `<div class="trap-box ${scanStatus.isTrap ? '' : 'is-warn'}">🔍 Trap Check: ${escapeHtml(catchLine)}</div>` : ''}
+        ${displayCatchLine ? `<div class="trap-box ${scanStatus.isTrap ? '' : 'is-warn'}">🔍 Trap Check: ${escapeHtml(displayCatchLine)}</div>` : ''}
         ${showSaveExtraTip ? renderTipBoxHtml('💡 Save Extra: Check') : ''}
         ${details ? `
           <button type="button" class="guide-toggle" data-guide-toggle="${escapeHtml(idStr)}">
@@ -1099,7 +1108,7 @@
 
       const hourlyBadge = buildHourlyValueBadge(data.reward_value, data.est_minutes, `${data.reward_badge || ''} ${data.title || ''} ${data.tldr || ''}`);
       const showTrapWarning = verdict === 'TRAP' || verdict === 'CAUTION';
-      const hideDuplicateBadgeRow = verdict === 'BLOCKED_BY_SITE' || verdict === 'SKIP';
+      const hideDuplicateBadgeRow = ['BLOCKED_BY_SITE', 'SKIP', 'NOT_A_DEAL', 'INVALID'].includes(verdict);
 
       const copyVerdictText = [
         `[DealScanner Verdict] ${stripText}`,
@@ -1149,10 +1158,6 @@
             copyVerdictBtn.textContent = '📋 Copy Verdict';
           }, 1600);
         });
-      }
-
-      if (isSafe && data.safeUrl) {
-        loadEvents();
       }
     } catch (_) {
       box.innerHTML = '<div class="trap-box">Network error during scan. Please try again.</div>';
