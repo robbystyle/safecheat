@@ -899,6 +899,22 @@ async function runCrawlPipeline(env) {
       const finalUrl = deepLink || cleanUrl;
       const discountScore = extractDiscountScore(ai.title || item.title, ai.reward || ai.reward_badge);
 
+      // 'Top Sign-Up ($10+)'가 아닌 경우 단순 메인 홈페이지(루트 도메인) 직행 URL은 즉시 DROP
+      if (safeCategory !== "Top Sign-Up ($10+)") {
+        try {
+          const parsedFinal = new URL(finalUrl);
+          const isRootPath = !parsedFinal.pathname || parsedFinal.pathname === "/";
+          const hasQuery = Array.from(parsedFinal.searchParams.keys()).length > 0;
+          if (isRootPath && !hasQuery) {
+            droppedCount += 1;
+            continue;
+          }
+        } catch (_) {
+          droppedCount += 1;
+          continue;
+        }
+      }
+
       const payload = {
         category: safeCategory,
         title: ai.title || `[US] ${item.title}`,
