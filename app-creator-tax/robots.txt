@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://creator-tax.tapifykit.com/sitemap.xml
