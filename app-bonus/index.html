@@ -1366,7 +1366,7 @@
           ` : ''}
 
           <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="cta ${scanStatus.isTrap || scanStatus.isWarn ? 'cta-warn' : 'cta-clean'}" data-claim-id="${escapeHtml(idStr)}" data-ref-code="${escapeHtml(refCode)}">
-            ${refCode ? 'COPY CODE &amp; CLAIM ↗' : (scanStatus.isTrap ? 'INSPECT TERMS (CAUTION) ↗' : 'CLAIM VERIFIED OFFER ↗')}
+            ${refCode ? 'COPY CODE &amp; CLAIM ↗' : (scanStatus.isTrap || scanStatus.isWarn ? 'INSPECT OFFER (CHECK TERMS) ↗' : 'CLAIM VERIFIED OFFER ↗')}
           </a>
 
           ${needsCancelReminder ? `
@@ -1706,7 +1706,7 @@
       },
       contact: {
         title: 'CONTACT US',
-        body: '<p>For partnership inquiries, deal corrections, or removal requests, please email us at:<br><strong style="color:#22d3ee;">contact@tapifykit.com</strong></p>',
+        body: '<p>For partnership inquiries, deal corrections, or removal requests, please email us at:<br><strong style="color:#22d3ee;">tapifykit@gmail.com</strong></p>',
       },
     };
     const infoModal = document.getElementById('infoModal');
