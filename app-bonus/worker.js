@@ -3,7 +3,7 @@
  * - SSR for index.html (Fast LCP + SEO)
  * - Scheduled Cron: RSS Feeds (Shopping + Travel + Digital/SW + Sign-Up/Rewards, round-robin)
  * - Auto-publish pipeline across ALL categories (Case A / B / C + Case C daily quota + expiry cleanup)
- * - Strict DROP for blocked/short articles, incomplete AI summaries, roundups, and aggregator fallbacks
+ * - Strict DROP for blocked/short articles, incomplete AI summaries, roundups, upcoming release lists, and aggregator fallbacks
  * - Code-level Traffic Light & Catch consistency enforcement (enforceTrafficLightConsistency)
  * - Social share link filtering & automatic unwrapping
  * - Vote Toggle API: POST /api/vote
@@ -47,7 +47,6 @@ const TRACKING_PARAMS = new Set([
   "ascsubtag", "affid", "irclickid", "irgwc", "awc", "cjevent", "ref", "ref_",
 ]);
 
-// 수집처, 소셜(linkedin.com 포함), 광고·트래킹·뉴스레터 도메인 차단 목록
 const AGGREGATOR_AND_SOCIAL_DOMAINS = [
   "slickdeals.net", "dealnews.com", "hip2save.com", "bradsdeals.com",
   "clarkdeals.com", "freebieshark.com", "moneysavingmom.com",
@@ -93,6 +92,8 @@ const TIER_BADGES = {
   TIER_2_GPT: "🟡 수익 가능 (기존 링크 재사용)",
   TIER_3_TRAFFIC: "⚪ 수익 없음 (트래픽·애드센스용)",
 };
+
+const NON_DEAL_SUMMARY_REGEX = /(not\s+a\s+direct\s+deal|informational\s+post|no\s+direct\s+discount|upcoming\s+product\s+releases)/i;
 
 function safeParseJsonResponse(rawText) {
   let text = String(rawText || "").trim();
@@ -704,7 +705,18 @@ async function analyzeItemWithGemini(item, env) {
   }
 
   const useOpenRouter = Boolean(openRouterKey);
-  const systemPrompt = `You are a strict consumer-defense fact-checker and monetization curator for "DealScanner", a global English web app that cuts through marketing hype ("Up to $100") and exposes hidden catches.
+  const systemPrompt = `If the article is merely news, an upcoming product release list ('Releasing January 2027', 'New Releases', 'Coming Soon'), a buying guide, or an informational roundup without an active discount, coupon, freebie, or sign-up bonus, you MUST set tier to 'DROP'.
+
+You are a strict consumer-defense fact-checker and monetization curator for "DealScanner", a global English web app that cuts through marketing hype ("Up to $100") and exposes hidden catches.
+
+Strict Rules for "reward_value" (numeric USD):
+- Record ONLY the guaranteed NET GAIN (USD number) after stripping away "Up to" hype.
+- For shopping discount deals, record ONLY the net discount savings (original price - discounted price), NOT the checkout price.
+- For offers where the required paid membership or purchase exceeds the bonus resulting in a NET LOSS (e.g., buy $65 membership to get $20 gift card), as well as sweepstakes, giveaways, or auto-renew traps, you MUST set "reward_value": 0.
+
+Strict Rules for "hype_claim" and "real_claim" (each 22 characters max, short punchy labels):
+- "hype_claim": The most attention-grabbing bait number or headline claim (e.g., "Up to $100", "Up to 70% OFF", "FREE 7-Day Trial", "$65 Plan + $20 Card").
+- "real_claim": The realistic net fact after checking conditions/costs (e.g., "$5.00 Guaranteed", "20% OFF Select Items", "$49.99/mo Auto-Renew", "Net -$45 Out-of-Pocket").
 
 Classify the post into one of:
 - "DROP": Discard if spam, expired, unrelated news/politics/listicle/roundup with no direct offer, OR if it mentions ANY US credit card / traditional bank account requirement (credit card, checking bonus, savings bonus, SSN, credit history, credit score, APR).
@@ -719,6 +731,8 @@ Return strictly valid JSON only:
   "category": "Top Sign-Up ($10+)" | "1-Min Tasks" | "100% Freebies" | "PayPal / Instant" | "Hot Deals",
   "reward": "",
   "reward_value": 0,
+  "hype_claim": "",
+  "real_claim": "",
   "reward_badge": "",
   "est_minutes": 1,
   "payout_method": "",
@@ -832,7 +846,6 @@ async function runCrawlPipeline(env) {
         continue;
       }
 
-      // 공식 상점·서비스 URL을 찾지 못해 수집처 게시글 링크로 fallback 해야 하는 경우 즉시 DROP
       if (!extractedUrl) {
         droppedCount += 1;
         continue;
@@ -844,12 +857,14 @@ async function runCrawlPipeline(env) {
 
       const badgeStr = String(ai?.reward_badge || "").trim();
       const isRoundupOrList = /\b(roundup|best\s*sellers?\s*list|top\s+\d+\s+deals?\s+of\s+the\s+(week|day|month))\b/i.test(`${item.title} ${ai?.title || ""}`);
+      const isNonDealSummary = NON_DEAL_SUMMARY_REGEX.test(`${ai?.title || ""} ${ai?.summary || ""}`);
       if (
         !ai ||
         ai.tier === "DROP" ||
         badgeStr.startsWith("⚪") ||
         /skip\s*recommended/i.test(badgeStr) ||
         isRoundupOrList ||
+        isNonDealSummary ||
         !hasValidStructuredSummary(ai.summary)
       ) {
         droppedCount += 1;
@@ -898,6 +913,8 @@ async function runCrawlPipeline(env) {
         korean_summary: ai.korean_summary || "",
         korean_operator_guide: ai.korean_operator_guide || "",
         reward_value: rewardValue,
+        hype_claim: String(ai.hype_claim || "").trim().slice(0, 28),
+        real_claim: String(ai.real_claim || "").trim().slice(0, 28),
         reward_badge: ai.reward_badge || "",
         payout_method: ai.payout_method || "",
         no_id_needed: Boolean(ai.no_id_needed),
@@ -1132,6 +1149,8 @@ async function handleLiveScan(request, env) {
           title: rawInput.slice(0, 120),
           reward_badge: "❌ Invalid or Unreachable URL",
           reward_value: 0,
+          hype_claim: "",
+          real_claim: "",
           est_minutes: 1,
           tldr: "Could not reach this website. Please check for typos or paste the promo text directly.",
           catch_line: "",
@@ -1147,6 +1166,8 @@ async function handleLiveScan(request, env) {
           title: parsedUrl.hostname,
           reward_badge: "🔒 Site Blocked Auto-Scan",
           reward_value: 0,
+          hype_claim: "",
+          real_claim: "",
           est_minutes: 1,
           tldr: "This site blocks automated bots from reading the page. Please copy and paste the deal text or terms directly into the scanner.",
           catch_line: "",
@@ -1166,6 +1187,8 @@ async function handleLiveScan(request, env) {
           title: item.title,
           reward_badge: "❌ Invalid or Unreachable URL",
           reward_value: 0,
+          hype_claim: "",
+          real_claim: "",
           est_minutes: 1,
           tldr: "Could not reach this website. Please check for typos or paste the promo text directly.",
           catch_line: "",
@@ -1181,6 +1204,8 @@ async function handleLiveScan(request, env) {
           title: item.title,
           reward_badge: "🔒 Site Blocked Auto-Scan",
           reward_value: 0,
+          hype_claim: "",
+          real_claim: "",
           est_minutes: 1,
           tldr: "This site blocks automated bots from reading the page. Please copy and paste the deal text or terms directly into the scanner.",
           catch_line: "",
@@ -1208,6 +1233,8 @@ async function handleLiveScan(request, env) {
           title: "Not a Deal or Promo",
           reward_badge: "ℹ️ Not a Deal or Promo",
           reward_value: 0,
+          hype_claim: "",
+          real_claim: "",
           est_minutes: 1,
           tldr: "Please paste a valid promo description, discount offer, or terms text.",
           catch_line: "",
@@ -1224,6 +1251,8 @@ async function handleLiveScan(request, env) {
         title: item.title,
         reward_badge: "🔴 Trap Alert · Restricted Financial Offer",
         reward_value: 0,
+        hype_claim: "Restricted Offer",
+        real_claim: "SSN / Credit Check",
         est_minutes: 10,
         catch_line: "US credit card or traditional bank account requirements detected (SSN/credit check).",
         tldr: "This offer appears to involve a credit card or bank account bonus.",
@@ -1240,6 +1269,8 @@ async function handleLiveScan(request, env) {
         title: String(item.title || "Not a Deal or Promo").slice(0, 120),
         reward_badge: "ℹ️ Not a Deal or Promo",
         reward_value: 0,
+        hype_claim: "",
+        real_claim: "",
         est_minutes: 1,
         tldr: "This page does not appear to be a deal, coupon, or sign-up bonus offer.",
         catch_line: "",
@@ -1290,7 +1321,6 @@ async function handleLiveScan(request, env) {
       safeUrl = deepLink || cleanUrl;
     }
 
-    // 사용자 개인 판독 전용 API: events_global 자동 게시 없음
     return sendJson(200, {
       ok: true,
       verdict,
@@ -1299,6 +1329,8 @@ async function handleLiveScan(request, env) {
       title: String(ai?.title || item.title).replace(/^\[(Global|US)\]\s*/i, ""),
       reward_badge: badge || (isSafe ? "🟢 Clean Offer" : (verdict === "SKIP" ? "⚪ Skip Recommended · Low Time Value" : "🟡 Check Conditions")),
       reward_value: rewardValue,
+      hype_claim: String(ai?.hype_claim || "").trim().slice(0, 28),
+      real_claim: String(ai?.real_claim || "").trim().slice(0, 28),
       est_minutes: estMinutes,
       catch_line: catchLine,
       tldr: bodyLines.join("\n"),
@@ -1334,7 +1366,7 @@ async function handleMainSsr(request, env) {
     }
 
     const resp = await fetch(
-      `${supabaseUrl}/rest/v1/events_global?select=id,title,summary,reward_badge,category,url,original_url,tier,is_pinned,created_at&status=in.(active,published)&or=(end_date.is.null,end_date.gte.${todayUtc})&order=is_pinned.desc.nullslast,created_at.desc&limit=6`,
+      `${supabaseUrl}/rest/v1/events_global?select=id,title,summary,reward_badge,hype_claim,real_claim,category,url,original_url,tier,is_pinned,created_at&status=in.(active,published)&or=(end_date.is.null,end_date.gte.${todayUtc})&order=is_pinned.desc.nullslast,created_at.desc&limit=6`,
       { headers: { apikey: apiKey, Authorization: `Bearer ${apiKey}` } }
     );
     if (resp.ok) {
