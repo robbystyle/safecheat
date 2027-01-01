@@ -23,6 +23,27 @@ const SCAN_RATE_MAX = 10;
 const scanRateMap = new Map();
 
 function checkScanRateLimit(ip) {
+  const key = ip || "unknown";
+  const now = Date.now();
+  const entry = scanRateMap.get(key);
+  if (!entry || now - entry.start > SCAN_RATE_WINDOW_MS) {
+    scanRateMap.set(key, { start: now, count: 1 });
+    if (scanRateMap.size > 5000) {
+      for (const [k, v] of scanRateMap.entries()) {
+        if (now - v.start > SCAN_RATE_WINDOW_MS) scanRateMap.delete(k);
+      }
+    }
+    return true;
+  }
+  if (entry.count >= SCAN_RATE_MAX) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+// 봇 차단 대형 쇼핑몰 감지 정규식
+
 // 봇 차단 대형 쇼핑몰 감지 정규식
 const BOT_BLOCKED_MALL_REGEX = /(coupang\.com|smartstore\.naver\.com|brand\.naver\.com|11st\.co\.kr|gmarket\.co\.kr|auction\.co\.kr|amazon\.com|aliexpress\.com|ssg\.com|lotteon\.com)/i;
 
