@@ -58,7 +58,7 @@ const AGGREGATOR_AND_SOCIAL_DOMAINS = [
   "9to5toys.com", "stacksocial.com", "ghacks.net",
   "hustlermoneyblog.com", "maximizingmoney.com",
   "facebook.com", "twitter.com", "x.com", "pinterest.com", "reddit.com",
-  "instagram.com", "tiktok.com", "youtube.com",
+  "instagram.com", "tiktok.com", "youtube.com", "linkedin.com",
   // 구글 분석·정책·리소스 오인 추출 차단
   "google.com", "google-analytics.com", "googletagmanager.com", "gstatic.com", "googleapis.com",
   // 광고·트래킹·제휴 리다이렉터·뉴스레터·댓글 위젯 차단
@@ -439,12 +439,33 @@ function pickBestExternalUrlFromHtml(html) {
       const u = new URL(raw);
       if (isExcludedMerchantHost(u.hostname)) continue;
       if (/\.(png|jpe?g|gif|webp|svg|css|js|ico|woff2?|ttf|pdf)(\?|$)/i.test(u.pathname)) continue;
+      // SNS 공유용 링크는 상점 URL 후보에서 제외
+      if (/(\/shareArticle|sharer\.php|\/sharer|intent\/tweet|\/share\?)/i.test(`${u.pathname}${u.search}`)) continue;
       candidates.push({ url: raw, isAffiliate: isAffiliateDomainHost(u.hostname) });
     } catch (_) {}
   }
   // AFFILIATE_RULES에 등록된 상점 도메인이 본문에 존재하면 다른 모든 외부 링크보다 최우선 선택
   const preferred = candidates.find((c) => c.isAffiliate);
   return preferred ? preferred.url : (candidates[0]?.url || "");
+}
+
+/**
+ * SNS 공유 링크(linkedin.com/shareArticle?url=..., facebook.com/sharer.php?u=...)에서
+ * 실제 목적지 URL을 추출합니다.
+ */
+function unwrapSocialShareUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    const pathAndSearch = `${u.pathname}${u.search}`;
+    if (!/(\/shareArticle|sharer\.php|\/sharer|intent\/tweet|\/share\?)/i.test(pathAndSearch)) {
+      return rawUrl;
+    }
+    const targetParam = u.searchParams.get("url") || u.searchParams.get("u") || u.searchParams.get("target") || "";
+    if (targetParam && /^https?:\/\//i.test(targetParam)) {
+      return targetParam;
+    }
+  } catch (_) {}
+  return rawUrl;
 }
 
 /**
@@ -718,15 +739,28 @@ function hasValidStructuredSummary(summaryText) {
 }
 
 /**
- * 상단 요약에 Catch: 줄이 없는 경우 자동으로 "Catch: None"을 보완합니다.
+ * 상단 요약에 Catch: 줄이 없는 경우:
+ * 1) 먼저 ---DETAILS--- 하단에 Catch: 줄이 있다면 하단에서 제거하고 상단으로 끌어올립니다.
+ * 2) 하단에도 없는 경우에만 "Catch: None"을 보완합니다.
  */
 function ensureCatchLineInSummary(summaryText) {
   const text = String(summaryText || "");
   if (!text.includes("---DETAILS---")) return text;
   const parts = text.split("---DETAILS---");
   const topPart = parts[0].trim();
-  const bottomPart = parts.slice(1).join("---DETAILS---").trim();
+  let bottomPart = parts.slice(1).join("---DETAILS---").trim();
   if (/^catch\s*:/im.test(topPart)) return text;
+
+  const bottomCatchMatch = bottomPart.match(/^catch\s*:\s*(.+)$/im);
+  if (bottomCatchMatch) {
+    const movedCatchLine = `Catch: ${bottomCatchMatch[1].trim()}`;
+    bottomPart = bottomPart
+      .replace(/^catch\s*:\s*.+$/im, "")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+    return `${topPart}\n${movedCatchLine}\n---DETAILS---\n${bottomPart}`;
+  }
+
   return `${topPart}\nCatch: None\n---DETAILS---\n${bottomPart}`;
 }
 
@@ -1032,6 +1066,12 @@ async function runCrawlPipeline(env) {
         continue;
       }
 
+      // 공식 상점·서비스 URL을 찾지 못해 수집처 게시글 링크로 fallback 해야 하는 경우 DROP (중간 경유지 이동 차단)
+      if (!extractedUrl) {
+        droppedCount += 1;
+        continue;
+      }
+
       const enrichedItem = {
         ...item,
         description: articleText,
@@ -1078,9 +1118,8 @@ async function runCrawlPipeline(env) {
       }
 
       // [최적화 3] 불필요한 중복 리다이렉트 추적(resolveFinalUrl) 제거
-      // fetchSourceArticleAndUrl에서 이미 추출된 candidateUrl에 바로 파라미터 제거 및 제휴 매칭 적용
-      const candidateUrl = extractedUrl || item.link;
-      const cleanUrl = stripTrackingParams(candidateUrl) || candidateUrl;
+      // fetchSourceArticleAndUrl에서 이미 추출된 공식 상점/서비스 URL(extractedUrl)에 바로 파라미터 제거 및 제휴 매칭 적용
+      const cleanUrl = stripTrackingParams(extractedUrl) || extractedUrl;
 
       if (existingUrls.has(cleanUrl)) {
         droppedCount += 1;
@@ -1392,7 +1431,10 @@ async function handleLiveScan(request, env) {
     const rawInput = String(body.input || "").trim();
     if (!rawInput) return sendJson(400, { ok: false, error: "Please paste a promo URL or ad text." });
 
-    const standaloneUrl = normalizePossibleUrl(rawInput);
+    let standaloneUrl = normalizePossibleUrl(rawInput);
+    if (standaloneUrl) {
+      standaloneUrl = unwrapSocialShareUrl(standaloneUrl);
+    }
     const embeddedUrlMatch = !standaloneUrl ? rawInput.match(/https?:\/\/\S+/i) : null;
     const isUrl = Boolean(standaloneUrl);
 
@@ -1404,7 +1446,7 @@ async function handleLiveScan(request, env) {
     let item = {
       source: "User Live Scan",
       title: rawInput.slice(0, 140),
-      link: isUrl ? standaloneUrl : (embeddedUrlMatch ? embeddedUrlMatch[0] : ""),
+      link: isUrl ? standaloneUrl : (embeddedUrlMatch ? unwrapSocialShareUrl(embeddedUrlMatch[0]) : ""),
       description: isUrl ? "" : smartText,
     };
 
@@ -1479,7 +1521,7 @@ async function handleLiveScan(request, env) {
       item.description = fetched.bodyText;
     } else if (embeddedUrlMatch) {
       // "홍보 문구 + URL" 혼합 입력: 백그라운드로 본문을 읽어와 텍스트와 결합
-      const embeddedUrl = embeddedUrlMatch[0];
+      const embeddedUrl = unwrapSocialShareUrl(embeddedUrlMatch[0]);
       if (!isBlockedMerchantDomain(embeddedUrl)) {
         const fetched = await fetchUrlFullText(embeddedUrl);
         if (!fetched.unreachable && !fetched.blockedBySite && fetched.bodyText) {
@@ -1575,7 +1617,7 @@ async function handleLiveScan(request, env) {
       verdict = catchLine ? "CAUTION" : "SAFE";
     }
 
-    // 추첨 포함 시 절대 SAFE 부여 및 DB 자동 저장 금지
+    // 추첨 포함 시 절대 SAFE 부여 금지
     const hasSweepstakesKeyword = /\b(Sweepstakes|Giveaway|Raffle|Contest)\b/i.test(combinedText);
     if (hasSweepstakesKeyword && verdict === "SAFE") {
       verdict = "CAUTION";
@@ -1592,43 +1634,6 @@ async function handleLiveScan(request, env) {
       const cleanUrl = stripTrackingParams(item.link) || item.link;
       const deepLink = isNonDeeplinkUrl(cleanUrl) ? null : matchAffiliateDeepLink(cleanUrl);
       safeUrl = deepLink || cleanUrl;
-
-      const supabaseUrl = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim().replace(/\/$/, "");
-      const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
-      if (serviceKey) {
-        const finalTier = deepLink ? "TIER_2_GPT" : (isNonDeeplinkUrl(cleanUrl) ? "TIER_3_TRAFFIC" : (ai.tier && ai.tier !== "DROP" ? ai.tier : "TIER_3_TRAFFIC"));
-        const allowedCategories = ["Top Sign-Up ($10+)", "1-Min Tasks", "100% Freebies", "PayPal / Instant", "Hot Deals"];
-        const safeCategory = allowedCategories.includes(ai.category) ? ai.category : "Hot Deals";
-        await fetch(`${supabaseUrl}/rest/v1/events_global`, {
-          method: "POST",
-          headers: {
-            apikey: serviceKey,
-            Authorization: `Bearer ${serviceKey}`,
-            "Content-Type": "application/json",
-            Prefer: "return=minimal",
-          },
-          body: JSON.stringify({
-            category: safeCategory,
-            title: ai.title || item.title,
-            reward: ai.reward || badge || "Verified Deal",
-            summary: ai.summary || "",
-            referral_code: null,
-            end_date: ai.end_date || null,
-            url: safeUrl,
-            original_url: item.link,
-            tier: finalTier,
-            monetization_badge: TIER_BADGES[finalTier] || TIER_BADGES.TIER_3_TRAFFIC,
-            korean_summary: ai.korean_summary || "",
-            korean_operator_guide: ai.korean_operator_guide || "",
-            reward_value: rewardValue,
-            reward_badge: badge,
-            payout_method: ai.payout_method || "",
-            no_id_needed: Boolean(ai.no_id_needed),
-            is_pinned: false,
-            status: "active",
-          }),
-        }).catch(() => {});
-      }
     }
 
     return sendJson(200, {
