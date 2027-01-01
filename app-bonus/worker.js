@@ -53,6 +53,7 @@ const AGGREGATOR_AND_SOCIAL_DOMAINS = [
   "thepennyhoarder.com", "doctorofcredit.com",
   "secretflying.com", "theflightdeal.com", "travelpirates.com",
   "9to5toys.com", "stacksocial.com", "ghacks.net",
+  "9to5mac.com", "macrumors.com", "theverge.com", "engadget.com", "cnet.com", "zdnet.com", "tomshardware.com",
   "hustlermoneyblog.com", "maximizingmoney.com",
   "facebook.com", "twitter.com", "x.com", "pinterest.com", "reddit.com",
   "instagram.com", "tiktok.com", "youtube.com", "linkedin.com",
@@ -717,7 +718,8 @@ Strict Rules for "reward_value" (numeric USD):
 Strict Rules for "hype_claim" and "real_claim" (each 22 characters max, short punchy labels):
 - "hype_claim": The most attention-grabbing bait number or headline claim (e.g., "Up to $100", "Up to 70% OFF", "FREE 7-Day Trial", "$65 Plan + $20 Card").
 - "real_claim": The realistic net fact after checking conditions/costs (e.g., "$5.00 Guaranteed", "20% OFF Select Items", "$49.99/mo Auto-Renew", "Net -$45 Out-of-Pocket").
-
+- TITLE CLARITY: Never keep vague blog-style titles (e.g. "Something I Need, Something I Want", "Weekend Roundup"). Always rewrite "title" into a clear, specific deal headline stating the brand/store and exact offer (e.g. "Free $5 Tylenol Rapid Release Gels w/ $25 Grocery Purchase").
+- DIRECT MERCHANT STEPS: Never mention intermediary deal blogs or news sites (e.g. Money Saving Mom, Slickdeals, Hip2Save, 9to5Mac) in "steps" or "how_to_do". Step 1 must always instruct visiting the official merchant/offer page directly via the button below
 Classify the post into one of:
 - "DROP": Discard if spam, expired, unrelated news/politics/listicle/roundup with no direct offer, OR if it mentions ANY US credit card / traditional bank account requirement (credit card, checking bonus, savings bonus, SSN, credit history, credit score, APR).
 - "TIER_1_DIRECT": Official sign-up bonus, promo code, crypto/PayPal/Wise/global reward app, or referral promotion where the operator can join globally and share their own referral code/link.
