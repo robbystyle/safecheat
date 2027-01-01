@@ -1302,8 +1302,12 @@
       const rows = [];
       if (parsed.whatYouGet) rows.push(['OFFER', parsed.whatYouGet]);
       if (parsed.howToDo) rows.push(['ACTION', parsed.howToDo]);
-      if (ev.payout_method) rows.push(['PAYOUT', ev.payout_method]);
+      const isMeaningfulPayout = ev.payout_method && !/^(product|product discount|discount|n\/a|none)$/i.test(String(ev.payout_method).trim());
+      if (ev.category !== 'Hot Deals' && isMeaningfulPayout) {
+        rows.push(['PAYOUT VIA', ev.payout_method]);
+      }
       if (!rows.length) rows.push(['CATEGORY', ev.category || 'DEAL']);
+
 
       const shareText = `[DealScanner] ${cleanTitle}\n• ${parsed.whatYouGet || rewardBadge}\n• Catch: ${displayCatch || 'None'}\n• Scan yours: ${location.origin}`;
 
