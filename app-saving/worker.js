@@ -815,6 +815,9 @@ async function handleLiveScan(request, env) {
   // 3순위: 외부 AI 모두 실패 시에도 502 대신 휴리스틱 판독기로 정상 응답
   return Response.json(runHeuristicScan(rawInput, combinedText, blockedBySite));
 }
+function stripMarkdownCodeFence(text) {
+  return String(text || "").trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+}
 
 function buildGeminiPrompt(item, tier, isDeepLink = true) {
   const todayKst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
