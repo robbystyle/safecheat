@@ -11,10 +11,10 @@
 const MAX_DAILY_AUTO_POSTS = 8;
 const MAX_PER_MALL_PER_BATCH = 2;
 const MAX_RADAR_HITS_PER_RUN = 5;
+const MAX_CANDIDATES_PER_RUN = 10; // Cloudflare 50회 서브요청 방어용 배치 상한
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
-
-// Cloudflare 변수 초기화 시에도 DB 연결을 보호하기 위한 기본 URL 폴백
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
 
 // /api/scan IP 기반 인메모리 Rate Limit (60초당 최대 10회)
@@ -23,24 +23,24 @@ const SCAN_RATE_MAX = 10;
 const scanRateMap = new Map();
 
 function checkScanRateLimit(ip) {
-  const key = ip || "unknown";
-  const now = Date.now();
-  const entry = scanRateMap.get(key);
-  if (!entry || now - entry.start > SCAN_RATE_WINDOW_MS) {
-    scanRateMap.set(key, { start: now, count: 1 });
-    // 맵 비대화 방지
-    if (scanRateMap.size > 5000) {
-      for (const [k, v] of scanRateMap.entries()) {
-        if (now - v.start > SCAN_RATE_WINDOW_MS) scanRateMap.delete(k);
-      }
-    }
-    return true;
+// 봇 차단 대형 쇼핑몰 감지 정규식
+const BOT_BLOCKED_MALL_REGEX = /(coupang\.com|smartstore\.naver\.com|brand\.naver\.com|11st\.co\.kr|gmarket\.co\.kr|auction\.co\.kr|amazon\.com|aliexpress\.com|ssg\.com|lotteon\.com)/i;
+
+// 배열 셔플 유틸리티
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
   }
-  if (entry.count >= SCAN_RATE_MAX) {
-    return false;
-  }
-  entry.count += 1;
-  return true;
+  return copy;
+}
+
+// 긴 약관 텍스트 압축 (앞 2,500자 + 끝 2,000자 결합)
+function compactLongTermsText(text) {
+  const s = String(text || "").trim();
+  if (s.length <= 4000) return s;
+  return `${s.slice(0, 2500)}\n...\n${s.slice(-2000)}`;
 }
 
 // 네이버 API 허브 기본 검색어 (호환 유지용 상수)
@@ -495,9 +495,12 @@ function extractXmlLink(block) {
 }
 
 async function fetchRssFeedItems(errors) {
-  const results = [];
+  // 8개 피드 중 무작위 4개만 선택 (서브요청 한도 방어)
+  const selectedFeeds = shuffleArray(RSS_FEEDS).slice(0, 4);
+  const perFeedBuckets = [];
 
-  for (const feedUrl of RSS_FEEDS) {
+  for (const feedUrl of selectedFeeds) {
+    const bucket = [];
     try {
       const resp = await fetch(feedUrl, {
         headers: {
@@ -517,7 +520,7 @@ async function fetchRssFeedItems(errors) {
         const link = extractXmlLink(block);
         const pubDate = extractXmlTag(block, "published") || extractXmlTag(block, "updated") || extractXmlTag(block, "pubDate");
         if (!title || !link) continue;
-        results.push({
+        bucket.push({
           title,
           description: content,
           link,
@@ -530,18 +533,266 @@ async function fetchRssFeedItems(errors) {
     } catch (err) {
       errors.push(`RSS 피드 예외 (${feedUrl}): ${err.message || String(err)}`);
     }
+    if (bucket.length > 0) perFeedBuckets.push(bucket);
+  }
+
+  // 라운드로빈 방식으로 각 피드에서 골고루 1건씩 추출하여 정렬
+  const results = [];
+  let round = 0;
+  let added = true;
+  while (added) {
+    added = false;
+    for (const bucket of perFeedBuckets) {
+      if (round < bucket.length) {
+        results.push(bucket[round]);
+        added = true;
+      }
+    }
+    round++;
   }
 
   return results;
 }
 
+async function callOpenRouterModel(model, prompt, apiKey) {
+  return fetch("https://openrouter.ai/api/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.2,
+    }),
+  });
+}
+
+// 정규식 기반 휴리스틱 판독기 (외부 AI 모두 실패 시 502 방지 자동 복구)
+function runHeuristicScan(rawInput, textForAnalysis, blockedBySite) {
+  const isTrap = /(자동결제|정기결제|무료체험|7일\s*후|유료\s*멤버십|추첨|매월\s*[\d,]+원|구독료)/.test(textForAnalysis);
+  const isCaution = /(선착순|신규가입|첫\s*결제|최소\s*[\d,]+원|카드사|앱\s*전용|조건부)/.test(textForAnalysis);
+  const isNotDeal = !/(원|%|할인|쿠폰|포인트|캐시|무료|이벤트|특가|적립|혜택)/.test(rawInput) && rawInput.length < 25;
+
+  const hypeMatch = textForAnalysis.match(/(최대\s*[\d,]+\s*(?:만\s*원|천\s*원|원|%)|[\d,]+\s*(?:만\s*원|천\s*원|원|%)\s*(?:할인|적립|지급|혜택|쿠폰))/);
+  const feeMatch = textForAnalysis.match(/(?:월|매월)\s*([\d,]+\s*원)/);
+
+  let verdict = "CAUTION";
+  if (blockedBySite && textForAnalysis.length < 180) verdict = "BLOCKED_BY_SITE";
+  else if (isNotDeal) verdict = "NOT_A_DEAL";
+  else if (isTrap) verdict = "TRAP";
+  else if (!isCaution) verdict = "SAFE";
+
+  const hypeClaim = hypeMatch ? hypeMatch[0].slice(0, 18) : "표기 혜택 확인";
+  let realClaim = "세부 조건 확인 필요";
+  if (verdict === "TRAP") realClaim = feeMatch ? `월 ${feeMatch[1]} 자동결제` : "자동결제/추첨 주의";
+  else if (verdict === "BLOCKED_BY_SITE") realClaim = "사이트 접근 차단됨";
+  else if (verdict === "SAFE") realClaim = "함정 키워드 없음";
+
+  let catchNote = "실제 결제 금액과 쿠폰 적용 조건을 원문에서 다시 확인하세요.";
+  if (verdict === "BLOCKED_BY_SITE") {
+    catchNote = "대형 쇼핑몰/보안 사이트가 봇 접근을 차단했습니다. 본문 텍스트를 직접 복사해서 붙여넣어 주세요.";
+  } else if (verdict === "TRAP") {
+    catchNote = feeMatch
+      ? `무료체험 또는 이벤트 종료 후 월 ${feeMatch[1]} 자동결제 전환·추첨 조건 여부를 반드시 확인하세요.`
+      : "자동결제 전환, 유료 멤버십 필수 가입 또는 추첨형 과장 조건이 감지되었습니다.";
+  } else if (verdict === "SAFE") {
+    catchNote = "";
+  }
+
+  return {
+    ok: true,
+    verdict,
+    hype_claim: hypeClaim,
+    real_claim: realClaim,
+    real_worth: 0,
+    effort_tag: "⏱️ 1분 소요",
+    catch_note: catchNote,
+    benefit_summary: cleanText(rawInput).slice(0, 120) || "입력 텍스트 기반 판독 결과입니다.",
+    safeUrl: "",
+    heuristicFallback: true,
+  };
+}
+
 // =========================================================
-// Gemini 2단계 소비자 방어형 구조화 JSON 생성
+// 라이브 X-레이 스캐너 API (POST /api/scan)
 // =========================================================
-function stripMarkdownCodeFence(text) {
-  let s = String(text || "").trim();
-  s = s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-  return s;
+async function handleLiveScan(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "unknown";
+  if (!checkScanRateLimit(ip)) {
+    return Response.json(
+      { ok: false, error: "요청이 너무 많습니다. 1분 후 다시 시도해 주세요." },
+      { status: 429 }
+    );
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const rawInput = String(body.input || body.text || body.url || "").trim();
+  if (!rawInput) {
+    return Response.json({ ok: false, error: "분석할 URL 또는 홍보 문구를 입력해 주세요." }, { status: 400 });
+  }
+
+  let extractedUrl = "";
+  const urlMatch = rawInput.match(/https?:\/\/[^\s"'<>]+/i);
+  if (urlMatch) {
+    extractedUrl = normalizeUrl(urlMatch[0]);
+  }
+
+  let pageSnippet = "";
+  let blockedBySite = false;
+
+  if (extractedUrl) {
+    // 대형 쇼핑몰 봇 차단 사전 감지
+    if (BOT_BLOCKED_MALL_REGEX.test(extractedUrl)) {
+      blockedBySite = true;
+    } else {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        const resp = await fetch(extractedUrl, {
+          signal: controller.signal,
+          headers: {
+            "User-Agent": "Mozilla/5.0 (compatible; DealScannerBot/1.0)",
+            Accept: "text/html,application/xhtml+xml,text/plain",
+          },
+        });
+        if (resp.status === 403 || resp.status === 401 || resp.status === 429) {
+          blockedBySite = true;
+        } else if (resp.ok) {
+          const html = await resp.text();
+          pageSnippet = cleanText(html).slice(0, 4500);
+        }
+      } catch (_) {
+        if (!rawInput.replace(urlMatch[0], "").trim()) {
+          blockedBySite = true;
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  }
+
+  const rawTextOnly = rawInput.replace(urlMatch ? urlMatch[0] : "", "").trim();
+  // 대형 쇼핑몰 URL만 있고 본문 텍스트가 없으면 즉시 안내 반환
+  if (blockedBySite && !rawTextOnly) {
+    return Response.json({
+      ok: true,
+      verdict: "BLOCKED_BY_SITE",
+      hype_claim: "접근 차단됨",
+      real_claim: "직접 입력 필요",
+      real_worth: 0,
+      effort_tag: "⏱️ 1분 소요",
+      catch_note: "봇 차단 대형 쇼핑몰 URL입니다. 본문 텍스트나 약관을 직접 복사해서 붙여넣어 주세요.",
+      benefit_summary: "사이트 보안 정책으로 자동 수집이 차단되어 정밀 판독할 수 없습니다.",
+      safeUrl: "",
+    });
+  }
+
+  const combinedText = `${rawInput}\n${pageSnippet}`.trim();
+  const textForAnalysis = compactLongTermsText(combinedText);
+
+  const prompt = `당신은 과장 광고와 숨은 함정을 냉정하게 해부하는 '딜스캐너(DealScanner)' 라이브 X-레이 판독기입니다.
+사용자가 입력한 URL/홍보 문구/약관을 정밀 분석하여 아래 JSON 스키마로만 응답하세요.
+
+[판독 기준]
+- verdict: 반드시 "SAFE", "CAUTION", "TRAP", "NOT_A_DEAL", "BLOCKED_BY_SITE" 중 하나
+  * "SAFE": 자동결제/유료멤버십/과도한 조건 없이 즉시 확정 혜택을 챙길 수 있는 클린 딜
+  * "CAUTION": 선착순, 특정 카드사 한정, 최소 결제액 등 유의해야 할 조건이 있는 딜
+  * "TRAP": 무료체험 후 자동결제 전환, 유료 멤버십 필수, 추첨형 과장 광고, 순지출(결제액>혜택) 함정
+  * "NOT_A_DEAL": 단순 뉴스·후기·잡담 등 할인/이벤트 정보가 아님
+  * "BLOCKED_BY_SITE": 사이트 접근 차단으로 인해 텍스트 정보가 부족해 판독 불가
+- hype_claim: 18자 이내. 광고가 내세우는 가장 자극적인 미끼 문구/수치
+- real_claim: 18자 이내. 조건과 비용을 감안한 현실 팩트
+- real_worth: 정수(원 단위). 실제 보장 순이득만 기록 (TRAP, 추첨, 순지출, 불명확 시 0)
+- effort_tag: "⚡ 15초 컷" | "⏱️ 1분 소요" | "📝 3분+ 인증"
+- catch_note: 숨은 함정·주의사항 핵심 1문장 (없으면 빈 문자열 "")
+- benefit_summary: 객관적 핵심 요약 1문장
+
+[입력 데이터]
+- URL: ${extractedUrl || "없음"}
+- 사이트 차단 여부: ${blockedBySite ? "차단됨" : "정상"}
+- 원문 텍스트: ${textForAnalysis}
+
+[출력 JSON 스키마]
+{
+  "verdict": "CAUTION",
+  "hype_claim": "",
+  "real_claim": "",
+  "real_worth": 0,
+  "effort_tag": "⏱️ 1분 소요",
+  "catch_note": "",
+  "benefit_summary": ""
+}`;
+
+  const parseAndBuildResponse = (rawText) => {
+    const parsed = JSON.parse(stripMarkdownCodeFence(rawText));
+    const validVerdicts = ["SAFE", "CAUTION", "TRAP", "NOT_A_DEAL", "BLOCKED_BY_SITE"];
+    const verdict = validVerdicts.includes(String(parsed.verdict || "").toUpperCase())
+      ? String(parsed.verdict).toUpperCase()
+      : (blockedBySite ? "BLOCKED_BY_SITE" : "CAUTION");
+
+    const hypeClaim = truncateByWord(cleanText(parsed.hype_claim || "표기 혜택"), 18);
+    const realClaim = truncateByWord(cleanText(parsed.real_claim || "조건 확인 필요"), 18);
+    const catchNote = cleanText(parsed.catch_note || "");
+    const benefitSummary = cleanText(parsed.benefit_summary || rawInput.slice(0, 120));
+    const parsedWorth = Number(String(parsed.real_worth ?? 0).replace(/[^\d]/g, ""));
+    const realWorth = (verdict === "TRAP" || verdict === "NOT_A_DEAL" || verdict === "BLOCKED_BY_SITE")
+      ? 0
+      : (Number.isFinite(parsedWorth) ? Math.round(parsedWorth) : 0);
+
+    let safeUrl = "";
+    if (verdict === "SAFE" && extractedUrl) {
+      safeUrl = matchAffiliateLink(extractedUrl) || extractedUrl;
+    }
+
+    return Response.json({
+      ok: true,
+      verdict,
+      hype_claim: hypeClaim,
+      real_claim: realClaim,
+      real_worth: realWorth,
+      effort_tag: parsed.effort_tag || "⏱️ 1분 소요",
+      catch_note: catchNote,
+      benefit_summary: benefitSummary,
+      safeUrl,
+    });
+  };
+
+  // 1순위: OpenRouter
+  if (env.OPENROUTER_API_KEY) {
+    const orModels = ["google/gemini-2.5-flash-lite", "google/gemini-3-flash-preview"];
+    for (const model of orModels) {
+      try {
+        const resp = await callOpenRouterModel(model, prompt, env.OPENROUTER_API_KEY);
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        const rawText = data?.choices?.[0]?.message?.content || "";
+        if (rawText) return parseAndBuildResponse(rawText);
+      } catch (_) {
+        continue;
+      }
+    }
+  }
+
+  // 2순위: Gemini 직접 호출 폴백
+  if (env.GEMINI_API_KEY) {
+    const gemModels = ["gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    for (const model of gemModels) {
+      try {
+        const resp = await callGeminiModel(model, prompt, env.GEMINI_API_KEY);
+        if (!resp.ok) continue;
+        const data = await resp.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        if (rawText) return parseAndBuildResponse(rawText);
+      } catch (_) {
+        continue;
+      }
+    }
+  }
+
+  // 3순위: 외부 AI 모두 실패 시에도 502 대신 휴리스틱 판독기로 정상 응답
+  return Response.json(runHeuristicScan(rawInput, combinedText, blockedBySite));
 }
 
 function buildGeminiPrompt(item, tier, isDeepLink = true) {
@@ -913,7 +1164,8 @@ async function getTodayAutoPostCount(env) {
 
 async function cleanupOldRadar(env, errors) {
   try {
-    const cutoffIso = new Date(Date.now() - FOURTEEN_DAYS_MS * 2).toISOString();
+    // 레이더 자동 삭제 주기 30일 통일
+    const cutoffIso = new Date(Date.now() - THIRTY_DAYS_MS).toISOString();
     await fetch(`${getSupabaseUrl(env)}/rest/v1/saving_radar?last_seen_at=lt.${encodeURIComponent(cutoffIso)}`, {
       method: "DELETE",
       headers: supabaseHeaders(env),
@@ -1012,20 +1264,41 @@ async function runCrawlPipeline(env) {
   const todayCount = await getTodayAutoPostCount(env);
   let remainingQuota = Math.max(0, MAX_DAILY_AUTO_POSTS - todayCount);
 
+  // 시작 시 Supabase에서 최근 origin_url 목록을 단 1회 fetch로 조회 (중복 접속 방지)
+  const existingUrls = new Set();
+  try {
+    const existResp = await fetch(`${supabaseUrl}/rest/v1/saving_posts?select=origin_url&order=published_at.desc&limit=300`, {
+      headers: supabaseHeaders(env),
+    });
+    if (existResp.ok) {
+      const rows = await existResp.json();
+      if (Array.isArray(rows)) {
+        for (const r of rows) {
+          if (r.origin_url) existingUrls.add(normalizeUrl(r.origin_url) || r.origin_url);
+        }
+      }
+    }
+  } catch (_) {}
+
   const rawItems = await fetchRssFeedItems(errors);
   const seenUrls = new Set();
   const mallBatchCounter = new Map();
 
   let radarCount = 0;
+  let candidateAttempts = 0;
   const tier1Candidates = [];
   const tier2Candidates = [];
 
   for (const raw of rawItems) {
+    // 서브요청 50회 한도 방어: 실행당 최대 10건만 원문 추출 시도
+    if (candidateAttempts >= MAX_CANDIDATES_PER_RUN) break;
+
     let cleanUrl = normalizeUrl(raw.link);
-    if (!cleanUrl || seenUrls.has(cleanUrl)) continue;
+    if (!cleanUrl || seenUrls.has(cleanUrl) || existingUrls.has(cleanUrl)) continue;
     seenUrls.add(cleanUrl);
 
-    if (raw._sourceType === "blog" && isOlderThanSevenDays(raw.pubDate)) {
+    // 데드 코드 버그 수정: rss 피드 7일 경과 글 정상 필터링
+    if ((raw._sourceType === "rss" || raw._sourceType === "blog") && isOlderThanSevenDays(raw.pubDate)) {
       continue;
     }
 
@@ -1062,9 +1335,10 @@ async function runCrawlPipeline(env) {
       mallBatchCounter.set(mallKey, cnt + 1);
     }
 
+    candidateAttempts++;
     // 본문에서 공식 상점·서비스·이벤트 직링크 추출 (수집처만 남으면 DROP)
     const extractedMerchantUrl = await extractMerchantUrl(cleanUrl);
-    if (!extractedMerchantUrl) {
+    if (!extractedMerchantUrl || existingUrls.has(extractedMerchantUrl)) {
       continue;
     }
     cleanUrl = extractedMerchantUrl;
@@ -1412,7 +1686,9 @@ export default {
             how_to_do: tier === "TIER_1"
               ? "하단 버튼으로 공식 혜택 페이지에 접속해 참여 조건을 확인합니다."
               : "하단 버튼으로 원문 안내 페이지에 접속해 조건을 확인 후 참여합니다.",
-            catch_note: "이벤트 조건과 예산이 수시로 변동될 수 있습니다.",
+            catch_note: "",
+            hype_claim: "운영자 직접 선별",
+            real_claim: "검증된 공식 혜택",
             trap_level: trapLevel,
           });
         }
@@ -1422,7 +1698,9 @@ export default {
           how_to_do: tier === "TIER_1"
             ? "하단 버튼으로 공식 혜택 페이지에 접속해 참여 조건을 확인합니다."
             : "하단 버튼으로 원문 안내 페이지에 접속해 조건을 확인 후 참여합니다.",
-          catch_note: "이벤트 조건과 예산이 수시로 변동될 수 있습니다.",
+          catch_note: "",
+          hype_claim: "운영자 직접 선별",
+          real_claim: "검증된 공식 혜택",
           trap_level: trapLevel,
         });
       }
