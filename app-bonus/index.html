@@ -4,79 +4,325 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>DealScanner - Scam-Filtered Deals, Sign-Up Bonuses &amp; Real Value Scanner</title>
+<title>DealScanner - Security Audit Console &amp; Real Value Scanner</title>
 <meta name="description" content="Independent consumer-defense deal scanner. We strip away 'Up to $100' hype and expose hidden catches like min cashout thresholds, auto-renew traps, shipping fees, and membership limits.">
 <meta name="robots" content="index, follow">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root {
-    --primary: #2563eb;
-    --primary-dark: #1d4ed8;
-    --success: #16a34a;
-    --bg: #f4f6fb;
-    --card: #ffffff;
-    --text: #0f172a;
-    --sub: #64748b;
-    --border: #e2e8f0;
+    --bg: #070b12;
+    --paper: #121826;
+    --line: #1e293b;
+    --line2: #334155;
+    --cyan: #22d3ee;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --text: #f1f5f9;
+    --dim: #94a3b8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { background: var(--bg); color: var(--text); max-width: 520px; margin: 0 auto; min-height: 100vh; padding-bottom: 96px; }
-
-  .sticky-top-wrapper { position: sticky; top: 0; z-index: 100; background: var(--card); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }
-  header { padding: 13px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  header h1 { font-size: 19px; font-weight: 800; color: var(--primary); letter-spacing: -0.4px; }
-  .live-badge { font-size: 10.5px; background: #dcfce7; color: #15803d; padding: 4px 9px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
-
-  /* Daily & Total Tracked Rewards Bar + Goal Progress */
-  .tracker-bar {
-    padding: 10px 16px;
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-    color: #f8fafc;
-    font-size: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    background-image: radial-gradient(rgba(148,163,184,0.08) 1px, transparent 0);
+    background-size: 16px 16px;
+    color: var(--text);
+    font-family: var(--sans);
+    max-width: 520px;
+    margin: 0 auto;
+    min-height: 100vh;
+    padding-bottom: 92px;
   }
-  .tracker-top-row {
+
+  /* Hardware Bezel Header */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 99;
+    background: #0c121e;
+    border-bottom: 1px solid var(--line2);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  }
+  .head {
+    padding: 12px 14px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    flex-wrap: nowrap;
+    border-bottom: 1px solid var(--line);
   }
-  .tracker-info {
-    font-size: 11px;
+  .brand { display: flex; align-items: center; gap: 9px; font-family: var(--mono); }
+  .brand-box {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: rgba(34,211,238,0.12);
+    border: 1px solid rgba(34,211,238,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .brand h1 { font-size: 15px; font-weight: 800; color: #fff; letter-spacing: 0.4px; }
+  .brand small { display: block; font-size: 9px; color: var(--cyan); letter-spacing: 0.5px; }
+  .led {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: rgba(16,185,129,0.12);
+    border: 1px solid rgba(16,185,129,0.45);
+    font-family: var(--mono);
+    font-size: 10px;
     font-weight: 700;
-    line-height: 1.25;
+    color: #34d399;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
-  .tracker-info span { color: #fde047; }
-  .btn-history {
-    flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    border-radius: 8px;
-    padding: 6px 10px;
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+  }
+
+  /* Mechanical Split-Flap Scoreboard */
+  .flaps {
+    padding: 9px 14px;
+    background: #080c14;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .flap-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .flap-grp {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+  .flap-digits { display: inline-flex; align-items: center; gap: 1px; }
+  .tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 13px;
+    height: 21px;
+    padding: 0 2px;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 49%, #090d16 51%, #162032 100%);
+    border: 1px solid #334155;
+    border-radius: 3px;
+    font-weight: 800;
+    color: #fde047;
     font-size: 11px;
+    font-family: var(--mono);
+  }
+  .tile-sep { color: #fde047; font-weight: 800; padding: 0 1px; }
+  .btn-log {
+    flex-shrink: 0;
+    background: #1e293b;
+    color: #fff;
+    border: 1px solid #475569;
+    border-radius: 5px;
+    padding: 5px 9px;
+    font-family: var(--mono);
+    font-size: 10px;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
   }
-  .goal-wrap { display: flex; flex-direction: column; gap: 4px; }
-  .goal-meta { display: flex; justify-content: space-between; font-size: 10.5px; color: #cbd5e1; font-weight: 600; }
-  .goal-track { width: 100%; height: 6px; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; }
-  .goal-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #4ade80); border-radius: 999px; transition: width 0.35s ease; }
+  .mile { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 10px; color: var(--dim); }
+  .bar { flex: 1; height: 7px; background: #04070d; border: 1px solid var(--line); border-radius: 2px; padding: 1px; overflow: hidden; }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: repeating-linear-gradient(90deg, #22d3ee 0 6px, #05080f 6px 8px);
+    transition: width 0.35s ease;
+  }
 
-  .tabs { display: flex; gap: 7px; padding: 10px 14px; background: var(--card); overflow-x: auto; border-bottom: 1px solid var(--border); scrollbar-width: none; }
+  /* Tactile Switch Category Tabs */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px 14px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
   .tabs::-webkit-scrollbar { display: none; }
-  .tab { padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #f1f5f9; color: var(--sub); border: none; white-space: nowrap; cursor: pointer; }
-  .tab.active { background: var(--primary); color: #fff; }
+  .tab-switch {
+    padding: 6px 11px;
+    border-radius: 5px;
+    background: #131b2b;
+    border: 1px solid #263348;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .tab-switch.active {
+    color: #fff;
+    border-color: var(--cyan);
+    background: #0a2533;
+    box-shadow: 0 0 10px rgba(34,211,238,0.22);
+  }
 
+  /* X-Ray Scanner Bay */
+  .bay-wrap { padding: 12px 14px 4px; }
+  .bay {
+    background: linear-gradient(180deg, #111827, #0b101b);
+    border: 1px solid var(--line2);
+    border-radius: 8px;
+    padding: 11px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  }
+  .viewport {
+    position: relative;
+    min-height: 116px;
+    background: #04080f;
+    background-image:
+      linear-gradient(rgba(34,211,238,0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(34,211,238,0.07) 1px, transparent 1px);
+    background-size: 18px 18px;
+    border: 1px solid #1e3a4c;
+    border-radius: 6px;
+    padding: 12px;
+    margin-bottom: 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .vf { position: absolute; width: 12px; height: 12px; border-color: var(--cyan); border-style: solid; pointer-events: none; }
+  .tl { top: 7px; left: 7px; border-width: 2px 0 0 2px; }
+  .tr { top: 7px; right: 7px; border-width: 2px 2px 0 0; }
+  .bl { bottom: 7px; left: 7px; border-width: 0 0 2px 2px; }
+  .br { bottom: 7px; right: 7px; border-width: 0 2px 2px 0; }
+  .laser {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    box-shadow: 0 0 12px 2px rgba(34,211,238,0.65);
+    animation: sweep 3s infinite ease-in-out;
+    pointer-events: none;
+  }
+  .viewport.scanning .laser {
+    animation: sweepFast 0.7s infinite ease-in-out;
+    box-shadow: 0 0 18px 4px rgba(34,211,238,0.9);
+  }
+  .viewport.done .laser { display: none; }
+  @keyframes sweep { 0%,100% { top: 15%; } 50% { top: 82%; } }
+  @keyframes sweepFast { 0%,100% { top: 10%; } 50% { top: 88%; } }
+  .standby {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: rgba(34,211,238,0.92);
+    line-height: 1.55;
+  }
+  .in-row { display: flex; gap: 7px; }
+  .in-wrap { position: relative; flex: 1; display: flex; align-items: center; min-width: 0; }
+  .in-box {
+    width: 100%;
+    height: 38px;
+    padding: 0 30px 0 10px;
+    background: #05080f;
+    border: 1px solid var(--line2);
+    border-radius: 5px;
+    color: #fff;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    outline: none;
+  }
+  .in-box:focus { border-color: var(--cyan); }
+  .in-x {
+    display: none;
+    position: absolute;
+    right: 6px;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--line2);
+    border-radius: 4px;
+    background: #1e293b;
+    color: #cbd5e1;
+    font-size: 10px;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+  }
+  .in-x.show { display: inline-flex; }
+  .btn-scan {
+    height: 38px;
+    padding: 0 13px;
+    background: linear-gradient(180deg, #22d3ee, #0891b2);
+    color: #041017;
+    border: 1px solid #67e8f9;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-scan:disabled { opacity: 0.6; cursor: wait; }
+  .sub-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 6px; flex-wrap: wrap; }
+  .btn-trap-sample {
+    background: rgba(245,158,11,0.12);
+    border: 1px solid rgba(245,158,11,0.45);
+    color: #fbbf24;
+    border-radius: 4px;
+    padding: 4px 9px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-sub {
+    display: none;
+    background: #131b2b;
+    border: 1px solid var(--line2);
+    color: var(--dim);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-sub.show { display: inline-block; }
+  .btn-sub.copied { border-color: var(--green); color: #34d399; }
+
+  /* Search & Filter Console Bar */
+  .console-controls {
+    padding: 10px 14px 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .search-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    background: #0c121e;
+    border: 1px solid var(--line2);
+    border-radius: 5px;
+    color: #fff;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    outline: none;
+  }
+  .search-input:focus { border-color: var(--cyan); }
   .filter-bar {
-    padding: 12px 16px 2px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -87,328 +333,292 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12px;
+    font-family: var(--mono);
+    font-size: 10.5px;
     font-weight: 700;
-    color: #334155;
+    color: var(--dim);
     cursor: pointer;
-    background: #fff;
+    background: #0c121e;
     padding: 6px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
+    border-radius: 5px;
+    border: 1px solid var(--line2);
   }
-  .sort-toggle-group { display: inline-flex; background: #e2e8f0; padding: 3px; border-radius: 9px; gap: 2px; }
-  .sort-btn { border: none; background: transparent; color: #475569; font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 7px; cursor: pointer; }
-  .sort-btn.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .hide-completed-label input { accent-color: var(--cyan); }
+  .sort-toggle-group {
+    display: inline-flex;
+    background: #080c14;
+    border: 1px solid var(--line2);
+    padding: 2px;
+    border-radius: 5px;
+    gap: 2px;
+  }
+  .sort-btn {
+    border: none;
+    background: transparent;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 5px 9px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .sort-btn.active { background: #1e293b; color: var(--cyan); }
 
-  .feed { padding: 12px 16px; display: flex; flex-direction: column; gap: 14px; }
+  /* Feed & Receipt Cards */
+  .feed { padding: 18px 14px; display: flex; flex-direction: column; gap: 16px; }
+  .rail-sep {
+    height: 10px;
+    margin: 2px 0;
+    border-top: 1px solid #1e293b;
+    border-bottom: 1px solid #1e293b;
+    background: repeating-linear-gradient(90deg, #0b101b 0 12px, #1e293b 12px 15px);
+    border-radius: 2px;
+    opacity: 0.85;
+  }
   .card {
-    background: var(--card);
-    border-radius: 16px;
-    padding: 16px;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
-    border: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .card.is-done { opacity: 0.72; border-color: #86efac; background: #f0fdf4; }
-  .card.is-dead { opacity: 0.78; border-color: #fca5a5; }
-
-  /* DealScanner Status Strip */
-  .scan-strip {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 6px 10px;
-    border-radius: 8px;
-    font-size: 11px;
-    font-weight: 800;
-  }
-  .scan-clean { background: #dcfce7; color: #166534; }
-  .scan-warn { background: #fef9c3; color: #854d0e; }
-  .scan-trap { background: #fee2e2; color: #991b1b; }
-  .scan-neutral { background: #f1f5f9; color: #475569; }
-
-  .dead-deal-banner {
-    background: #fef2f2;
-    border: 1px solid #fca5a5;
-    color: #b91c1c;
-    font-size: 11.5px;
-    font-weight: 800;
-    padding: 7px 10px;
-    border-radius: 8px;
-  }
-
-  .badge-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .badge { font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
-  .badge-region { background: #e0f2fe; color: #0369a1; }
-  .badge-reward { background: #fef3c7; color: #b45309; }
-  .badge-payout { background: #dcfce7; color: #15803d; }
-  .badge-noid { background: #f3e8ff; color: #7e22ce; }
-  .badge-top { background: #fee2e2; color: #b91c1c; }
-  .badge-hourly { background: #dbeafe; color: #1e40af; }
-  .badge-hourly.is-low { background: #f1f5f9; color: #64748b; }
-  .badge-age { margin-left: auto; background: #f1f5f9; color: #475569; font-weight: 700; }
-
-  /* Live Scanner & Search */
-  .scanner-wrap { padding: 12px 16px 0; }
-  .scanner-card {
-    background: var(--card);
-    border: 1px solid #bfdbfe;
-    border-radius: 16px;
-    padding: 14px;
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.06);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .scanner-title { font-size: 13.5px; font-weight: 800; color: #0f172a; }
-  .scanner-sub { font-size: 11.5px; color: #64748b; }
-  .scanner-row { display: flex; gap: 8px; }
-  @media (max-width: 420px) {
-    .scanner-row { flex-direction: column; }
-    .btn-scan { width: 100%; padding: 11px 14px; }
-  }
-  .scanner-input-wrap {
     position: relative;
-    flex: 1;
-    min-width: 0;
+    background: var(--paper);
+    border-left: 1px solid #263145;
+    border-right: 1px solid #263145;
+    padding: 15px 14px;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    gap: 11px;
+    box-shadow: 0 12px 26px rgba(0,0,0,0.55);
   }
-  .scanner-input {
-    width: 100%;
-    padding: 10px 32px 10px 12px;
-    border: 1px solid #cbd5e1;
-    border-radius: 10px;
-    font-size: 13px;
-    outline: none;
-  }
-  .scanner-input:focus { border-color: var(--primary); }
-  .btn-clear-scan {
-    display: none;
+  .card::before, .card::after {
+    content: "";
     position: absolute;
-    right: 8px;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    border: none;
-    background: #e2e8f0;
-    color: #475569;
-    font-size: 11px;
-    font-weight: 800;
-    line-height: 1;
-    cursor: pointer;
-    align-items: center;
-    justify-content: center;
+    left: -1px;
+    right: -1px;
+    height: 7px;
+    background-size: 14px 7px;
+    background-repeat: repeat-x;
   }
-  .btn-clear-scan.show { display: inline-flex; }
-  .btn-scan {
-    flex-shrink: 0;
-    background: var(--primary);
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    padding: 10px 14px;
-    font-size: 12.5px;
-    font-weight: 800;
-    cursor: pointer;
+  .card::before {
+    top: -7px;
+    background-image:
+      linear-gradient(135deg, transparent 50%, var(--paper) 50%),
+      linear-gradient(225deg, transparent 50%, var(--paper) 50%);
+    background-position: 0 0, 7px 0;
+  }
+  .card::after {
+    bottom: -7px;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--paper) 50%),
+      linear-gradient(315deg, transparent 50%, var(--paper) 50%);
+    background-position: 0 0, 7px 0;
+  }
+  .card.is-done { opacity: 0.65; }
+
+  .c-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .serial { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--dim); }
+  .orb { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .orb-trap { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .orb-warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .orb-clean { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .orb-neutral { background: #64748b; }
+
+  .stamp {
+    padding: 3px 8px;
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: 0.6px;
+    transform: rotate(-3deg);
+    border: 1.5px solid;
     white-space: nowrap;
   }
-  .btn-scan:disabled { opacity: 0.65; cursor: wait; }
-  .scanner-helper-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .btn-sample-trap {
-    background: #fef2f2;
-    color: #b91c1c;
-    border: 1px solid #fecaca;
-    border-radius: 8px;
-    padding: 5px 10px;
-    font-size: 11px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .btn-sample-trap:hover { background: #fee2e2; }
-  .scan-result-box {
-    display: none;
-    border-top: 1px solid #e2e8f0;
-    padding-top: 10px;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .scan-result-box.open { display: flex; }
-  .scan-actions-row {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    padding-top: 2px;
-  }
-  .btn-copy-verdict {
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 6px 11px;
-    font-size: 11px;
-    font-weight: 800;
-    color: #334155;
-    cursor: pointer;
-  }
-  .btn-copy-verdict.copied {
-    border-color: #16a34a;
-    color: #16a34a;
-    background: #f0fdf4;
-  }
+  .st-trap { color: #f87171; border-color: var(--red); background: rgba(239,68,68,0.12); }
+  .st-warn { color: #fbbf24; border-color: var(--amber); background: rgba(245,158,11,0.12); }
+  .st-clean { color: #34d399; border-color: var(--green); background: rgba(16,185,129,0.12); }
+  .st-neutral { color: #cbd5e1; border-color: #64748b; background: rgba(100,116,139,0.15); }
 
-  .search-wrap { padding: 10px 16px 0; }
-  .search-input {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: #fff;
-    font-size: 12.5px;
-    outline: none;
-  }
-  .search-input:focus { border-color: var(--primary); }
-
-  .title { font-size: 16px; font-weight: 800; line-height: 1.38; color: var(--text); }
-  .tldr-box {
-    font-size: 12.5px;
-    color: #334155;
-    line-height: 1.5;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    padding: 10px 12px;
-    border-radius: 10px;
-    white-space: pre-line;
-  }
-  .trap-box {
-    font-size: 12px;
-    line-height: 1.48;
+  .tag-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  .tag {
+    font-family: var(--mono);
+    font-size: 9.5px;
     font-weight: 700;
-    color: #991b1b;
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    border-left: 4px solid #dc2626;
-    padding: 9px 11px;
-    border-radius: 8px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: #0b101b;
+    border: 1px solid #263348;
+    color: var(--dim);
   }
-  .trap-box.is-warn {
-    color: #854d0e;
-    background: #fefce8;
-    border-color: #fde047;
-    border-left-color: #eab308;
-  }
+  .tag-pin { color: #fde047; border-color: rgba(253,224,71,0.4); }
+  .tag-top { color: #f87171; border-color: rgba(248,113,113,0.4); }
+  .tag-region { color: var(--cyan); border-color: rgba(34,211,238,0.35); }
+  .tag-noid { color: #c084fc; border-color: rgba(192,132,252,0.35); }
 
-  /* Accordion Guide */
+  .c-title { font-size: 15.5px; font-weight: 800; line-height: 1.35; color: #fff; }
+
+  .meter { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .m-box {
+    background: #080c14;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 9px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    justify-content: center;
+  }
+  .m-lbl { font-family: var(--mono); font-size: 9px; font-weight: 700; color: var(--dim); letter-spacing: 0.4px; }
+  .m-hype { font-family: var(--mono); font-size: 15px; font-weight: 800; color: #64748b; text-decoration: line-through; }
+  .m-claim { font-family: var(--mono); font-size: 14px; font-weight: 800; color: #e2e8f0; }
+  .m-box.is-trap { border-color: rgba(239,68,68,0.55); background: linear-gradient(180deg, rgba(239,68,68,0.13), #080c14); }
+  .m-box.is-trap .m-real { color: #f87171; }
+  .m-box.is-warn { border-color: rgba(245,158,11,0.55); background: linear-gradient(180deg, rgba(245,158,11,0.12), #080c14); }
+  .m-box.is-warn .m-real { color: #fbbf24; }
+  .m-box.is-clean { border-color: rgba(16,185,129,0.55); background: linear-gradient(180deg, rgba(16,185,129,0.13), #080c14); }
+  .m-box.is-clean .m-real { color: #34d399; }
+  .m-real { font-family: var(--mono); font-size: 16.5px; font-weight: 900; color: #e2e8f0; }
+  .m-sub { font-family: var(--mono); font-size: 9.5px; color: var(--cyan); font-weight: 700; }
+
+  .r-row { display: flex; align-items: baseline; gap: 6px; font-size: 11.5px; }
+  .r-k { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--dim); flex-shrink: 0; }
+  .r-d { flex: 1; border-bottom: 1.5px dotted #475569; min-width: 12px; }
+  .r-v { color: #f1f5f9; font-weight: 600; text-align: right; max-width: 68%; word-break: break-word; }
+
+  .hazard { border-radius: 5px; overflow: hidden; border: 1px solid rgba(239,68,68,0.45); background: #1a0d12; }
+  .stripe { height: 6px; background: repeating-linear-gradient(45deg, #ef4444 0 8px, #18181b 8px 16px); }
+  .hazard.is-warn { border-color: rgba(245,158,11,0.45); background: #1c1608; }
+  .hazard.is-warn .stripe { background: repeating-linear-gradient(45deg, #f59e0b 0 8px, #18181b 8px 16px); }
+  .hazard.is-warn .h-txt { color: #fde68a; }
+  .h-txt { padding: 8px 10px; font-size: 11.5px; font-weight: 700; line-height: 1.45; color: #fca5a5; }
+
+  .cashback-tip {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: #bae6fd;
+    background: rgba(14,116,144,0.18);
+    border: 1px solid rgba(34,211,238,0.35);
+    border-radius: 5px;
+    padding: 7px 9px;
+  }
+  .cashback-tip a { color: var(--cyan); font-weight: 800; text-decoration: underline; }
+
+  .expired-notice {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: #fde68a;
+    background: rgba(245,158,11,0.12);
+    border: 1px solid rgba(245,158,11,0.35);
+    border-radius: 5px;
+    padding: 7px 9px;
+  }
+  .expired-notice a { color: #fbbf24; font-weight: 800; text-decoration: underline; cursor: pointer; }
+
   .guide-toggle {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: #334155;
-    font-size: 12px;
+    background: #0b101b;
+    border: 1px solid #263348;
+    color: var(--dim);
+    font-family: var(--mono);
+    font-size: 10.5px;
     font-weight: 700;
     padding: 7px 10px;
-    border-radius: 8px;
+    border-radius: 5px;
     cursor: pointer;
-    text-align: left;
     display: flex;
     justify-content: space-between;
     align-items: center;
   }
   .guide-content {
     display: none;
-    font-size: 12px;
+    font-size: 11.5px;
     line-height: 1.55;
-    color: #475569;
-    background: #f1f5f9;
-    padding: 10px 12px;
-    border-radius: 8px;
+    color: #cbd5e1;
+    background: #080c14;
+    border: 1px solid var(--line);
+    padding: 10px 11px;
+    border-radius: 5px;
     white-space: pre-line;
   }
   .guide-content.open { display: block; }
 
-  /* Primary Action CTA */
-  .btn-claim {
+  .cta {
     display: block;
     width: 100%;
-    padding: 12px;
-    border-radius: 10px;
-    font-size: 14px;
-    font-weight: 800;
+    padding: 11px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 900;
     text-align: center;
     text-decoration: none;
-    border: none;
-    background: var(--primary);
-    color: #fff;
     cursor: pointer;
+    border: 1px solid;
   }
-  .btn-claim.copied { background: var(--success); }
+  .cta-clean { background: linear-gradient(180deg, #10b981, #059669); color: #03150e; border-color: #6ee7b7; }
+  .cta-warn { background: #172033; color: #cbd5e1; border-color: var(--line2); }
+  .cta.copied { background: #065f46; color: #ecfdf5; border-color: #34d399; }
 
   .btn-cal-reminder {
     display: block;
     width: 100%;
     padding: 8px 10px;
-    border-radius: 8px;
-    font-size: 11.5px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 10.5px;
     font-weight: 800;
     text-align: center;
     text-decoration: none;
-    background: #fff7ed;
-    color: #c2410c;
-    border: 1px solid #fdba74;
+    background: rgba(245,158,11,0.12);
+    color: #fbbf24;
+    border: 1px solid rgba(245,158,11,0.45);
   }
 
-  /* Bottom Utility Row */
-  .card-footer-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    padding-top: 6px;
-    border-top: 1px solid #f1f5f9;
-  }
-  .btn-done {
-    background: #fff;
-    color: #334155;
-    border: 1px solid #cbd5e1;
-    border-radius: 8px;
+  .c-foot { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px dashed #263145; gap: 8px; }
+  .u-btn {
+    background: #0b101b;
+    border: 1px solid #263145;
+    color: var(--dim);
+    border-radius: 4px;
     padding: 6px 10px;
-    font-size: 11px;
+    font-family: var(--mono);
+    font-size: 10.5px;
     font-weight: 700;
     cursor: pointer;
   }
-  .btn-done.active { background: #16a34a; color: #fff; border-color: #16a34a; }
+  .u-btn.active { background: rgba(16,185,129,0.15); border-color: var(--green); color: #34d399; }
+  .u-btn.copied { border-color: var(--cyan); color: var(--cyan); }
 
-  .btn-share {
-    min-height: 36px;
-    padding: 7px 12px;
-    touch-action: manipulation;
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: 11px;
-    font-weight: 700;
-    color: #334155;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-  }
-  .btn-share.copied { border-color: #16a34a; color: #16a34a; background: #f0fdf4; }
-
-  .empty { text-align: center; color: var(--sub); padding: 48px 20px; font-size: 14px; }
-
-  .site-footer {
-    padding: 16px 20px 28px;
+  .empty {
     text-align: center;
-    font-size: 11px;
-    color: #64748b;
-    line-height: 1.5;
+    font-family: var(--mono);
+    color: var(--dim);
+    padding: 40px 18px;
+    font-size: 12px;
+    border: 1px dashed var(--line2);
+    border-radius: 8px;
+    background: rgba(12,18,30,0.65);
+  }
+
+  /* Footer */
+  .site-footer {
+    padding: 16px 18px 28px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    line-height: 1.55;
+    border-top: 1px solid var(--line);
+  }
+  .footer-links { margin-top: 10px; display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+  .footer-links button {
+    background: none;
+    border: none;
+    color: var(--cyan);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    text-decoration: underline;
+    cursor: pointer;
   }
 
   /* Modals */
@@ -416,89 +626,93 @@
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.55);
+    background: rgba(4, 7, 13, 0.8);
     z-index: 300;
     align-items: center;
     justify-content: center;
     padding: 16px;
+    backdrop-filter: blur(4px);
   }
   .modal-overlay.open { display: flex; }
   .modal-box {
     width: 100%;
     max-width: 440px;
     max-height: 80vh;
-    background: #fff;
-    border-radius: 16px;
+    background: #0f172a;
+    border: 1px solid var(--line2);
+    border-radius: 8px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
   }
   .modal-header {
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--border);
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
     display: flex;
     justify-content: space-between;
     align-items: center;
+    font-family: var(--mono);
+    font-size: 12px;
     font-weight: 800;
+    color: #fff;
   }
-  .modal-close { border: none; background: transparent; font-size: 18px; cursor: pointer; color: #64748b; }
-  .modal-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .modal-close { border: none; background: transparent; font-size: 16px; cursor: pointer; color: var(--dim); }
+  .modal-body { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  .local-note {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--dim);
+    background: #080c14;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 8px 10px;
+    line-height: 1.45;
+  }
   .history-item {
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #080c14;
+    border-radius: 6px;
     padding: 10px 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    font-size: 12px;
-  }
-  .history-meta { display: flex; flex-direction: column; gap: 3px; }
-  .history-meta a { color: var(--primary); font-weight: 700; text-decoration: none; }
-  .btn-del-history { border: none; background: #fee2e2; color: #b91c1c; padding: 5px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
-
-  .cashback-tip {
     font-size: 11.5px;
-    line-height: 1.45;
-    color: #1e3a8a;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    border-radius: 8px;
-    padding: 8px 10px;
   }
-  .cashback-tip a { color: #1d4ed8; font-weight: 800; text-decoration: underline; }
-
-  .expired-notice {
-    font-size: 11.5px;
-    line-height: 1.45;
-    color: #92400e;
-    background: #fef3c7;
-    border: 1px solid #fcd34d;
-    border-radius: 8px;
-    padding: 8px 10px;
+  .history-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .history-meta a { color: var(--cyan); font-weight: 700; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn-del-history {
+    border: 1px solid rgba(239,68,68,0.45);
+    background: rgba(239,68,68,0.12);
+    color: #f87171;
+    padding: 5px 8px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
   }
-  .expired-notice a { color: #b45309; font-weight: 800; text-decoration: underline; cursor: pointer; }
 
-  .footer-links { margin-top: 8px; display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-  .footer-links button { background: none; border: none; color: #475569; font-size: 11px; font-weight: 700; text-decoration: underline; cursor: pointer; }
-  .local-note { font-size: 11px; color: #64748b; background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; line-height: 1.4; }
-
+  /* Upsell Toast */
   .upsell-toast {
     position: fixed;
     left: 50%;
     bottom: 20px;
     transform: translate(-50%, 16px);
-    width: calc(100% - 32px);
+    width: calc(100% - 28px);
     max-width: 480px;
-    background: #0f172a;
+    background: #0c121e;
     color: #f8fafc;
-    border: 1px solid #334155;
-    border-radius: 12px;
+    border: 1px solid var(--cyan);
+    border-radius: 8px;
     padding: 12px 14px;
-    font-size: 12.5px;
-    font-weight: 600;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
     line-height: 1.45;
-    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
     z-index: 400;
     opacity: 0;
     pointer-events: none;
@@ -507,87 +721,98 @@
     text-align: center;
   }
   .upsell-toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
-  .upsell-toast-link { color: #fde047; font-weight: 800; text-decoration: underline; }
-
-  @media (min-width: 768px) {
-    body { max-width: 1120px; padding: 0 20px 80px; }
-    .feed { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  }
-  @media (min-width: 1024px) {
-    .feed { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  }
+  .upsell-toast-link { color: #fde047; text-decoration: underline; }
 </style>
 </head>
 <body>
 
-<div class="sticky-top-wrapper">
-  <header>
-    <h1>🔍 DealScanner</h1>
-    <span class="live-badge">● Scam &amp; Fluff Filter Active</span>
-  </header>
-
-  <div class="tracker-bar">
-    <div class="tracker-top-row">
-      <div class="tracker-info" id="trackerDisplay">
-        Today: <span>$0.00</span> | Total: <span>$0.00</span>
+<header class="top">
+  <div class="head">
+    <div class="brand">
+      <div class="brand-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="2.2">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="4"/>
+          <line x1="12" y1="12" x2="18.5" y2="5.5"/>
+        </svg>
       </div>
-      <button type="button" class="btn-history" id="openHistoryBtn">📋 My History (0)</button>
+      <div>
+        <h1>DEALSCANNER</h1>
+        <small>SECURITY AUDIT v2.4</small>
+      </div>
     </div>
-    <div class="goal-wrap">
-      <div class="goal-meta">
-        <span id="goalLabel">Next Milestone: ☕ Coffee ($5)</span>
-        <span id="goalPct">0%</span>
+    <span class="led"><span class="dot"></span>X-RAY ACTIVE</span>
+  </div>
+
+  <div class="flaps">
+    <div class="flap-row">
+      <div class="flap-grp">
+        <span>TODAY:</span>
+        <span class="flap-digits" id="todayFlaps"></span>
+        <span style="margin-left:4px;">TOTAL:</span>
+        <span class="flap-digits" id="totalFlaps"></span>
       </div>
-      <div class="goal-track">
-        <div class="goal-fill" id="goalFill"></div>
-      </div>
+      <button type="button" class="btn-log" id="openHistoryBtn">LOG (0)</button>
+    </div>
+    <div class="mile">
+      <span id="goalLabel">MILESTONE: $5</span>
+      <div class="bar"><div class="bar-fill" id="goalFill"></div></div>
+      <span id="goalPct" style="color:#34d399;font-weight:800;">0%</span>
     </div>
   </div>
 
   <div class="tabs" id="categoryTabs">
-    <button class="tab active" data-cat="All">All</button>
-    <button class="tab" data-cat="Top Sign-Up ($10+)">🔥 Top Sign-Up ($10+)</button>
-    <button class="tab" data-cat="1-Min Tasks">⚡ 1-Min Tasks</button>
-    <button class="tab" data-cat="100% Freebies">🎁 100% Freebies</button>
-    <button class="tab" data-cat="PayPal / Instant">💸 PayPal / Instant</button>
-    <button class="tab" data-cat="Hot Deals">🏷️ Hot Deals</button>
+    <button type="button" class="tab-switch active" data-cat="All">ALL</button>
+    <button type="button" class="tab-switch" data-cat="Top Sign-Up ($10+)">SIGN-UP $10+</button>
+    <button type="button" class="tab-switch" data-cat="1-Min Tasks">1-MIN TASKS</button>
+    <button type="button" class="tab-switch" data-cat="100% Freebies">FREEBIES</button>
+    <button type="button" class="tab-switch" data-cat="PayPal / Instant">PAYPAL / INSTANT</button>
+    <button type="button" class="tab-switch" data-cat="Hot Deals">HOT DEALS</button>
   </div>
-</div>
+</header>
 
-<section class="scanner-wrap">
-  <div class="scanner-card">
-    <div>
-      <div class="scanner-title">🔎 Live Deal &amp; Catch Scanner</div>
-      <div class="scanner-sub">Paste promo text, fine print, or a deal URL to expose hidden catches &amp; real hourly value.</div>
-    </div>
-    <div class="scanner-row">
-      <div class="scanner-input-wrap">
-        <input type="text" class="scanner-input" id="scanInput" placeholder="Paste promo text, fine print, or deal URL..." />
-        <button type="button" class="btn-clear-scan" id="clearScanBtn" aria-label="Clear input">✕</button>
+<section class="bay-wrap">
+  <div class="bay">
+    <div class="viewport" id="vp">
+      <span class="vf tl"></span><span class="vf tr"></span>
+      <span class="vf bl"></span><span class="vf br"></span>
+      <div class="laser"></div>
+      <div class="standby" id="standby">
+        INSERT PROMO URL OR FINE PRINT TO X-RAY...<br>
+        <span style="font-size:9.5px;color:#64748b;">DETECTS AUTO-RENEW TRAPS &amp; FAKE HYPE</span>
       </div>
-      <button type="button" class="btn-scan" id="scanBtn">Scan Deal</button>
+      <div id="resBox" style="display:none;flex-direction:column;gap:10px;"></div>
     </div>
-    <div class="scanner-helper-row">
-      <button type="button" class="btn-sample-trap" id="trySampleTrapBtn">🧪 Try Sample Trap</button>
+    <div class="in-row">
+      <div class="in-wrap">
+        <input type="text" class="in-box" id="scanInput" placeholder="Paste promo URL or fine print..." />
+        <button type="button" class="in-x" id="clearScanBtn" aria-label="Clear input">✕</button>
+      </div>
+      <button type="button" class="btn-scan" id="scanBtn">RUN X-RAY</button>
     </div>
-    <div class="scan-result-box" id="scanResultBox"></div>
+    <div class="sub-row">
+      <button type="button" class="btn-trap-sample" id="trySampleTrapBtn">▲ LOAD TRAP SAMPLE</button>
+      <div style="display:flex;gap:6px;">
+        <button type="button" class="btn-sub" id="copyVerdictBtn">COPY VERDICT</button>
+        <button type="button" class="btn-sub" id="clearBayBtn">CLEAR BAY</button>
+      </div>
+    </div>
   </div>
 </section>
 
-<div class="search-wrap">
-  <input type="search" class="search-input" id="searchInput" placeholder="Search deals, apps, or brands (e.g. Amazon, PayPal, Free)..." />
-</div>
-
-<div class="filter-bar">
-  <label class="hide-completed-label">
-    <input type="checkbox" id="hideCompletedChk">
-    Hide Completed
-  </label>
-  <div class="sort-toggle-group">
-    <button type="button" class="sort-btn active" id="sortFeaturedBtn">Top Tier</button>
-    <button type="button" class="sort-btn" id="sortLatestBtn">Newest</button>
+<section class="console-controls">
+  <input type="search" class="search-input" id="searchInput" placeholder="SEARCH DEALS, APPS, BRANDS..." />
+  <div class="filter-bar">
+    <label class="hide-completed-label">
+      <input type="checkbox" id="hideCompletedChk">
+      HIDE LOGGED
+    </label>
+    <div class="sort-toggle-group">
+      <button type="button" class="sort-btn active" id="sortFeaturedBtn">TOP TIER</button>
+      <button type="button" class="sort-btn" id="sortLatestBtn">NEWEST</button>
+    </div>
   </div>
-</div>
+</section>
 
 <main class="feed" id="feed">
   <div class="empty">Scanning today's verified deals...</div>
@@ -595,40 +820,37 @@
 
 <footer class="site-footer">
   <div>Disclosure: This post may contain affiliate/referral links. We may earn a commission at no extra cost to you.</div>
-  <div style="margin-top:4px;font-weight:600;color:#475569;">As an Amazon Associate I earn from qualifying purchases.</div>
+  <div style="margin-top:4px;color:#cbd5e1;">As an Amazon Associate I earn from qualifying purchases.</div>
   <div class="footer-links">
-    <button type="button" data-info-modal="about">About</button>
-    <button type="button" data-info-modal="privacy">Privacy Policy</button>
-    <button type="button" data-info-modal="contact">Contact</button>
+    <button type="button" data-info-modal="about">ABOUT</button>
+    <button type="button" data-info-modal="privacy">PRIVACY</button>
+    <button type="button" data-info-modal="contact">CONTACT</button>
   </div>
 </footer>
 
-<!-- Floating Upsell Toast -->
 <div class="upsell-toast" id="upsellToast" role="button" tabindex="0">
-  Added to your personal log. Want to earn actual cash next? <span class="upsell-toast-link">View Top Sign-Up Offers ($10+) →</span>
+  Logged locally. Ready for real cash bonuses? <span class="upsell-toast-link">VIEW TOP SIGN-UP ($10+) →</span>
 </div>
 
-<!-- Info Modal (About / Privacy / Contact) -->
 <div class="modal-overlay" id="infoModal">
   <div class="modal-box">
     <div class="modal-header">
-      <span id="infoModalTitle">About DealScanner</span>
+      <span id="infoModalTitle">ABOUT DEALSCANNER</span>
       <button type="button" class="modal-close" id="closeInfoBtn">✕</button>
     </div>
-    <div class="modal-body" id="infoModalBody" style="font-size:13px;line-height:1.6;color:#334155;"></div>
+    <div class="modal-body" id="infoModalBody" style="font-size:12.5px;line-height:1.6;color:#cbd5e1;"></div>
   </div>
 </div>
 
-<!-- History Modal -->
 <div class="modal-overlay" id="historyModal">
   <div class="modal-box">
     <div class="modal-header">
-      <span>📋 My History (Local Only)</span>
+      <span>LOG // LOCAL AUDIT HISTORY</span>
       <button type="button" class="modal-close" id="closeHistoryBtn">✕</button>
     </div>
     <div class="modal-body">
       <div class="local-note">Stored locally in your browser to track your own sign-ups — DealScanner does not issue payouts.</div>
-      <div id="historyList" style="display:flex;flex-direction:column;gap:10px;"></div>
+      <div id="historyList" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
   </div>
 </div>
@@ -637,26 +859,22 @@
   const SUPABASE_URL = 'https://bowszbimobrplpjjduvi.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_Mk7cEHmeyPsTmhhYitHs_Q_LPexoRKz';
 
-  // 개별 상품 딥링크 미지원 제휴 상점 도메인 목록 (원문 링크 유지 + Save Extra 팁 자동 노출)
   const NON_DEEPLINK_DOMAINS = [];
-
-  // 승인된 리워드 머천트가 생기면 아래 2개 상수만 채워 넣으세요 (비워두면 팁 박스 자동 숨김)
   const TIP_LINK_1 = "";
   const TIP_LINK_1_NAME = "";
 
   const SAMPLE_TRAP_TEXT = "Get a FREE $100 Welcome Bonus today! 7-day free trial automatically converts to $49.99/month auto-renew subscription billed monthly. Non-refundable after trial ends. New users only, credit card required.";
 
   const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
   const HISTORY_KEY = 'perkdrop_completed_history_v1';
 
   const MILESTONES = [
-    { label: '☕ Coffee ($5)', target: 5 },
-    { label: '🍔 Lunch Combo ($15)', target: 15 },
-    { label: '🎁 $50 Gift Card', target: 50 },
-    { label: '🎧 $150 Tech Gear', target: 150 },
-    { label: '💎 $500 Cash Stash', target: 500 },
-    { label: '✈️ $1,000 Travel Fund', target: 1000 },
+    { label: 'COFFEE ($5)', target: 5 },
+    { label: 'LUNCH ($15)', target: 15 },
+    { label: 'GIFT CARD ($50)', target: 50 },
+    { label: 'TECH GEAR ($150)', target: 150 },
+    { label: 'CASH STASH ($500)', target: 500 },
+    { label: 'TRAVEL FUND ($1,000)', target: 1000 },
   ];
 
   let eventsData = [];
@@ -665,6 +883,8 @@
   let hideCompleted = false;
   let searchQuery = '';
   let toastTimer = null;
+  let stepTimer = null;
+  let lastVerdictText = '';
 
   function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -673,6 +893,14 @@
       .replace(/"/g, '&quot;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
+  }
+
+  function renderFlipDigits(amount) {
+    const formatted = `$${Number(amount || 0).toFixed(2)}`;
+    return formatted.split('').map((ch) => {
+      if (ch === '.') return '<span class="tile-sep">.</span>';
+      return `<span class="tile">${ch}</span>`;
+    }).join('');
   }
 
   function isNonDeeplinkUrl(rawUrl) {
@@ -693,9 +921,7 @@
     if (!toast) return;
     toast.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast.classList.remove('show');
-    }, 6000);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 6000);
   }
 
   function getTodayKey() {
@@ -721,14 +947,12 @@
       totalSum += val;
       if (item.date === todayStr) todaySum += val;
     }
-    const display = document.getElementById('trackerDisplay');
+    const todayFlaps = document.getElementById('todayFlaps');
+    const totalFlaps = document.getElementById('totalFlaps');
     const histBtn = document.getElementById('openHistoryBtn');
-    if (display) {
-      display.innerHTML = `Today: <span>$${todaySum.toFixed(2)}</span> | Total: <span>$${totalSum.toFixed(2)}</span>`;
-    }
-    if (histBtn) {
-      histBtn.textContent = `📋 My History (${history.length})`;
-    }
+    if (todayFlaps) todayFlaps.innerHTML = renderFlipDigits(todaySum);
+    if (totalFlaps) totalFlaps.innerHTML = renderFlipDigits(totalSum);
+    if (histBtn) histBtn.textContent = `LOG (${history.length})`;
 
     const goal = MILESTONES.find((m) => totalSum < m.target) || MILESTONES[MILESTONES.length - 1];
     const pct = Math.min(100, Math.round((totalSum / goal.target) * 100));
@@ -737,8 +961,8 @@
     const goalFill = document.getElementById('goalFill');
     if (goalLabel) {
       goalLabel.textContent = totalSum >= goal.target
-        ? `🎉 Unlocked: ${goal.label}!`
-        : `Next Milestone: ${goal.label}`;
+        ? `UNLOCKED: ${goal.label}`
+        : `MILESTONE: ${goal.label}`;
     }
     if (goalPct) goalPct.textContent = `${pct}%`;
     if (goalFill) goalFill.style.width = `${pct}%`;
@@ -749,33 +973,53 @@
     if (!Number.isFinite(ts)) return '';
     const diffMs = Math.max(0, Date.now() - ts);
     const mins = Math.floor(diffMs / 60000);
-    if (mins < 5) return 'Just now';
-    if (mins < 60) return `${mins}m ago`;
+    if (mins < 5) return 'JUST NOW';
+    if (mins < 60) return `${mins}M AGO`;
     const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours}h ago`;
+    if (hours < 24) return `${hours}H AGO`;
     const days = Math.floor(hours / 24);
-    return `${days}d ago`;
+    return `${days}D AGO`;
+  }
+
+  function splitSummary(rawSummary) {
+    const text = String(rawSummary || '');
+    const marker = '---DETAILS---';
+    const idx = text.indexOf(marker);
+    if (idx === -1) return { tldr: text.trim(), details: '' };
+    return {
+      tldr: text.slice(0, idx).trim(),
+      details: text.slice(idx + marker.length).trim(),
+    };
   }
 
   function parseTldrAndCatch(tldrText, fullSummaryText) {
     const lines = String(tldrText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const bodyLines = [];
+    let whatYouGet = '';
+    let howToDo = '';
     let catchLine = '';
+    const extraLines = [];
+
     for (const line of lines) {
       if (/^catch\s*:/i.test(line)) {
         catchLine = line.replace(/^catch\s*:\s*/i, '').trim();
+      } else if (/^what\s+you\s+get\s*:/i.test(line)) {
+        whatYouGet = line.replace(/^what\s+you\s+get\s*:\s*/i, '').trim();
+      } else if (/^how\s+to\s+do\s+it\s*:/i.test(line)) {
+        howToDo = line.replace(/^how\s+to\s+do\s+it\s*:\s*/i, '').trim();
       } else {
-        bodyLines.push(line);
+        extraLines.push(line);
       }
     }
     if (!catchLine && fullSummaryText) {
-      const fullLines = String(fullSummaryText).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const foundCatch = fullLines.find((l) => /^catch\s*:/i.test(l));
-      if (foundCatch) {
-        catchLine = foundCatch.replace(/^catch\s*:\s*/i, '').trim();
-      }
+      const foundCatch = String(fullSummaryText).split(/\r?\n/).map((l) => l.trim()).find((l) => /^catch\s*:/i.test(l));
+      if (foundCatch) catchLine = foundCatch.replace(/^catch\s*:\s*/i, '').trim();
     }
-    return { body: bodyLines.join('\n'), catchLine };
+    return {
+      whatYouGet: whatYouGet || extraLines[0] || '',
+      howToDo: howToDo || extraLines[1] || '',
+      catchLine,
+      rawBody: extraLines.join('\n'),
+    };
   }
 
   function getScanStatus(rewardBadge, catchLine, title) {
@@ -784,22 +1028,26 @@
     const hardTrapHint = /\b(ssn|credit\s*card|credit\s*history|high\s*minimum\s*spend|deposit\s*required|auto-renew|trap\s*alert)\b/i.test(combined);
     const sweepstakesHint = /\b(sweepstakes|giveaway|raffle|contest)\b/i.test(combined);
     const trapHint = /(auto-renew|trap|trial|subscription|membership|cancel|min\s*spend|shipping\s*fee)/i.test(combined);
+
     if (badge.startsWith('⚪')) {
-      return { cls: 'scan-neutral', label: '⚪ Low Direct Value · Check Details', isTrap: false, isWarn: false };
+      return { stamp: 'LOW VALUE', stampCls: 'st-neutral', orbCls: 'orb-neutral', boxCls: '', isTrap: false, isWarn: false };
     }
     if (badge.startsWith('🔴') || hardTrapHint) {
-      if (sweepstakesHint && /trap\s*alert/i.test(badge)) {
-        return { cls: 'scan-trap', label: '🔴 Sweepstakes · Read Catch First', isTrap: true, isWarn: false };
-      }
-      return { cls: 'scan-trap', label: '🔴 Trap Alert · Read Catch First', isTrap: true, isWarn: false };
+      return { stamp: 'TRAP DETECTED', stampCls: 'st-trap', orbCls: 'orb-trap', boxCls: 'is-trap', isTrap: true, isWarn: false };
     }
-    if (sweepstakesHint) {
-      return { cls: 'scan-warn', label: '🟡 Check Conditions · Sweepstakes', isTrap: false, isWarn: true };
+    if (sweepstakesHint || badge.startsWith('🟡') || trapHint) {
+      return { stamp: 'CHECK CONDITIONS', stampCls: 'st-warn', orbCls: 'orb-warn', boxCls: 'is-warn', isTrap: false, isWarn: true };
     }
-    if (badge.startsWith('🟡') || trapHint) {
-      return { cls: 'scan-warn', label: '🟡 Check Conditions', isTrap: false, isWarn: true };
+    return { stamp: 'VERIFIED CLEAN', stampCls: 'st-clean', orbCls: 'orb-clean', boxCls: 'is-clean', isTrap: false, isWarn: false };
+  }
+
+  function detectAdHype(title, summary, fallbackClaim) {
+    const text = `${title || ''} ${summary || ''}`;
+    const upToMatch = text.match(/\bup\s*to\s*(\$[\d,]+(?:\.\d{1,2})?|\d+%)/i);
+    if (upToMatch) {
+      return { isHype: true, label: 'AD HYPE', value: upToMatch[1] };
     }
-    return { cls: 'scan-clean', label: '🟢 Clean Offer · Easy Claim', isTrap: false, isWarn: false };
+    return { isHype: false, label: 'LISTED CLAIM', value: fallbackClaim || 'VERIFIED' };
   }
 
   function getCancelReminderDays(text) {
@@ -837,17 +1085,15 @@
     return 0;
   }
 
-  function buildHourlyValueBadge(rewardValue, estMinutes, contextText) {
+  function buildHourlyLabel(rewardValue, estMinutes, contextText) {
     const val = Number(rewardValue || 0);
     const mins = Number(estMinutes || 0);
     if (val <= 0 || mins <= 0) return '';
     if (/\b(sweepstakes|giveaway|raffle|win|contest)\b/i.test(String(contextText || ''))) return '';
     const hourly = (val / mins) * 60;
     if (!Number.isFinite(hourly) || hourly > 500) return '';
-    if (hourly < 5) {
-      return '<span class="badge badge-hourly is-low">🐢 Low Hourly Value</span>';
-    }
-    return `<span class="badge badge-hourly">⚡ ~$${Math.round(hourly)}/hr Value</span>`;
+    if (hourly < 5) return 'LOW HOURLY RATE';
+    return `~$${Math.round(hourly)}/hr VALUE`;
   }
 
   function renderTipBoxHtml(prefixText) {
@@ -879,38 +1125,25 @@
     renderFeed();
 
     const isTier3 = ev.tier === 'TIER_3_TRAFFIC' && (ev.category === '100% Freebies' || ev.category === 'Hot Deals');
-    if (isNowDone && isTier3) {
-      showUpsellToast();
-    }
+    if (isNowDone && isTier3) showUpsellToast();
   }
 
   function renderHistoryModal() {
     const listEl = document.getElementById('historyList');
     const history = loadHistory();
     if (!history.length) {
-      listEl.innerHTML = '<div class="empty" style="padding:20px;">No completed tasks tracked yet.</div>';
+      listEl.innerHTML = '<div class="empty" style="padding:20px;">NO LOGGED OFFERS YET.</div>';
       return;
     }
     listEl.innerHTML = history.map((h) => `
       <div class="history-item">
         <div class="history-meta">
-          <span style="color:#64748b;font-size:10px;">${escapeHtml(h.date)} · +$${Number(h.reward_value || 0).toFixed(2)}</span>
+          <span style="color:#94a3b8;font-family:var(--mono);font-size:10px;">${escapeHtml(h.date)} • +$${Number(h.reward_value || 0).toFixed(2)}</span>
           <a href="${escapeHtml(h.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(h.title)}</a>
         </div>
-        <button type="button" class="btn-del-history" data-del-id="${escapeHtml(h.id)}">Remove</button>
+        <button type="button" class="btn-del-history" data-del-id="${escapeHtml(h.id)}">DEL</button>
       </div>
     `).join('');
-  }
-
-  function splitSummary(rawSummary) {
-    const text = String(rawSummary || '');
-    const marker = '---DETAILS---';
-    const idx = text.indexOf(marker);
-    if (idx === -1) return { tldr: text.trim(), details: '' };
-    return {
-      tldr: text.slice(0, idx).trim(),
-      details: text.slice(idx + marker.length).trim(),
-    };
   }
 
   function renderFeed() {
@@ -919,7 +1152,6 @@
     const doneSet = new Set(history.map((h) => String(h.id)));
     const todayStr = getTodayKey();
 
-    // 만료 딜(end_date < today) 즉시 숨김
     let list = eventsData.filter((ev) => {
       if (!ev.end_date) return true;
       return String(ev.end_date).slice(0, 10) >= todayStr;
@@ -928,7 +1160,6 @@
     if (selectedCat !== 'All') {
       list = list.filter((ev) => {
         if (selectedCat === 'Top Sign-Up ($10+)') {
-          // 유료 구매 딜(Hot Deals)은 reward_value가 $10 이상이더라도 제외
           return (ev.category || '') === 'Top Sign-Up ($10+)' || ((ev.category || '') !== 'Hot Deals' && Number(ev.reward_value || 0) >= 10);
         }
         return (ev.category || '') === selectedCat;
@@ -939,22 +1170,14 @@
     }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
-      list = list.filter((ev) => {
-        const hay = `${ev.title || ''} ${ev.summary || ''} ${ev.reward_badge || ''}`.toLowerCase();
-        return hay.includes(q);
-      });
+      list = list.filter((ev) => `${ev.title || ''} ${ev.summary || ''} ${ev.reward_badge || ''}`.toLowerCase().includes(q));
     }
-    const TIER_RANK = {
-      TIER_1_DIRECT: 3,
-      TIER_2_GPT: 2,
-      TIER_3_TRAFFIC: 1,
-    };
 
+    const TIER_RANK = { TIER_1_DIRECT: 3, TIER_2_GPT: 2, TIER_3_TRAFFIC: 1 };
     list.sort((a, b) => {
       const aPinned = a.is_pinned ? 1 : 0;
       const bPinned = b.is_pinned ? 1 : 0;
       if (aPinned !== bPinned) return bPinned - aPinned;
-
       if (sortMode === 'featured') {
         const aRank = TIER_RANK[a.tier] || 0;
         const bRank = TIER_RANK[b.tier] || 0;
@@ -967,204 +1190,255 @@
     });
 
     if (!list.length) {
-      feed.innerHTML = '<div class="empty">No active offers match your filter right now.</div>';
+      feed.innerHTML = '<div class="empty">NO ACTIVE AUDITS MATCH YOUR FILTER.</div>';
       return;
     }
 
-    feed.innerHTML = '';
-    list.forEach((ev) => {
+    const cardsHtml = list.map((ev) => {
       const idStr = String(ev.id);
+      const shortId = idStr.slice(-4).toUpperCase();
       const isDone = doneSet.has(idStr);
       const { tldr, details } = splitSummary(ev.summary);
-      const { body: tldrBody, catchLine } = parseTldrAndCatch(tldr, ev.summary);
+      const parsed = parseTldrAndCatch(tldr, ev.summary);
       const refCode = String(ev.referral_code || '').trim();
       const targetUrl = ev.url || ev.original_url || '#';
       const regionMatch = String(ev.title || '').match(/^\[(Global|US)\]/i);
-      const regionBadge = regionMatch ? `[${regionMatch[1]}]` : '[US]';
+      const regionBadge = regionMatch ? regionMatch[1].toUpperCase() : 'US';
       const cleanTitle = String(ev.title || '').replace(/^\[(Global|US)\]\s*/i, '');
-      const rewardBadge = ev.reward_badge || (Number(ev.reward_value || 0) > 0 ? `+$${Number(ev.reward_value).toFixed(2)}` : ev.reward || 'Deal');
-      const scanStatus = getScanStatus(rewardBadge, catchLine, ev.title);
+      const rewardValue = Number(ev.reward_value || 0);
+      const rewardBadge = ev.reward_badge || (rewardValue > 0 ? `+$${rewardValue.toFixed(2)}` : ev.reward || 'DEAL');
+      const scanStatus = getScanStatus(rewardBadge, parsed.catchLine, ev.title);
 
-      // catchLine이 비어 있거나 None이면 숨기고, 노란/빨간불일 경우 reward_badge 조건 텍스트로 대체 표시
-      const normalizedCatch = String(catchLine || '').trim();
-      const isCatchEmptyOrNone = !normalizedCatch || /^(none|no\s+hidden\s+catch|n\/a|nil|-)\.?$/i.test(normalizedCatch);
+      // Catch 모순 제거: 비어있거나 None이면 숨기고, 경고/함정 상태인데 비어있으면 reward_badge 조건 문구로 보완
+      const rawCatch = String(parsed.catchLine || '').trim();
+      const isCatchEmpty = !rawCatch || /^(none|no\s+hidden\s+catch|n\/a|nil|-)\.?$/i.test(rawCatch);
       const badgeConditionFallback = String(rewardBadge || '').replace(/^[🟢🟡🔴⚪]\s*/, '').split('·').pop().trim();
-      const displayCatchLine = isCatchEmptyOrNone
+      const displayCatch = isCatchEmpty
         ? ((scanStatus.isWarn || scanStatus.isTrap) && badgeConditionFallback ? badgeConditionFallback : '')
-        : normalizedCatch;
+        : rawCatch;
 
-      const hourlyBadge = buildHourlyValueBadge(ev.reward_value, estimateMinutesFromOffer(ev), `${rewardBadge} ${ev.title || ''} ${ev.summary || ''}`);
+      const claimInfo = detectAdHype(ev.title, ev.summary, ev.reward || (rewardValue > 0 ? `$${rewardValue.toFixed(2)}` : 'OFFER'));
+      const realValueStr = rewardValue > 0 ? `+$${rewardValue.toFixed(2)}` : (scanStatus.isTrap ? '$0.00' : (ev.reward || 'VERIFIED'));
+      const hourlyLabel = buildHourlyLabel(rewardValue, estimateMinutesFromOffer(ev), `${rewardBadge} ${ev.title || ''} ${ev.summary || ''}`);
+      const subLabel = hourlyLabel || (scanStatus.isTrap ? 'HIGH RISK / CHECK TERMS' : '');
       const ageLabel = formatRelativeAge(ev.created_at);
+
       const needsCancelReminder = /\b(free\s*trial|auto-?renew|subscription|recurring\s*charge|cancel\s*anytime|cancel\s*before)\b/i.test(`${ev.title || ''} ${ev.summary || ''}`);
       const cancelDays = needsCancelReminder ? getCancelReminderDays(`${ev.title || ''} ${ev.summary || ''}`) : 6;
       const isOldHotDeal = !ev.is_pinned && ev.category === 'Hot Deals' && (Date.now() - (Date.parse(ev.created_at || 0) || Date.now()) > 7 * 24 * 60 * 60 * 1000);
       const showSaveExtraTip = (ev.tier === 'TIER_3_TRAFFIC' && ev.category === 'Hot Deals') || isNonDeeplinkUrl(targetUrl);
-      const shareText = `[DealScanner] ${cleanTitle}\n• ${(tldrBody.split('\n')[0] || rewardBadge)}\n• Catch: ${displayCatchLine || 'None'}\n• Scan yours: ${location.origin}`;
 
-      const card = document.createElement('article');
-      card.className = `card ${isDone ? 'is-done' : ''}`;
-      card.innerHTML = `
-        <div class="scan-strip ${scanStatus.cls}">
-          <span>${scanStatus.label}</span>
-          ${ageLabel ? `<span style="font-weight:700;opacity:0.85;">${escapeHtml(ageLabel)}</span>` : ''}
-        </div>
-        <div class="badge-row">
-          ${ev.is_pinned ? '<span class="badge badge-top">📌 PINNED</span>' : ''}
-          ${ev.tier === 'TIER_1_DIRECT' ? '<span class="badge badge-top">🔥 TOP PICK</span>' : ''}
-          <span class="badge badge-region">${escapeHtml(regionBadge)}</span>
-          <span class="badge badge-reward">${escapeHtml(rewardBadge)}</span>
-          ${hourlyBadge}
-          ${ev.payout_method ? `<span class="badge badge-payout">${escapeHtml(ev.payout_method)}</span>` : ''}
-          ${ev.no_id_needed ? '<span class="badge badge-noid">No ID Needed</span>' : ''}
-        </div>
-        <h2 class="title">${escapeHtml(cleanTitle)}</h2>
-        ${isOldHotDeal ? `
-          <div class="expired-notice">
-            ⏳ Posted over 7 days ago — price or stock may have changed. Check the latest deals below.
-            <a data-jump-hotdeals="1">View latest Hot Deals →</a>
+      const rows = [];
+      if (parsed.whatYouGet) rows.push(['OFFER', parsed.whatYouGet]);
+      if (parsed.howToDo) rows.push(['ACTION', parsed.howToDo]);
+      if (ev.payout_method) rows.push(['PAYOUT', ev.payout_method]);
+      if (!rows.length) rows.push(['CATEGORY', ev.category || 'DEAL']);
+
+      const shareText = `[DealScanner] ${cleanTitle}\n• ${parsed.whatYouGet || rewardBadge}\n• Catch: ${displayCatch || 'None'}\n• Scan yours: ${location.origin}`;
+
+      return `
+        <article class="card ${isDone ? 'is-done' : ''}">
+          <div class="c-head">
+            <span class="serial"><span class="orb ${scanStatus.orbCls}"></span>AUDIT #${escapeHtml(shortId)}${ageLabel ? ` • ${escapeHtml(ageLabel)}` : ''}</span>
+            <span class="stamp ${scanStatus.stampCls}">${scanStatus.stamp}</span>
           </div>
-        ` : ''}
-        ${tldrBody ? `<div class="tldr-box">${escapeHtml(tldrBody)}</div>` : ''}
-        ${displayCatchLine ? `<div class="trap-box ${scanStatus.isTrap ? '' : 'is-warn'}">🔍 Trap Check: ${escapeHtml(displayCatchLine)}</div>` : ''}
-        ${showSaveExtraTip ? renderTipBoxHtml('💡 Save Extra: Check') : ''}
-        ${details ? `
-          <button type="button" class="guide-toggle" data-guide-toggle="${escapeHtml(idStr)}">
-            <span>▼ Step-by-Step Guide</span>
-            <span style="font-size:11px;color:#64748b;">Tap to expand</span>
-          </button>
-          <div class="guide-content" id="guide-${escapeHtml(idStr)}">${escapeHtml(details)}</div>
-        ` : ''}
-        <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="btn-claim" data-claim-id="${escapeHtml(idStr)}" data-ref-code="${escapeHtml(refCode)}">
-          ${refCode ? `Copy Code &amp; Claim ↗` : `Claim Offer ↗`}
-        </a>
-        ${needsCancelReminder ? `
-          <a href="${escapeHtml(buildCancelCalendarUrl(ev.title, cancelDays))}" target="_blank" rel="noopener noreferrer" class="btn-cal-reminder">
-            📅 Set Cancel Reminder (${cancelDays} days from now)
+
+          <div class="tag-row">
+            ${ev.is_pinned ? '<span class="tag tag-pin">PINNED</span>' : ''}
+            ${ev.tier === 'TIER_1_DIRECT' ? '<span class="tag tag-top">TOP PICK</span>' : ''}
+            <span class="tag tag-region">${escapeHtml(regionBadge)}</span>
+            ${ev.no_id_needed ? '<span class="tag tag-noid">NO ID</span>' : ''}
+          </div>
+
+          <h2 class="c-title">${escapeHtml(cleanTitle)}</h2>
+
+          ${isOldHotDeal ? `
+            <div class="expired-notice">
+              ▲ POSTED 7+ DAYS AGO — PRICE OR STOCK MAY HAVE CHANGED.
+              <a data-jump-hotdeals="1">VIEW LATEST HOT DEALS →</a>
+            </div>
+          ` : ''}
+
+          <div class="meter">
+            <div class="m-box">
+              <span class="m-lbl">${claimInfo.label}</span>
+              <span class="${claimInfo.isHype ? 'm-hype' : 'm-claim'}">${escapeHtml(claimInfo.value)}</span>
+            </div>
+            <div class="m-box ${scanStatus.boxCls}">
+              <span class="m-lbl">REAL VALUE</span>
+              <span class="m-real">${escapeHtml(realValueStr)}</span>
+              ${subLabel ? `<span class="m-sub">${escapeHtml(subLabel)}</span>` : ''}
+            </div>
+          </div>
+
+          ${rows.map((r) => `
+            <div class="r-row">
+              <span class="r-k">${escapeHtml(r[0])}</span>
+              <span class="r-d"></span>
+              <span class="r-v">${escapeHtml(r[1])}</span>
+            </div>
+          `).join('')}
+
+          ${displayCatch ? `
+            <div class="hazard ${scanStatus.isTrap ? '' : 'is-warn'}">
+              <div class="stripe"></div>
+              <div class="h-txt">▲ ${escapeHtml(displayCatch)}</div>
+            </div>
+          ` : ''}
+
+          ${showSaveExtraTip ? renderTipBoxHtml('TIP // SAVE EXTRA:') : ''}
+
+          ${details ? `
+            <button type="button" class="guide-toggle" data-guide-toggle="${escapeHtml(idStr)}">
+              <span>▼ STEP-BY-STEP GUIDE</span>
+              <span style="font-size:9.5px;">EXPAND</span>
+            </button>
+            <div class="guide-content" id="guide-${escapeHtml(idStr)}">${escapeHtml(details)}</div>
+          ` : ''}
+
+          <a href="${escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="cta ${scanStatus.isTrap || scanStatus.isWarn ? 'cta-warn' : 'cta-clean'}" data-claim-id="${escapeHtml(idStr)}" data-ref-code="${escapeHtml(refCode)}">
+            ${refCode ? 'COPY CODE &amp; CLAIM ↗' : (scanStatus.isTrap ? 'INSPECT TERMS (CAUTION) ↗' : 'CLAIM VERIFIED OFFER ↗')}
           </a>
-        ` : ''}
-        <div class="card-footer-row">
-          <button type="button" class="btn-done ${isDone ? 'active' : ''}" data-done-id="${escapeHtml(idStr)}">
-            ${isDone ? '✓ Done' : '✓ Mark Done'}
-          </button>
-          <button type="button" class="btn-share" data-share-text="${escapeHtml(shareText)}">Share 📤</button>
-        </div>
+
+          ${needsCancelReminder ? `
+            <a href="${escapeHtml(buildCancelCalendarUrl(ev.title, cancelDays))}" target="_blank" rel="noopener noreferrer" class="btn-cal-reminder">
+              📅 SET CANCEL REMINDER (${cancelDays} DAYS)
+            </a>
+          ` : ''}
+
+          <div class="c-foot">
+            <button type="button" class="u-btn ${isDone ? 'active' : ''}" data-done-id="${escapeHtml(idStr)}">
+              ${isDone ? '✓ LOGGED' : '✓ MARK DONE'}
+            </button>
+            <button type="button" class="u-btn" data-share-text="${escapeHtml(shareText)}">SHARE ↗</button>
+          </div>
+        </article>
       `;
-      feed.appendChild(card);
-    });
+    }).join('<div class="rail-sep"></div>');
+
+    feed.innerHTML = cardsHtml;
   }
 
   async function runLiveScan() {
     const inputEl = document.getElementById('scanInput');
     const btn = document.getElementById('scanBtn');
-    const box = document.getElementById('scanResultBox');
+    const vp = document.getElementById('vp');
+    const standby = document.getElementById('standby');
+    const resBox = document.getElementById('resBox');
+    const copyBtn = document.getElementById('copyVerdictBtn');
+    const clearBayBtn = document.getElementById('clearBayBtn');
     const raw = (inputEl.value || '').trim();
+
     if (!raw) {
       inputEl.focus();
       return;
     }
 
+    if (stepTimer) clearInterval(stepTimer);
+    vp.classList.remove('done');
+    vp.classList.add('scanning');
     btn.disabled = true;
-    btn.textContent = 'Scanning...';
-    box.className = 'scan-result-box open';
-    box.innerHTML = '<div style="font-size:12px;color:#64748b;">Analyzing terms, catches, and real hourly value...</div>';
+    btn.textContent = 'SCANNING...';
+    resBox.style.display = 'none';
+    standby.style.display = 'block';
+    copyBtn.classList.remove('show');
+    clearBayBtn.classList.remove('show');
 
-    try {
-      const resp = await fetch('/api/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ input: raw }),
-      });
-      const data = await resp.json();
-      if (!data.ok) {
-        box.innerHTML = `<div class="trap-box">Scan failed: ${escapeHtml(data.error || 'Try again later.')}</div>`;
-        return;
-      }
+    const steps = [
+      '[1/4] EXTRACTING FINE PRINT & TERMS...',
+      '[2/4] CHECKING AUTO-RENEW & HIDDEN FEES...',
+      '[3/4] CALCULATING REAL HOURLY VALUE...',
+      '[4/4] GENERATING SECURITY AUDIT RECEIPT...',
+    ];
+    let stepIdx = 0;
+    standby.innerHTML = `${steps[0]}<br><span style="font-size:9.5px;color:#64748b;">X-RAY BEAM ACTIVE (5.0s)</span>`;
+    stepTimer = setInterval(() => {
+      stepIdx = Math.min(steps.length - 1, stepIdx + 1);
+      standby.innerHTML = `${steps[stepIdx]}<br><span style="font-size:9.5px;color:#64748b;">X-RAY BEAM ACTIVE (5.0s)</span>`;
+    }, 1200);
 
-      const verdict = String(data.verdict || 'CAUTION').toUpperCase();
-      const isSafe = verdict === 'SAFE' && !data.blocked;
-      const isNeutral = verdict === 'SKIP' || verdict === 'NOT_A_DEAL' || verdict === 'BLOCKED_BY_SITE';
+    const minDelayPromise = new Promise((resolve) => setTimeout(resolve, 5000));
+    const apiPromise = fetch('/api/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input: raw }),
+    })
+      .then((r) => r.json())
+      .catch(() => ({ ok: false, error: 'Network error during scan.' }));
 
-      let stripCls = 'scan-warn';
-      let stripText = '🟡 Check Conditions · Link Blocked';
-      if (verdict === 'SAFE') {
-        stripCls = 'scan-clean';
-        stripText = '🟢 Verified Clean Offer';
-      } else if (verdict === 'TRAP') {
-        stripCls = 'scan-trap';
-        stripText = '🔴 Trap Alert · Link Blocked';
-      } else if (verdict === 'SKIP') {
-        stripCls = 'scan-neutral';
-        stripText = '⚪ Low Time Value · Skip Recommended';
-      } else if (verdict === 'NOT_A_DEAL') {
-        stripCls = 'scan-neutral';
-        stripText = 'ℹ️ Not a Deal or Promo';
-      } else if (verdict === 'BLOCKED_BY_SITE') {
-        stripCls = 'scan-neutral';
-        stripText = '🔒 Site Blocked Auto-Scan';
-      } else if (verdict === 'INVALID') {
-        stripCls = 'scan-trap';
-        stripText = '❌ Invalid or Unreachable URL';
-      }
+    const [, data] = await Promise.all([minDelayPromise, apiPromise]);
 
-      const hourlyBadge = buildHourlyValueBadge(data.reward_value, data.est_minutes, `${data.reward_badge || ''} ${data.title || ''} ${data.tldr || ''}`);
-      const showTrapWarning = verdict === 'TRAP' || verdict === 'CAUTION';
-      const hideDuplicateBadgeRow = ['BLOCKED_BY_SITE', 'SKIP', 'NOT_A_DEAL', 'INVALID'].includes(verdict);
+    if (stepTimer) clearInterval(stepTimer);
+    vp.classList.remove('scanning');
+    vp.classList.add('done');
+    standby.style.display = 'none';
+    btn.disabled = false;
+    btn.textContent = 'RUN X-RAY';
+    clearBayBtn.classList.add('show');
 
-      const copyVerdictText = [
-        `[DealScanner Verdict] ${stripText}`,
-        data.title ? `Offer: ${data.title}` : '',
-        data.reward_badge ? `Badge: ${data.reward_badge}` : '',
-        data.catch_line ? `Catch: ${data.catch_line}` : '',
-        data.tldr ? data.tldr : '',
-        `Checked at: ${location.origin}`,
-      ].filter(Boolean).join('\n');
-
-      box.innerHTML = `
-        <div class="scan-strip ${stripCls}">
-          <span>${stripText}</span>
-          ${isNeutral || verdict === 'INVALID' ? '' : `<span>Est. ${Number(data.est_minutes || 1)} min</span>`}
-        </div>
-        ${hideDuplicateBadgeRow ? '' : `
-          <div class="badge-row">
-            <span class="badge badge-reward">${escapeHtml(data.reward_badge || '')}</span>
-            ${Number(data.reward_value || 0) > 0 ? `<span class="badge badge-payout">Real Value: $${Number(data.reward_value).toFixed(2)}</span>` : ''}
-            ${hourlyBadge}
-          </div>
-        `}
-        ${data.tldr ? `<div class="tldr-box">${escapeHtml(data.tldr)}</div>` : ''}
-        ${data.catch_line ? `<div class="trap-box ${verdict === 'TRAP' ? '' : 'is-warn'}">🔍 Catch: ${escapeHtml(data.catch_line)}</div>` : ''}
-        ${isSafe && data.safeUrl
-          ? `<a href="${escapeHtml(data.safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-claim">Go to Verified Offer ↗</a>`
-          : (verdict === 'BLOCKED_BY_SITE'
-              ? `<div class="local-note">📋 Tip: Open the deal page, copy the promo description or fine print, and paste the text above for an accurate trap check.</div>`
-              : (showTrapWarning
-                  ? `<div class="expired-notice">🛑 Direct link hidden for your protection due to detected conditions or traps.</div>${renderTipBoxHtml('💡 Alternative Reward:')}`
-                  : ''))
-        }
-        <div class="scan-actions-row">
-          <button type="button" class="btn-copy-verdict" id="copyVerdictBtn" data-verdict-text="${escapeHtml(copyVerdictText)}">📋 Copy Verdict</button>
-        </div>
-      `;
-
-      const copyVerdictBtn = document.getElementById('copyVerdictBtn');
-      if (copyVerdictBtn) {
-        copyVerdictBtn.addEventListener('click', () => {
-          const textToCopy = copyVerdictBtn.dataset.verdictText || '';
-          navigator.clipboard?.writeText(textToCopy).catch(() => {});
-          copyVerdictBtn.classList.add('copied');
-          copyVerdictBtn.textContent = '✓ Copied!';
-          setTimeout(() => {
-            copyVerdictBtn.classList.remove('copied');
-            copyVerdictBtn.textContent = '📋 Copy Verdict';
-          }, 1600);
-        });
-      }
-    } catch (_) {
-      box.innerHTML = '<div class="trap-box">Network error during scan. Please try again.</div>';
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Scan Deal';
+    if (!data || !data.ok) {
+      resBox.innerHTML = `<div class="hazard"><div class="stripe"></div><div class="h-txt">▲ SCAN FAILED: ${escapeHtml(data?.error || 'TRY AGAIN LATER.')}</div></div>`;
+      resBox.style.display = 'flex';
+      return;
     }
+
+    const verdict = String(data.verdict || 'CAUTION').toUpperCase();
+    const isSafe = verdict === 'SAFE' && !data.blocked;
+    const isTrap = verdict === 'TRAP' || verdict === 'INVALID';
+    const isWarn = verdict === 'CAUTION';
+    const stampCls = isTrap ? 'st-trap' : (isWarn ? 'st-warn' : (isSafe ? 'st-clean' : 'st-neutral'));
+    const orbCls = isTrap ? 'orb-trap' : (isWarn ? 'orb-warn' : (isSafe ? 'orb-clean' : 'orb-neutral'));
+    const boxCls = isTrap ? 'is-trap' : (isWarn ? 'is-warn' : (isSafe ? 'is-clean' : ''));
+
+    let stampText = 'CHECK CONDITIONS';
+    if (verdict === 'SAFE') stampText = 'VERIFIED CLEAN';
+    else if (verdict === 'TRAP') stampText = 'TRAP DETECTED';
+    else if (verdict === 'SKIP') stampText = 'LOW VALUE';
+    else if (verdict === 'NOT_A_DEAL') stampText = 'NOT A DEAL';
+    else if (verdict === 'BLOCKED_BY_SITE') stampText = 'SITE BLOCKED';
+    else if (verdict === 'INVALID') stampText = 'INVALID URL';
+
+    const val = Number(data.reward_value || 0);
+    const mins = Math.max(1, Number(data.est_minutes || 1));
+    const hourlyLabel = buildHourlyLabel(val, mins, `${data.reward_badge || ''} ${data.title || ''} ${data.tldr || ''}`);
+    const realValText = val > 0 ? `+$${val.toFixed(2)}` : (isTrap ? '$0.00' : (isSafe ? 'VERIFIED' : 'N/A'));
+
+    lastVerdictText = [
+      `[DealScanner] ${stampText}`,
+      data.title ? `Offer: ${data.title}` : '',
+      data.reward_badge ? `Badge: ${data.reward_badge}` : '',
+      data.catch_line ? `Catch: ${data.catch_line}` : '',
+      data.tldr || '',
+      `Checked at: ${location.origin}`,
+    ].filter(Boolean).join('\n');
+    copyBtn.classList.add('show');
+
+    resBox.innerHTML = `
+      <div class="c-head">
+        <span class="serial"><span class="orb ${orbCls}"></span>VERDICT • ${isSafe ? 'SAFE' : 'BLOCKED'}</span>
+        <span class="stamp ${stampCls}">${stampText}</span>
+      </div>
+      <div class="meter">
+        <div class="m-box">
+          <span class="m-lbl">EST. TIME</span>
+          <span class="m-claim">${mins} MIN</span>
+        </div>
+        <div class="m-box ${boxCls}">
+          <span class="m-lbl">REAL VALUE</span>
+          <span class="m-real">${escapeHtml(realValText)}</span>
+          ${hourlyLabel ? `<span class="m-sub">${escapeHtml(hourlyLabel)}</span>` : ''}
+        </div>
+      </div>
+      ${data.tldr ? `<div class="local-note" style="color:#e2e8f0;white-space:pre-line;">${escapeHtml(data.tldr)}</div>` : ''}
+      ${data.catch_line ? `
+        <div class="hazard ${isTrap ? '' : 'is-warn'}">
+          <div class="stripe"></div>
+          <div class="h-txt">▲ CATCH: ${escapeHtml(data.catch_line)}</div>
+        </div>
+      ` : ''}
+      ${isSafe && data.safeUrl ? `<a href="${escapeHtml(data.safeUrl)}" target="_blank" rel="noopener noreferrer" class="cta cta-clean">GO TO VERIFIED OFFER ↗</a>` : ''}
+    `;
+    resBox.style.display = 'flex';
   }
 
   async function loadEvents() {
@@ -1177,19 +1451,19 @@
         .order('created_at', { ascending: false });
 
       if (error) {
-        feed.innerHTML = `<div class="empty">Failed to load deals: ${escapeHtml(error.message)}</div>`;
+        feed.innerHTML = `<div class="empty">FAILED TO LOAD DEALS: ${escapeHtml(error.message)}</div>`;
         return;
       }
       eventsData = data || [];
       renderFeed();
-    } catch (err) {
-      feed.innerHTML = `<div class="empty">Network error while loading deals.</div>`;
+    } catch (_) {
+      feed.innerHTML = '<div class="empty">NETWORK ERROR WHILE LOADING DEALS.</div>';
     }
   }
 
   function selectCategory(cat) {
     selectedCat = cat;
-    document.querySelectorAll('#categoryTabs .tab').forEach((btn) => {
+    document.querySelectorAll('#categoryTabs .tab-switch').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.cat === cat);
     });
     renderFeed();
@@ -1200,16 +1474,14 @@
     loadEvents();
 
     document.getElementById('categoryTabs').addEventListener('click', (e) => {
-      const btn = e.target.closest('.tab');
+      const btn = e.target.closest('.tab-switch');
       if (!btn) return;
       selectCategory(btn.dataset.cat);
     });
 
     const scanInput = document.getElementById('scanInput');
     const clearScanBtn = document.getElementById('clearScanBtn');
-    const syncClearBtn = () => {
-      clearScanBtn.classList.toggle('show', scanInput.value.length > 0);
-    };
+    const syncClearBtn = () => clearScanBtn.classList.toggle('show', scanInput.value.length > 0);
     scanInput.addEventListener('input', syncClearBtn);
     clearScanBtn.addEventListener('click', () => {
       scanInput.value = '';
@@ -1226,6 +1498,30 @@
       scanInput.value = SAMPLE_TRAP_TEXT;
       syncClearBtn();
       runLiveScan();
+    });
+
+    document.getElementById('copyVerdictBtn').addEventListener('click', function () {
+      if (!lastVerdictText) return;
+      navigator.clipboard?.writeText(lastVerdictText).catch(() => {});
+      this.classList.add('copied');
+      this.textContent = '✓ COPIED';
+      setTimeout(() => {
+        this.classList.remove('copied');
+        this.textContent = 'COPY VERDICT';
+      }, 1500);
+    });
+
+    document.getElementById('clearBayBtn').addEventListener('click', () => {
+      if (stepTimer) clearInterval(stepTimer);
+      const vp = document.getElementById('vp');
+      vp.classList.remove('done', 'scanning');
+      document.getElementById('resBox').style.display = 'none';
+      const standby = document.getElementById('standby');
+      standby.style.display = 'block';
+      standby.innerHTML = 'INSERT PROMO URL OR FINE PRINT TO X-RAY...<br><span style="font-size:9.5px;color:#64748b;">DETECTS AUTO-RENEW TRAPS &amp; FAKE HYPE</span>';
+      document.getElementById('clearBayBtn').classList.remove('show');
+      document.getElementById('copyVerdictBtn').classList.remove('show');
+      lastVerdictText = '';
     });
 
     document.getElementById('searchInput').addEventListener('input', (e) => {
@@ -1253,28 +1549,26 @@
       renderFeed();
     });
 
-    const modal = document.getElementById('historyModal');
+    const historyModal = document.getElementById('historyModal');
     document.getElementById('openHistoryBtn').addEventListener('click', () => {
       renderHistoryModal();
-      modal.classList.add('open');
+      historyModal.classList.add('open');
     });
-    document.getElementById('closeHistoryBtn').addEventListener('click', () => modal.classList.remove('open'));
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.classList.remove('open');
+    document.getElementById('closeHistoryBtn').addEventListener('click', () => historyModal.classList.remove('open'));
+    historyModal.addEventListener('click', (e) => {
+      if (e.target === historyModal) historyModal.classList.remove('open');
     });
     document.getElementById('historyList').addEventListener('click', (e) => {
       const delBtn = e.target.closest('[data-del-id]');
       if (!delBtn) return;
-      const delId = delBtn.dataset.delId;
-      const next = loadHistory().filter((h) => String(h.id) !== String(delId));
+      const next = loadHistory().filter((h) => String(h.id) !== String(delBtn.dataset.delId));
       saveHistory(next);
       renderHistoryModal();
       renderFeed();
     });
 
-    const upsellToast = document.getElementById('upsellToast');
-    upsellToast.addEventListener('click', () => {
-      upsellToast.classList.remove('show');
+    document.getElementById('upsellToast').addEventListener('click', function () {
+      this.classList.remove('show');
       selectCategory('Top Sign-Up ($10+)');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
@@ -1292,7 +1586,7 @@
         navigator.clipboard?.writeText(claimBtn.dataset.refCode).catch(() => {});
         const origText = claimBtn.innerHTML;
         claimBtn.classList.add('copied');
-        claimBtn.innerHTML = '✓ Code Copied! Opening...';
+        claimBtn.innerHTML = '✓ CODE COPIED! OPENING...';
         setTimeout(() => {
           claimBtn.classList.remove('copied');
           claimBtn.innerHTML = origText;
@@ -1309,15 +1603,14 @@
 
       const shareBtn = e.target.closest('[data-share-text]');
       if (shareBtn) {
-        const txt = shareBtn.dataset.shareText || '';
-        navigator.clipboard?.writeText(txt).catch(() => {});
+        navigator.clipboard?.writeText(shareBtn.dataset.shareText || '').catch(() => {});
         const orig = shareBtn.innerHTML;
         shareBtn.classList.add('copied');
-        shareBtn.innerHTML = '✓ Copied!';
+        shareBtn.innerHTML = '✓ COPIED';
         setTimeout(() => {
           shareBtn.classList.remove('copied');
           shareBtn.innerHTML = orig;
-        }, 1600);
+        }, 1500);
         return;
       }
 
@@ -1329,16 +1622,16 @@
 
     const INFO_CONTENT = {
       about: {
-        title: 'About DealScanner',
-        body: '<p>DealScanner is an independent consumer-defense deal scanner that filters out marketing hype like "Up to $100" and exposes hidden catches including minimum cashout thresholds, auto-renew traps, shipping fees, and membership restrictions. We do not directly issue cash payouts; all rewards are fulfilled by the respective third-party platforms.</p>',
+        title: 'ABOUT DEALSCANNER',
+        body: '<p>DealScanner is an independent consumer-defense deal scanner that filters out marketing hype like "Up to $100" and exposes hidden catches including minimum cashout thresholds, auto-renew traps, shipping fees, and membership restrictions. We do not directly issue cash payouts; all rewards are fulfilled by third-party platforms.</p>',
       },
       privacy: {
-        title: 'Privacy Policy',
+        title: 'PRIVACY POLICY',
         body: '<p>DealScanner does not require account registration or store your personal reward log on our servers. Your completed checklist and tracked totals are saved locally in your browser via <code>localStorage</code>. External merchant links may use affiliate tracking cookies.</p>',
       },
       contact: {
-        title: 'Contact Us',
-        body: '<p>For partnership inquiries, deal corrections, or removal requests, please email us at:<br><strong>contact@tapifykit.com</strong></p>',
+        title: 'CONTACT US',
+        body: '<p>For partnership inquiries, deal corrections, or removal requests, please email us at:<br><strong style="color:#22d3ee;">contact@tapifykit.com</strong></p>',
       },
     };
     const infoModal = document.getElementById('infoModal');
