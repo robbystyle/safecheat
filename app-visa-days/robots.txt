@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://visa-days.tapifykit.com/sitemap.xml
