@@ -465,23 +465,59 @@
     flex-direction: column;
     gap: 3px;
     justify-content: center;
+    min-width: 0;
   }
   .m-lbl { font-family: var(--mono); font-size: 9px; font-weight: 700; color: var(--dim); letter-spacing: 0.4px; }
-  .m-hype { font-family: var(--mono); font-size: 15px; font-weight: 800; color: #64748b; text-decoration: line-through; }
-  .m-claim { font-family: var(--mono); font-size: 14px; font-weight: 800; color: #e2e8f0; }
+  .m-hype {
+    font-family: var(--mono);
+    font-size: clamp(12.5px, 3.6vw, 16px);
+    font-weight: 800;
+    color: #64748b;
+    text-decoration: line-through;
+    word-break: break-word;
+    line-height: 1.25;
+  }
+  .m-claim {
+    font-family: var(--mono);
+    font-size: clamp(12.5px, 3.6vw, 16px);
+    font-weight: 800;
+    color: #e2e8f0;
+    word-break: break-word;
+    line-height: 1.25;
+  }
   .m-box.is-trap { border-color: rgba(239,68,68,0.55); background: linear-gradient(180deg, rgba(239,68,68,0.13), #080c14); }
   .m-box.is-trap .m-real { color: #f87171; }
   .m-box.is-warn { border-color: rgba(245,158,11,0.55); background: linear-gradient(180deg, rgba(245,158,11,0.12), #080c14); }
   .m-box.is-warn .m-real { color: #fbbf24; }
   .m-box.is-clean { border-color: rgba(16,185,129,0.55); background: linear-gradient(180deg, rgba(16,185,129,0.13), #080c14); }
   .m-box.is-clean .m-real { color: #34d399; }
-  .m-real { font-family: var(--mono); font-size: 16.5px; font-weight: 900; color: #e2e8f0; }
+  .m-real {
+    font-family: var(--mono);
+    font-size: clamp(12.5px, 3.6vw, 16px);
+    font-weight: 900;
+    color: #e2e8f0;
+    word-break: break-word;
+    line-height: 1.25;
+  }
   .m-sub { font-family: var(--mono); font-size: 9.5px; color: var(--cyan); font-weight: 700; }
 
   .r-row { display: flex; align-items: baseline; gap: 6px; font-size: 11.5px; }
   .r-k { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--dim); flex-shrink: 0; }
   .r-d { flex: 1; border-bottom: 1.5px dotted #475569; min-width: 12px; }
   .r-v { color: #f1f5f9; font-weight: 600; text-align: right; max-width: 68%; word-break: break-word; }
+
+  .r-row-block {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11.5px;
+    background: #0b101b;
+    border: 1px solid #1e293b;
+    border-radius: 4px;
+    padding: 7px 9px;
+  }
+  .r-row-block .r-k { font-size: 9.5px; color: var(--cyan); letter-spacing: 0.4px; }
+  .r-row-block .r-v-block { color: #f1f5f9; font-weight: 500; line-height: 1.45; word-break: break-word; }
 
   .hazard { border-radius: 5px; overflow: hidden; border: 1px solid rgba(239,68,68,0.45); background: #1a0d12; }
   .stripe { height: 6px; background: repeating-linear-gradient(45deg, #ef4444 0 8px, #18181b 8px 16px); }
@@ -1024,7 +1060,9 @@
 
   function getScanStatus(rewardBadge, catchLine, title) {
     const badge = String(rewardBadge || '').trim();
-    const combined = `${badge} ${catchLine || ''} ${title || ''}`;
+    const rawCatch = String(catchLine || '').trim();
+    const hasCatch = rawCatch && !/^(none|no\s+hidden\s+catch|n\/a|nil|-)\.?$/i.test(rawCatch);
+    const combined = `${badge} ${rawCatch} ${title || ''}`;
     const hardTrapHint = /\b(ssn|credit\s*card|credit\s*history|high\s*minimum\s*spend|deposit\s*required|auto-renew|trap\s*alert)\b/i.test(combined);
     const sweepstakesHint = /\b(sweepstakes|giveaway|raffle|contest)\b/i.test(combined);
     const trapHint = /(auto-renew|trap|trial|subscription|membership|cancel|min\s*spend|shipping\s*fee)/i.test(combined);
@@ -1035,7 +1073,8 @@
     if (badge.startsWith('🔴') || hardTrapHint) {
       return { stamp: 'TRAP DETECTED', stampCls: 'st-trap', orbCls: 'orb-trap', boxCls: 'is-trap', isTrap: true, isWarn: false };
     }
-    if (sweepstakesHint || badge.startsWith('🟡') || trapHint) {
+    // 5. catchLine이 존재하면 절대 VERIFIED CLEAN(초록)이 되지 않고 최소 CHECK CONDITIONS(노란불) 이상으로 자동 승격
+    if (hasCatch || sweepstakesHint || badge.startsWith('🟡') || trapHint) {
       return { stamp: 'CHECK CONDITIONS', stampCls: 'st-warn', orbCls: 'orb-warn', boxCls: 'is-warn', isTrap: false, isWarn: true };
     }
     return { stamp: 'VERIFIED CLEAN', stampCls: 'st-clean', orbCls: 'orb-clean', boxCls: 'is-clean', isTrap: false, isWarn: false };
@@ -1048,6 +1087,24 @@
       return { isHype: true, label: 'AD HYPE', value: upToMatch[1] };
     }
     return { isHype: false, label: 'LISTED CLAIM', value: fallbackClaim || 'VERIFIED' };
+  }
+
+  function buildDualMeter(ev, scanStatus, claimInfoFallback, realValueFallback) {
+    const rawHype = String(ev?.hype_claim || '').trim();
+    const rawReal = String(ev?.real_claim || '').trim();
+    const leftVal = rawHype || claimInfoFallback.value || 'OFFER';
+    let rightVal = rawReal || realValueFallback || 'VERIFIED';
+
+    // 중복 방지: 좌측과 우측 칸 텍스트가 완전히 똑같으면 우측 칸에 VERIFIED OFFER 표시
+    if (leftVal.trim().toLowerCase() === rightVal.trim().toLowerCase()) {
+      rightVal = 'VERIFIED OFFER';
+    }
+
+    const hasExaggeration = /\b(up\s*to|free|trial)\b|net\s*-/i.test(`${leftVal} ${rightVal}`);
+    const isHype = (!rawHype && claimInfoFallback.isHype) || ((scanStatus.isTrap || scanStatus.isWarn) && hasExaggeration);
+    const leftLabel = isHype ? 'AD HYPE' : 'LISTED CLAIM';
+    const leftCls = isHype ? 'm-hype' : 'm-claim';
+    return { leftLabel, leftVal, leftCls, rightVal };
   }
 
   function getCancelReminderDays(text) {
@@ -1209,7 +1266,6 @@
       const rewardBadge = ev.reward_badge || (rewardValue > 0 ? `+$${rewardValue.toFixed(2)}` : ev.reward || 'DEAL');
       const scanStatus = getScanStatus(rewardBadge, parsed.catchLine, ev.title);
 
-      // Catch 모순 제거: 비어있거나 None이면 숨기고, 경고/함정 상태인데 비어있으면 reward_badge 조건 문구로 보완
       const rawCatch = String(parsed.catchLine || '').trim();
       const isCatchEmpty = !rawCatch || /^(none|no\s+hidden\s+catch|n\/a|nil|-)\.?$/i.test(rawCatch);
       const badgeConditionFallback = String(rewardBadge || '').replace(/^[🟢🟡🔴⚪]\s*/, '').split('·').pop().trim();
@@ -1217,8 +1273,9 @@
         ? ((scanStatus.isWarn || scanStatus.isTrap) && badgeConditionFallback ? badgeConditionFallback : '')
         : rawCatch;
 
-      const claimInfo = detectAdHype(ev.title, ev.summary, ev.reward || (rewardValue > 0 ? `$${rewardValue.toFixed(2)}` : 'OFFER'));
-      const realValueStr = rewardValue > 0 ? `+$${rewardValue.toFixed(2)}` : (scanStatus.isTrap ? '$0.00' : (ev.reward || 'VERIFIED'));
+      const claimInfoFallback = detectAdHype(ev.title, ev.summary, ev.reward || (rewardValue > 0 ? `$${rewardValue.toFixed(2)}` : 'OFFER'));
+      const realValueFallback = rewardValue > 0 ? `+$${rewardValue.toFixed(2)}` : (scanStatus.isTrap ? '$0.00' : (ev.reward || 'VERIFIED'));
+      const meter = buildDualMeter(ev, scanStatus, claimInfoFallback, realValueFallback);
       const hourlyLabel = buildHourlyLabel(rewardValue, estimateMinutesFromOffer(ev), `${rewardBadge} ${ev.title || ''} ${ev.summary || ''}`);
       const subLabel = hourlyLabel || (scanStatus.isTrap ? 'HIGH RISK / CHECK TERMS' : '');
       const ageLabel = formatRelativeAge(ev.created_at);
@@ -1261,23 +1318,35 @@
 
           <div class="meter">
             <div class="m-box">
-              <span class="m-lbl">${claimInfo.label}</span>
-              <span class="${claimInfo.isHype ? 'm-hype' : 'm-claim'}">${escapeHtml(claimInfo.value)}</span>
+              <span class="m-lbl">${meter.leftLabel}</span>
+              <span class="${meter.leftCls}">${escapeHtml(meter.leftVal)}</span>
             </div>
             <div class="m-box ${scanStatus.boxCls}">
               <span class="m-lbl">REAL VALUE</span>
-              <span class="m-real">${escapeHtml(realValueStr)}</span>
+              <span class="m-real">${escapeHtml(meter.rightVal)}</span>
               ${subLabel ? `<span class="m-sub">${escapeHtml(subLabel)}</span>` : ''}
             </div>
           </div>
 
-          ${rows.map((r) => `
-            <div class="r-row">
-              <span class="r-k">${escapeHtml(r[0])}</span>
-              <span class="r-d"></span>
-              <span class="r-v">${escapeHtml(r[1])}</span>
-            </div>
-          `).join('')}
+          ${rows.map((r) => {
+            const valStr = String(r[1] || '');
+            // 6. 35자 초과하는 긴 항목은 점선 리더 없이 라벨 아래 블록 형태로 렌더링
+            if (valStr.length > 35) {
+              return `
+                <div class="r-row-block">
+                  <span class="r-k">${escapeHtml(r[0])}</span>
+                  <span class="r-v-block">${escapeHtml(valStr)}</span>
+                </div>
+              `;
+            }
+            return `
+              <div class="r-row">
+                <span class="r-k">${escapeHtml(r[0])}</span>
+                <span class="r-d"></span>
+                <span class="r-v">${escapeHtml(valStr)}</span>
+              </div>
+            `;
+          }).join('')}
 
           ${displayCatch ? `
             <div class="hazard ${scanStatus.isTrap ? '' : 'is-warn'}">
@@ -1401,7 +1470,13 @@
     const val = Number(data.reward_value || 0);
     const mins = Math.max(1, Number(data.est_minutes || 1));
     const hourlyLabel = buildHourlyLabel(val, mins, `${data.reward_badge || ''} ${data.title || ''} ${data.tldr || ''}`);
-    const realValText = val > 0 ? `+$${val.toFixed(2)}` : (isTrap ? '$0.00' : (isSafe ? 'VERIFIED' : 'N/A'));
+    const realValFallback = val > 0 ? `+$${val.toFixed(2)}` : (isTrap ? '$0.00' : (isSafe ? 'VERIFIED' : 'N/A'));
+    const meter = buildDualMeter(
+      data,
+      { isTrap, isWarn },
+      { isHype: false, value: `${mins} MIN` },
+      realValFallback
+    );
 
     lastVerdictText = [
       `[DealScanner] ${stampText}`,
@@ -1420,12 +1495,12 @@
       </div>
       <div class="meter">
         <div class="m-box">
-          <span class="m-lbl">EST. TIME</span>
-          <span class="m-claim">${mins} MIN</span>
+          <span class="m-lbl">${data.hype_claim ? meter.leftLabel : 'EST. TIME'}</span>
+          <span class="${meter.leftCls}">${escapeHtml(meter.leftVal)}</span>
         </div>
         <div class="m-box ${boxCls}">
           <span class="m-lbl">REAL VALUE</span>
-          <span class="m-real">${escapeHtml(realValText)}</span>
+          <span class="m-real">${escapeHtml(meter.rightVal)}</span>
           ${hourlyLabel ? `<span class="m-sub">${escapeHtml(hourlyLabel)}</span>` : ''}
         </div>
       </div>
