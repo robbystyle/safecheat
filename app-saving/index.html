@@ -512,6 +512,15 @@
     return m ? m[1].toUpperCase() : "";
   }
 
+    function shouldShowCoupangTip(ev, content) {
+    const isTier2 = !(ev.tier === "TIER_1" && Boolean(ev.affiliate_url));
+    if (ev.category !== "특가 핫딜" || !isTier2) return false;
+    const text = `${ev.title || ""} ${content.benefitSummary || ""} ${content.howToDo || ""}`;
+    if (NON_SHOPPING_EXCLUDE_REGEX.test(text)) return false;
+    return Boolean(benefitTipUrl1 && benefitTipUrl1 !== "#");
+  }
+
+
   function getVerdictMeta(level, isPinned = false) {
     if (level === "SAFE") {
       return {
