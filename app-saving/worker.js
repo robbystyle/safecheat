@@ -798,7 +798,7 @@ async function handleLiveScan(request, env) {
 
   // 2순위: Gemini 직접 호출 폴백
   if (env.GEMINI_API_KEY) {
-    const gemModels = ["gemini-3.5-flash-lite", "gemini-3.0-flash"];
+    const gemModels = ["gemini-3.5-flash-lite", "gemini-3-flash-preview"];
     for (const model of gemModels) {
       try {
         const resp = await callGeminiModel(model, prompt, env.GEMINI_API_KEY);
@@ -956,7 +956,7 @@ async function refineWithGemini(item, tier, isDeepLink, env, errors) {
   }
 
   const prompt = buildGeminiPrompt(item, tier, isDeepLink);
-  const models = ["gemini-3.5-flash-lite", "gemini-3.0-flash"];
+  const models = ["gemini-3.5-flash-lite", "gemini-3-flash-preview"];
 
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
