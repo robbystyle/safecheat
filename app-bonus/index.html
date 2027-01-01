@@ -1092,10 +1092,21 @@
   function buildDualMeter(ev, scanStatus, claimInfoFallback, realValueFallback) {
     const rawHype = String(ev?.hype_claim || '').trim();
     const rawReal = String(ev?.real_claim || '').trim();
+    const isManualPin = Boolean(ev?.is_pinned) && !rawHype;
+
+    if (isManualPin) {
+      const rightVal = rawReal || (realValueFallback && realValueFallback !== 'VERIFIED' ? realValueFallback : 'VERIFIED OFFER');
+      return {
+        leftLabel: 'AUDIT STATUS',
+        leftVal: 'EDITOR VERIFIED',
+        leftCls: 'm-claim',
+        rightVal,
+      };
+    }
+
     const leftVal = rawHype || claimInfoFallback.value || 'OFFER';
     let rightVal = rawReal || realValueFallback || 'VERIFIED';
 
-    // 중복 방지: 좌측과 우측 칸 텍스트가 완전히 똑같으면 우측 칸에 VERIFIED OFFER 표시
     if (leftVal.trim().toLowerCase() === rightVal.trim().toLowerCase()) {
       rightVal = 'VERIFIED OFFER';
     }
@@ -1106,6 +1117,7 @@
     const leftCls = isHype ? 'm-hype' : 'm-claim';
     return { leftLabel, leftVal, leftCls, rightVal };
   }
+
 
   function getCancelReminderDays(text) {
     const src = String(text || '');
@@ -1214,14 +1226,16 @@
       return String(ev.end_date).slice(0, 10) >= todayStr;
     });
 
-    if (selectedCat !== 'All') {
+     if (selectedCat !== 'All') {
       list = list.filter((ev) => {
+        if (ev.is_pinned) return true;
         if (selectedCat === 'Top Sign-Up ($10+)') {
           return (ev.category || '') === 'Top Sign-Up ($10+)' || ((ev.category || '') !== 'Hot Deals' && Number(ev.reward_value || 0) >= 10);
         }
         return (ev.category || '') === selectedCat;
       });
     }
+
     if (hideCompleted) {
       list = list.filter((ev) => !doneSet.has(String(ev.id)));
     }
