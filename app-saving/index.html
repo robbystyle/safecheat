@@ -666,10 +666,10 @@
           </div>
           <div class="r-row"><span class="r-k">카테고리</span><span class="r-d"></span><span class="r-v">${escapeHtml(ev.category)}</span></div>
           <div class="r-row"><span class="r-k">보장 순이득</span><span class="r-d"></span><span class="r-v">${content.realWorth > 0 ? `+${content.realWorth.toLocaleString()}원` : (ev.is_pinned && content.trapLevel === "SAFE" ? "공식 혜택 확인" : "0원 (조건 확인)")}</span></div>
-          ${content.benefitSummary.length > 35
+          ${content.benefitSummary.length > 18
             ? `<div class="r-block"><strong>핵심 요약</strong>${escapeHtml(content.benefitSummary)}</div>`
             : `<div class="r-row"><span class="r-k">핵심 요약</span><span class="r-d"></span><span class="r-v">${escapeHtml(content.benefitSummary)}</span></div>`}
-          ${content.howToDo.length > 35
+          ${content.howToDo.length > 18
             ? `<div class="r-block"><strong>참여 조건</strong>${escapeHtml(content.howToDo)}</div>`
             : `<div class="r-row"><span class="r-k">참여 조건</span><span class="r-d"></span><span class="r-v">${escapeHtml(content.howToDo)}</span></div>`}
           ${promoCode ? `<button type="button" class="u-btn" style="width:100%;border-color:var(--cyan);color:var(--cyan);" data-copy-code="${escapeHtml(promoCode)}">📋 코드 원클릭 복사: ${escapeHtml(promoCode)}</button>` : ""}
