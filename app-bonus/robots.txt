@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://bonus.tapifykit.com/sitemap.xml
