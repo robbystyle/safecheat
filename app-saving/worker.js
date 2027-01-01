@@ -3,9 +3,10 @@
 // - 하루 자동 게시 상한 8건 (KST 자정 초기화, TIER_1 우선 -> 잔여 슬롯 TIER_2)
 // - is_pinned 고정글 보호, 7일 경과 noindex,follow 및 사이트맵 제외
 // - RADAR 14일 내 3회 감지 시 텔레그램 알림
-// - 구글 알리미 RSS 8종 수집 + 스팸 도메인 차단 강화 + 본문 내 제휴몰 URL 1차 추출
-// - Gemini 소비자 방어형 판독 JSON 생성(real_worth, effort_tag, trap_level, catch_note)
-// - 관리자 이메일/비밀번호 로그인 및 관리 API 유지 (수동 등록 trap_level 지원)
+// - 수집처 원문 URL 직행 차단 / 루트 도메인(/) 차단 / 비-딜 기사 DROP
+// - Gemini 소비자 방어형 판독 JSON 생성(hype_claim, real_claim, real_worth, effort_tag, trap_level, catch_note)
+// - POST /api/scan 라이브 X-레이 스캐너 엔드포인트 신설 (IP당 60초 10회 Rate Limit)
+// - 관리자 이메일/비밀번호 로그인 및 관리 API 유지
 
 const MAX_DAILY_AUTO_POSTS = 8;
 const MAX_PER_MALL_PER_BATCH = 2;
@@ -15,6 +16,32 @@ const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 
 // Cloudflare 변수 초기화 시에도 DB 연결을 보호하기 위한 기본 URL 폴백
 const DEFAULT_SUPABASE_URL = "https://bowszbimobrplpjjduvi.supabase.co";
+
+// /api/scan IP 기반 인메모리 Rate Limit (60초당 최대 10회)
+const SCAN_RATE_WINDOW_MS = 60 * 1000;
+const SCAN_RATE_MAX = 10;
+const scanRateMap = new Map();
+
+function checkScanRateLimit(ip) {
+  const key = ip || "unknown";
+  const now = Date.now();
+  const entry = scanRateMap.get(key);
+  if (!entry || now - entry.start > SCAN_RATE_WINDOW_MS) {
+    scanRateMap.set(key, { start: now, count: 1 });
+    // 맵 비대화 방지
+    if (scanRateMap.size > 5000) {
+      for (const [k, v] of scanRateMap.entries()) {
+        if (now - v.start > SCAN_RATE_WINDOW_MS) scanRateMap.delete(k);
+      }
+    }
+    return true;
+  }
+  if (entry.count >= SCAN_RATE_MAX) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
 
 // 네이버 API 허브 기본 검색어 (호환 유지용 상수)
 const DEFAULT_NAVER_QUERIES = [
@@ -31,19 +58,19 @@ const DEFAULT_WEB_QUERIES = [
   "온라인 최저가 핫딜 쿠폰",
 ];
 
-// 구글 알리미 RSS 피드 8종 (기존 4개 + 신규 4개)
+// 구글 알리미 RSS 피드 8종
 const RSS_FEEDS = [
   "https://www.google.co.kr/alerts/feeds/17390609245377393968/6885984544429780094",
   "https://www.google.co.kr/alerts/feeds/17390609245377393968/16829544193820314883",
   "https://www.google.co.kr/alerts/feeds/17390609245377393968/17379097286232271912",
   "https://www.google.co.kr/alerts/feeds/17390609245377393968/6885984544429778479",
-  "https://www.google.com/alerts/feeds/17390609245377393968/7707865069313322759", // 주요 핫딜 커뮤니티 실속 특가
-  "https://www.google.com/alerts/feeds/17390609245377393968/12203749884043294108", // 페이/포인트 즉시 지급·선착순
-  "https://www.google.com/alerts/feeds/17390609245377393968/12203749884043294905", // 신규가입·첫결제 확정 보상
-  "https://www.google.com/alerts/feeds/17390609245377393968/3972618279433694211", // 항공·여행·숙박 프로모션
+  "https://www.google.com/alerts/feeds/17390609245377393968/7707865069313322759",
+  "https://www.google.com/alerts/feeds/17390609245377393968/12203749884043294108",
+  "https://www.google.com/alerts/feeds/17390609245377393968/12203749884043294905",
+  "https://www.google.com/alerts/feeds/17390609245377393968/3972618279433694211",
 ];
 
-// 구체적 혜택(숫자·보상) 존재 여부 검증 정규식 (맹탕 글 제외용)
+// 구체적 혜택(숫자·보상) 존재 여부 검증 정규식
 const CONCRETE_BENEFIT_REGEX = /(\d[\d,.]*\s*(원|%|퍼센트|포인트|P|캐시|만원|천원|배|장)|할인권|기프티콘|커피|치킨|상품권|적립금\s*\d)/i;
 
 // 제휴 도메인 치환 규칙 (1순위: URL 호스트네임 기준)
@@ -148,23 +175,28 @@ const AFFILIATE_RULES = {
   "antonioli.eu": "https://bestmore.net/click.php?m=antonioli&a=A100713383&l=0000",
 };
 
-// 제휴 쇼핑몰명 치환 규칙 (2순위: mallName 기준)
 const AFFILIATE_MALL_RULES = {};
 
 // 타인 추천인 코드 감지 정규식 (공개 게시 금지 -> saving_radar 비공개 적재)
 const REFERRAL_KEYWORD_REGEX = /(추천인\s*코드|초대\s*코드|추천\s*링크|초대링크|초대\s*링크|초대이벤트|초대\s*이벤트|친구초대|친구\s*초대|레퍼럴|referral)/i;
 
-// 저단가(퀴즈·출석체크·소액 포인트) 제외 필터
+// 저단가 제외 필터
 const LOW_VALUE_REGEX = /(퀴즈|정답|출석\s*체크|출첵|1원|10원|50원|100원\s*지급|만보기\s*걷기)/i;
 
-// 후기·가이드성 정보성 잡글, 일반 예적금·금융상품 광고 및 스팸성 쿠폰 모음 제외 필터
+// 후기·가이드성 정보성 잡글 및 스팸 제외 필터
 const EXCLUDE_REGEX = /(단점|사는\s*법|후기|내돈내산|솔직|비교정리|총정리|정기예금|적금|예금|파킹통장|금리|대출|보험|회원권거래소|real-coupon)/i;
 
 // 스팸 도메인 차단 정규식
 const SPAM_URL_REGEX = /(real-coupon|회원권거래소|golf-?membership|coupon-?moa)/i;
 
+// 수집처(블로그·뉴스·커뮤니티) 호스트 판별 정규식 (직행 차단용)
+const SOURCE_SITE_REGEX = /(blog\.naver\.com|m\.blog\.naver\.com|cafe\.naver\.com|tistory\.com|brunch\.co\.kr|velog\.io|post\.naver\.com|ppomptu\.co\.kr|ppomppu\.co\.kr|fmkorea\.com|clien\.net|ruliweb\.com|arca\.live|dcinside\.com|instiz\.net|theqoo\.net|eomisae\.co\.kr|quasarzone\.com|news\.naver\.com|n\.news\.naver\.com|daum\.net|news\.nate\.com|chosun\.com|donga\.com|joongang\.co\.kr|hani\.co\.kr|khan\.co\.kr|mk\.co\.kr|hankyung\.com|sedaily\.com|fnnews\.com|mt\.co\.kr|zdnet\.co\.kr|etnews\.com|yna\.co\.kr|yonhapnews\.co\.kr|newsis\.com|news1\.kr|edaily\.co\.kr|heraldcorp\.com|asiae\.co\.kr|ajunews\.com)/i;
+
+// 본문 내 공식 상점·서비스·이벤트 링크 추출 시 제외할 비-머천트 도메인
+const NON_MERCHANT_LINK_REGEX = /(google\.|gstatic\.|googleapis\.|w3\.org|schema\.org|facebook\.com|instagram\.com|twitter\.com|x\.com|youtube\.com|youtu\.be|tiktok\.com|pinterest\.|kakao\.com|pf\.kakao|open\.kakao|naver\.com\/(login|policy|terms)|tistory\.com|daum\.net|cloudflare|jsdelivr|unpkg|cdnjs|fonts\.|gravatar)/i;
+
 // =========================================================
-// 유틸리티: HTML 제거, 1차 정제, 길이 절단, JSON 파싱
+// 유틸리티 함수
 // =========================================================
 function stripHtml(str) {
   return String(str || "")
@@ -202,17 +234,6 @@ function truncateByWord(str, maxLen = 25) {
     return sliced.slice(0, lastSpace).trim();
   }
   return sliced.trim();
-}
-
-function truncateBySentence(str, maxLen = 100) {
-  const s = String(str || "").trim();
-  if (s.length <= maxLen) return s;
-  const sliced = s.slice(0, maxLen);
-  const lastDot = sliced.lastIndexOf(".");
-  if (lastDot >= 20) {
-    return sliced.slice(0, lastDot + 1).trim();
-  }
-  return truncateByWord(s, maxLen);
 }
 
 function classifyCategory(title, description, sourceType = "blog") {
@@ -296,11 +317,15 @@ function normalizeUrl(rawUrl) {
   try {
     let target = String(rawUrl || "").trim();
     const u0 = new URL(target);
-    if (u0.hostname.includes("google.") && u0.pathname === "/url") {
-      const extracted = u0.searchParams.get("url") || u0.searchParams.get("q");
-      if (extracted) {
-        target = extracted;
-      }
+    // 구글 리다이렉트 / SNS 공유 파라미터 추출
+    if (
+      (u0.hostname.includes("google.") && u0.pathname === "/url") ||
+      u0.hostname.includes("l.facebook.com") ||
+      u0.hostname.includes("l.instagram.com") ||
+      u0.hostname.includes("lm.facebook.com")
+    ) {
+      const extracted = u0.searchParams.get("url") || u0.searchParams.get("q") || u0.searchParams.get("u");
+      if (extracted) target = extracted;
     }
     const u = new URL(target);
     if (u.protocol !== "http:" && u.protocol !== "https:") return "";
@@ -313,6 +338,26 @@ function normalizeUrl(rawUrl) {
     return u.toString();
   } catch (_) {
     return "";
+  }
+}
+
+function isRootPathUrl(urlStr) {
+  try {
+    const u = new URL(urlStr);
+    const path = (u.pathname || "/").replace(/\/+$/, "");
+    const hasQuery = u.search && u.search.length > 1;
+    return (path === "" || path === "/") && !hasQuery;
+  } catch (_) {
+    return true;
+  }
+}
+
+function isSourceAggregatorUrl(urlStr) {
+  try {
+    const host = new URL(urlStr).hostname.replace(/^www\./, "").toLowerCase();
+    return SOURCE_SITE_REGEX.test(host);
+  } catch (_) {
+    return false;
   }
 }
 
@@ -347,14 +392,16 @@ function matchAffiliateLink(cleanUrl, mallName = "") {
   return "";
 }
 
-// 커뮤니티·블로그 본문 내 AFFILIATE_RULES 일치 쇼핑몰 URL 1차 추출 (타임아웃 4초)
+// 커뮤니티·블로그·뉴스 본문 내 공식 상점/서비스/이벤트 직링크 추출 (수집처 URL 직행 방지)
 async function extractMerchantUrl(pageUrl) {
-  const fallback = pageUrl || "";
-  if (!pageUrl) return fallback;
+  if (!pageUrl) return "";
+  // 이미 제휴몰 URL이면 그대로 사용
   if (matchAffiliateLink(pageUrl)) return pageUrl;
 
+  const isSource = isSourceAggregatorUrl(pageUrl);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4000);
+  const timer = setTimeout(() => controller.abort(), 4500);
+
   try {
     const resp = await fetch(pageUrl, {
       signal: controller.signal,
@@ -363,9 +410,18 @@ async function extractMerchantUrl(pageUrl) {
         Accept: "text/html,application/xhtml+xml",
       },
     });
-    if (!resp.ok) return fallback;
+    if (!resp.ok) {
+      return isSource ? "" : pageUrl;
+    }
     const html = await resp.text();
     const affiliateDomains = Object.keys(AFFILIATE_RULES).map((d) => d.replace(/^www\./, "").toLowerCase());
+    const sourceHost = (() => {
+      try {
+        return new URL(pageUrl).hostname.replace(/^www\./, "").toLowerCase();
+      } catch (_) {
+        return "";
+      }
+    })();
 
     const candidates = [];
     const hrefRegex = /href=["'](https?:\/\/[^"'<>\\\s]+)["']/gi;
@@ -378,23 +434,45 @@ async function extractMerchantUrl(pageUrl) {
       candidates.push(m[0].replace(/&amp;/g, "&"));
     }
 
+    // 1순위: AFFILIATE_RULES 일치 상점 URL
     for (const rawCandidate of candidates) {
       const cleaned = normalizeUrl(rawCandidate);
       if (!cleaned) continue;
       try {
         const host = new URL(cleaned).hostname.replace(/^www\./, "").toLowerCase();
-        const isMerchant = affiliateDomains.some((d) => host === d || host.endsWith(`.${d}`));
-        if (isMerchant) {
+        if (affiliateDomains.some((d) => host === d || host.endsWith(`.${d}`))) {
           return cleaned;
         }
       } catch (_) {}
     }
+
+    // 2순위: 수집처가 아닌 공식 브랜드·쇼핑몰·이벤트 페이지 직링크 (TIER_2로 살리기)
+    if (isSource) {
+      for (const rawCandidate of candidates) {
+        const cleaned = normalizeUrl(rawCandidate);
+        if (!cleaned) continue;
+        try {
+          const u = new URL(cleaned);
+          const host = u.hostname.replace(/^www\./, "").toLowerCase();
+          if (host === sourceHost || SOURCE_SITE_REGEX.test(host) || NON_MERCHANT_LINK_REGEX.test(cleaned)) {
+            continue;
+          }
+          if (/\.(css|js|png|jpg|jpeg|gif|svg|webp|ico|woff2?|ttf)(\?|$)/i.test(u.pathname)) {
+            continue;
+          }
+          if (SPAM_URL_REGEX.test(cleaned)) continue;
+          return cleaned;
+        } catch (_) {}
+      }
+      // 수집처 본문에서 공식 직링크를 못 찾았으면 즉시 DROP
+      return "";
+    }
   } catch (_) {
-    // 타임아웃/네트워크 오류 시 기존 URL로 안전하게 폴백
+    return isSource ? "" : pageUrl;
   } finally {
     clearTimeout(timer);
   }
-  return fallback;
+  return isSource ? "" : pageUrl;
 }
 
 // =========================================================
@@ -458,7 +536,7 @@ async function fetchRssFeedItems(errors) {
 }
 
 // =========================================================
-// Gemini 2단계 소비자 방어형 구조화 JSON 생성 (실패 시 skip)
+// Gemini 2단계 소비자 방어형 구조화 JSON 생성
 // =========================================================
 function stripMarkdownCodeFence(text) {
   let s = String(text || "").trim();
@@ -469,20 +547,14 @@ function stripMarkdownCodeFence(text) {
 function buildGeminiPrompt(item, tier, isDeepLink = true) {
   const todayKst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
   let tierRule = "";
-  if (tier === "TIER_1" && !isDeepLink) {
-    tierRule = `- 이 글은 TIER_1(제휴 링크 치환 완료)이며, 딥링크 미지원 제휴몰이므로 버튼 클릭 시 **쇼핑몰 메인 페이지**로 이동합니다.
-  * steps의 1단계는 반드시 "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다." 로 시작하세요.
-function buildGeminiPrompt(item, tier) {
-  const todayKst = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  let tierRule = "";
-  if (tier === "TIER_1") {
+  if (tier === "TIER_1" && isDeepLink) {
     tierRule = `- 이 글은 TIER_1(제휴 딥링크 치환 완료)입니다.
-  * steps의 1단계는 반드시 "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다." 로 시작하세요.
+  * steps의 1단계는 반드시 "하단 '검증된 혜택 바로가기' 또는 '조건 확인 후 이동' 버튼을 눌러 공식 판매 페이지로 이동합니다." 로 시작하세요.
   * 2~4단계는 해당 쇼핑몰/여행사에서 상품 선택, 쿠폰 적용, 결제하는 흐름으로 작성하세요.
   * steps 어디에도 '원문 게시글', '블로그' 같은 단어를 절대 사용하지 마세요.`;
   } else {
-    tierRule = `- 이 글은 TIER_2(일반 원문 글)입니다.
-  * steps의 1단계는 반드시 "하단 '원문 혜택 확인하기' 버튼을 눌러 원문 안내 페이지로 이동합니다." 로 시작하세요.
+    tierRule = `- 이 글은 TIER_2(공식 페이지 직링크)입니다.
+  * steps의 1단계는 반드시 "하단 이동 버튼을 눌러 공식 이벤트/상품 안내 페이지로 이동합니다." 로 시작하세요.
   * 2~4단계는 이벤트 조건 확인, 참여/신청, 혜택 확인 흐름으로 작성하세요.`;
   }
 
@@ -493,21 +565,23 @@ function buildGeminiPrompt(item, tier) {
 1. 원문 블로거/광고주 홍보 말투("~만나보세요", "~서둘러 구매하세요", "추천해요" 등)를 절대 그대로 베끼지 말고, 객관적이고 건조한 소비자 판독 안내체로 100% 재작성하세요.
 2. 해시태그(#), URL, 과도한 특수기호, 말줄임표(...)를 절대 포함하지 마세요.
 3. 퍼센트는 '퍼센트' 대신 '%' 기호를 사용하세요.
-4. 만약 원문에서 구체적인 혜택 규모(금액, 할인율, 경품 등)가 불명확하거나 이미 종료된 과거 이벤트로 판단되면 반드시 null 만 출력하세요.
+4. 단순 신제품 출시 소식, 후기, 정보성 요약글, 뉴스 기사(not a direct deal)는 반드시 null 만 출력하세요.
 5. 구체적인 할인 금액, 최소 결제 조건, 최대 할인 한도 없이 막연하게 "최대 OO% 할인", "청구할인"만 적혀 있어 소비자가 실질 혜택을 알 수 없는 홍보글이면 반드시 null을 반환할 것.
-6. 현재 날짜(${todayKst}, 오늘 기준)보다 이미 종료된 과거 시즌 이벤트(예: 12월 말 기준 크리스마스·블랙프라이데이·추석 등 이미 지난 행사)이거나 기간이 만료된 글이면 반드시 null을 반환할 것.
+6. 현재 날짜(${todayKst}, 오늘 기준)보다 이미 종료된 과거 시즌 이벤트(이미 지난 행사)이거나 기간이 만료된 글이면 반드시 null을 반환할 것.
 7. 각 필드 규칙:
    - title: 공백 포함 25자 이내의 깔끔한 핵심 혜택 제목 (단어 중간 잘림 금지)
-   - benefit_badge: 핵심 할인율·혜택 금액을 10자 이내로 압축한 짧은 강조 태그. **"최대"라는 모호한 단어는 절대 사용하지 말고** 확정된 수치나 혜택(예: "쿠폰가 16,380원", "10% 소장할인", "3,000P 지급")만 작성하세요. 묶음 상품이나 대용량 생필품의 경우 총액보다 '개당 10,256원', '매당 18원'처럼 1단위당 체감 단가를 우선 표기하세요.
-   - real_worth: 정수(원 단위). '최대 ~원', 추첨 당첨금, 과도한 조건부 쿠폰팩 같은 과장을 걷어내고 일반 사용자가 현실적으로 챙길 수 있는 '실질 체감 이득금(원)'만 산출하세요. (추첨형이나 금액 환산 불가 시 0) ※ 중요: '특가 핫딜' 상품의 경우 절대 상품 판매 가격(예: 51,280원) 전체를 적지 마세요. 정가 대비 실제 할인된 차액이나 쿠폰 할인 금액이 본문에 명확히 숫자로 적혀 있을 때만 그 할인액(원)을 적고, 할인 차액을 정확히 알 수 없으면 반드시 0을 입력하세요.
+   - benefit_badge: 핵심 할인율·혜택 금액을 10자 이내로 압축한 짧은 강조 태그 ("최대" 금지).
+   - hype_claim: 18자 이내. 광고 제목·본문이 내세우는 가장 자극적인 미끼 문구/수치 (예: "최대 100,000원", "최대 70% 할인", "첫 달 무료체험", "멤버십 65,000원+2만원")
+   - real_claim: 18자 이내. 조건·비용을 따져봤을 때 실제 체감되는 현실 팩트 (예: "추첨 1명 / 0원", "일부 품목 20% 할인", "7일 후 월 14,900원 자동결제", "실질 순지출 -45,000원")
+   - real_worth: 정수(원 단위). 거품을 걷어낸 **실제 보장 순이득(원)**만 기록하세요. 추첨형·자동결제 함정·유료 결제액이 혜택보다 큰 순지출(Net Loss) 결합 오퍼는 반드시 0으로 설정하세요. '특가 핫딜' 상품은 판매 가격 전체가 아닌 본문에 명시된 실제 할인액(원)만 적고 불명확하면 0으로 설정하세요.
    - effort_tag: 반드시 "⚡ 15초 컷", "⏱️ 1분 소요", "📝 3분+ 인증" 중 정확히 하나만 선택하세요.
    - trap_level: 반드시 "SAFE", "CAUTION", "TRAP" 중 하나만 선택하세요.
-     * "SAFE" (초록색): 별도 유료 멤버십 가입이나 과도한 최소결제 조건 없이, 일반 소비자가 단순 쿠폰 다운로드 또는 일반 결제로 즉시 할인·포인트를 챙길 수 있는 경우
-     * "CAUTION" (노란색): 특정 카드사 결제 한정, 선착순 수량 제한, 신규가입/첫결제 조건, 일정 금액 이상 구매 조건이 붙은 경우
-     * "TRAP" (빨간색): 유료 멤버십(와우·유니버스 등) 필수, 당첨 확률이 낮은 추첨/경품형, 자동결제/정기구독 전환 주의, 쿠폰 쪼개기·배송비 별도로 체감 이득이 상쇄되는 경우 (특히 유료 멤버십 회원 전용 딜은 반드시 "TRAP"으로 분류)
+     * "SAFE": 별도 유료 멤버십/자동결제/과도한 최소결제 조건 없이 즉시 할인·포인트 수령 가능
+     * "CAUTION": 특정 카드사 한정, 선착순, 신규가입/첫결제 조건, 일정 금액 이상 구매 조건 존재
+     * "TRAP": 유료 멤버십 필수, 당첨 확률 낮은 추첨/경품형, 자동결제/정기구독 전환, 순지출 결합 오퍼
    - benefit_summary: 핵심 할인율·가격·혜택 금액을 요약한 객관적 1문장
    - how_to_do: 실제 참여·구매 핵심 조건 1문장
-   - catch_note: 평범한 주의사항 대신, 기업이 숨기고 싶은 치명적 조건(쿠폰 쪼개기, 최소 결제액, 배송비 별도, 기존회원 제외, 타겟 대상 제한 등)을 폭로하는 날카로운 팩트체크 1문장으로 작성하세요.
+   - catch_note: 기업이 숨기고 싶은 치명적 조건(쿠폰 쪼개기, 최소 결제액, 자동결제, 배송비, 기존회원 제외 등)을 폭로하는 1문장
    - steps: 정확히 4개의 문자열 배열
 ${tierRule}
 
@@ -521,6 +595,8 @@ ${tierRule}
 {
   "title": "",
   "benefit_badge": "",
+  "hype_claim": "",
+  "real_claim": "",
   "real_worth": 0,
   "effort_tag": "⏱️ 1분 소요",
   "trap_level": "CAUTION",
@@ -531,10 +607,12 @@ ${tierRule}
 }`;
 }
 
-function validateStructuredJson(obj, tier) {
+function validateStructuredJson(obj, tier, isDeepLink = true) {
   if (!obj || typeof obj !== "object") return null;
   const title = truncateByWord(cleanText(obj.title || ""), 25);
   const benefitBadge = truncateByWord(cleanText(obj.benefit_badge || "특가 혜택").replace(/최대\s*/g, "").trim(), 12);
+  const hypeClaim = truncateByWord(cleanText(obj.hype_claim || "표기 혜택 확인"), 18);
+  const realClaim = truncateByWord(cleanText(obj.real_claim || "실질 조건 확인"), 18);
   const benefitSummary = cleanText(obj.benefit_summary || "");
   const howToDo = cleanText(obj.how_to_do || "");
   const catchNote = cleanText(obj.catch_note || "");
@@ -545,7 +623,7 @@ function validateStructuredJson(obj, tier) {
   }
 
   const parsedWorth = Number(String(obj.real_worth ?? 0).replace(/[^\d]/g, ""));
-  const realWorth = Number.isFinite(parsedWorth) && parsedWorth >= 0 ? Math.round(parsedWorth) : 0;
+  let realWorth = Number.isFinite(parsedWorth) && parsedWorth >= 0 ? Math.round(parsedWorth) : 0;
 
   const validEfforts = ["⚡ 15초 컷", "⏱️ 1분 소요", "📝 3분+ 인증"];
   const effortTag = validEfforts.includes(obj.effort_tag) ? obj.effort_tag : "⏱️ 1분 소요";
@@ -554,17 +632,24 @@ function validateStructuredJson(obj, tier) {
   const rawTrap = String(obj.trap_level || "").toUpperCase().trim();
   const trapLevel = validTraps.includes(rawTrap) ? rawTrap : "CAUTION";
 
+  // TRAP 판정이나 순지출/추첨 문구가 있으면 real_worth 강제 0 처리
+  if (trapLevel === "TRAP" || /순지출|추첨|0원/.test(realClaim)) {
+    realWorth = 0;
+  }
+
   const steps = rawSteps.slice(0, 4);
-  if (tier === "TIER_1") {
-    steps[0] = "하단 '제휴몰 특가 바로가기' 버튼을 눌러 공식 판매 페이지로 이동합니다.";
+  if (tier === "TIER_1" && isDeepLink) {
+    steps[0] = "하단 버튼을 눌러 공식 판매 페이지로 이동합니다.";
   } else {
-    steps[0] = "하단 '원문 혜택 확인하기' 버튼을 눌러 원문 안내 페이지로 이동합니다.";
+    steps[0] = "하단 버튼을 눌러 공식 이벤트/상품 안내 페이지로 이동합니다.";
   }
 
   return {
     title,
     structured: {
       benefit_badge: benefitBadge || "특가 혜택",
+      hype_claim: hypeClaim || "표기 혜택",
+      real_claim: realClaim || (realWorth > 0 ? `+${realWorth.toLocaleString()}원` : "조건 확인"),
       real_worth: realWorth,
       effort_tag: effortTag,
       trap_level: trapLevel,
@@ -584,29 +669,29 @@ async function callGeminiModel(model, prompt, apiKey) {
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }] }],
       generationConfig: {
-        temperature: 0.25,
+        temperature: 0.2,
         responseMimeType: "application/json",
       },
     }),
   });
 }
 
-async function refineWithGemini(item, tier, env, errors) {
+async function refineWithGemini(item, tier, isDeepLink, env, errors) {
   const apiKey = env.GEMINI_API_KEY;
   if (!apiKey) {
     errors.push("GEMINI_API_KEY 미설정으로 구조화 요약 생성을 건너뜁니다.");
     return null;
   }
 
-  const prompt = buildGeminiPrompt(item, tier);
-  const models = ["gemini-3.5-flash-lite", "gemini-3-flash-preview"];
+  const prompt = buildGeminiPrompt(item, tier, isDeepLink);
+  const models = ["gemini-2.5-flash-lite", "gemini-2.0-flash"];
 
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
     try {
       const resp = await callGeminiModel(model, prompt, apiKey);
       if (resp.status === 503 && i === 0) {
-        errors.push(`Gemini ${model} 503(high demand) -> gemini-3-flash-preview 재시도`);
+        errors.push(`Gemini ${model} 503 -> ${models[1]} 재시도`);
         continue;
       }
       if (!resp.ok) {
@@ -617,8 +702,10 @@ async function refineWithGemini(item, tier, env, errors) {
       const data = await resp.json();
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
       const cleanedJson = stripMarkdownCodeFence(rawText);
+      if (cleanedJson === "null") return null;
       const parsed = JSON.parse(cleanedJson);
-      const validated = validateStructuredJson(parsed, tier);
+      if (parsed === null) return null;
+      const validated = validateStructuredJson(parsed, tier, isDeepLink);
       if (!validated) {
         errors.push(`Gemini ${model} 구조화 JSON 검증 실패 (${item.title.slice(0, 15)})`);
         if (i === 0) continue;
@@ -636,6 +723,166 @@ async function refineWithGemini(item, tier, env, errors) {
 }
 
 // =========================================================
+// 라이브 X-레이 스캐너 API (POST /api/scan)
+// =========================================================
+async function handleLiveScan(request, env) {
+  const ip = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "unknown";
+  if (!checkScanRateLimit(ip)) {
+    return Response.json(
+      { ok: false, error: "요청이 너무 많습니다. 1분 후 다시 시도해 주세요." },
+      { status: 429 }
+    );
+  }
+
+  const body = await request.json().catch(() => ({}));
+  const rawInput = String(body.input || body.text || body.url || "").trim();
+  if (!rawInput) {
+    return Response.json({ ok: false, error: "분석할 URL 또는 홍보 문구를 입력해 주세요." }, { status: 400 });
+  }
+
+  let extractedUrl = "";
+  const urlMatch = rawInput.match(/https?:\/\/[^\s"'<>]+/i);
+  if (urlMatch) {
+    extractedUrl = normalizeUrl(urlMatch[0]);
+  }
+
+  let pageSnippet = "";
+  let blockedBySite = false;
+
+  if (extractedUrl) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const resp = await fetch(extractedUrl, {
+        signal: controller.signal,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (compatible; DealScannerBot/1.0)",
+          Accept: "text/html,application/xhtml+xml,text/plain",
+        },
+      });
+      if (resp.status === 403 || resp.status === 401 || resp.status === 429) {
+        blockedBySite = true;
+      } else if (resp.ok) {
+        const html = await resp.text();
+        pageSnippet = cleanText(html).slice(0, 2200);
+      }
+    } catch (_) {
+      // 타임아웃 또는 접근 차단 시 텍스트만으로 분석 계속
+      if (!rawInput.replace(urlMatch[0], "").trim()) {
+        blockedBySite = true;
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const textForAnalysis = `${rawInput}\n${pageSnippet}`.trim();
+  const apiKey = env.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    // 키 미설정 시 휴리스틱 폴백
+    const isTrap = /(자동결제|정기결제|무료체험|7일\s*후|유료\s*멤버십|추첨)/.test(textForAnalysis);
+    return Response.json({
+      ok: true,
+      verdict: isTrap ? "TRAP" : "CAUTION",
+      hype_claim: "표기 혜택 확인",
+      real_claim: isTrap ? "자동결제/조건 주의" : "세부 조건 확인 필요",
+      real_worth: 0,
+      effort_tag: "⏱️ 1분 소요",
+      catch_note: isTrap
+        ? "무료체험 종료 후 자동결제 전환 또는 추첨 조건이 포함되어 있는지 반드시 확인하세요."
+        : "실제 결제 금액과 쿠폰 적용 조건을 원문에서 다시 확인하세요.",
+      benefit_summary: rawInput.slice(0, 120),
+      safeUrl: "",
+    });
+  }
+
+  const prompt = `당신은 과장 광고와 숨은 함정을 냉정하게 해부하는 '딜스캐너(DealScanner)' 라이브 X-레이 판독기입니다.
+사용자가 입력한 URL/홍보 문구/약관을 정밀 분석하여 아래 JSON 스키마로만 응답하세요.
+
+[판독 기준]
+- verdict: 반드시 "SAFE", "CAUTION", "TRAP", "NOT_A_DEAL", "BLOCKED_BY_SITE" 중 하나
+  * "SAFE": 자동결제/유료멤버십/과도한 조건 없이 즉시 확정 혜택을 챙길 수 있는 클린 딜
+  * "CAUTION": 선착순, 특정 카드사 한정, 최소 결제액 등 유의해야 할 조건이 있는 딜
+  * "TRAP": 무료체험 후 자동결제 전환, 유료 멤버십 필수, 추첨형 과장 광고, 순지출(결제액>혜택) 함정
+  * "NOT_A_DEAL": 단순 뉴스·후기·잡담 등 할인/이벤트 정보가 아님
+  * "BLOCKED_BY_SITE": 사이트 접근 차단으로 인해 텍스트 정보가 부족해 판독 불가
+- hype_claim: 18자 이내. 광고가 내세우는 가장 자극적인 미끼 문구/수치
+- real_claim: 18자 이내. 조건과 비용을 감안한 현실 팩트
+- real_worth: 정수(원 단위). 실제 보장 순이득만 기록 (TRAP, 추첨, 순지출, 불명확 시 0)
+- effort_tag: "⚡ 15초 컷" | "⏱️ 1분 소요" | "📝 3분+ 인증"
+- catch_note: 숨은 함정·주의사항 핵심 1문장
+- benefit_summary: 객관적 핵심 요약 1문장
+
+[입력 데이터]
+- URL: ${extractedUrl || "없음"}
+- 사이트 차단 여부: ${blockedBySite ? "차단됨" : "정상"}
+- 원문 텍스트: ${textForAnalysis.slice(0, 2800)}
+
+[출력 JSON 스키마]
+{
+  "verdict": "CAUTION",
+  "hype_claim": "",
+  "real_claim": "",
+  "real_worth": 0,
+  "effort_tag": "⏱️ 1분 소요",
+  "catch_note": "",
+  "benefit_summary": ""
+}`;
+
+  const models = ["gemini-2.5-flash-lite", "gemini-2.0-flash"];
+  for (const model of models) {
+    try {
+      const resp = await callGeminiModel(model, prompt, apiKey);
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = JSON.parse(stripMarkdownCodeFence(rawText));
+
+      const validVerdicts = ["SAFE", "CAUTION", "TRAP", "NOT_A_DEAL", "BLOCKED_BY_SITE"];
+      let verdict = validVerdicts.includes(String(parsed.verdict || "").toUpperCase())
+        ? String(parsed.verdict).toUpperCase()
+        : (blockedBySite ? "BLOCKED_BY_SITE" : "CAUTION");
+
+      const hypeClaim = truncateByWord(cleanText(parsed.hype_claim || "표기 혜택"), 18);
+      const realClaim = truncateByWord(cleanText(parsed.real_claim || "조건 확인 필요"), 18);
+      const catchNote = cleanText(parsed.catch_note || "");
+      const benefitSummary = cleanText(parsed.benefit_summary || rawInput.slice(0, 120));
+      const parsedWorth = Number(String(parsed.real_worth ?? 0).replace(/[^\d]/g, ""));
+      const realWorth = (verdict === "TRAP" || verdict === "NOT_A_DEAL" || verdict === "BLOCKED_BY_SITE")
+        ? 0
+        : (Number.isFinite(parsedWorth) ? Math.round(parsedWorth) : 0);
+
+      // SAFE이고 URL이 있을 때만 AFFILIATE_RULES 매칭 후 safeUrl 반환
+      let safeUrl = "";
+      if (verdict === "SAFE" && extractedUrl) {
+        safeUrl = matchAffiliateLink(extractedUrl) || extractedUrl;
+      }
+
+      return Response.json({
+        ok: true,
+        verdict,
+        hype_claim: hypeClaim,
+        real_claim: realClaim,
+        real_worth: realWorth,
+        effort_tag: parsed.effort_tag || "⏱️ 1분 소요",
+        catch_note: catchNote,
+        benefit_summary: benefitSummary,
+        safeUrl,
+      });
+    } catch (_) {
+      continue;
+    }
+  }
+
+  return Response.json({
+    ok: false,
+    verdict: blockedBySite ? "BLOCKED_BY_SITE" : "CAUTION",
+    error: "AI 판독 서버 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.",
+  }, { status: 502 });
+}
+
+// =========================================================
 // Supabase REST 헬퍼
 // =========================================================
 function supabaseHeaders(env, extra = {}) {
@@ -647,7 +894,6 @@ function supabaseHeaders(env, extra = {}) {
   };
 }
 
-// 한국 표준시(KST, UTC+9) 기준 오늘 00:00:00의 UTC ISO 문자열 계산
 async function getTodayAutoPostCount(env) {
   const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
   const nowKst = new Date(Date.now() + KST_OFFSET_MS);
@@ -750,7 +996,7 @@ async function sendTelegramRadarAlert(env, serviceName, hitCount, sampleUrl) {
 }
 
 // =========================================================
-// 메인 수집 파이프라인
+// 메인 수집 파이프라인 (품질 필터링 강화)
 // =========================================================
 async function runCrawlPipeline(env) {
   const errors = [];
@@ -816,16 +1062,43 @@ async function runCrawlPipeline(env) {
       mallBatchCounter.set(mallKey, cnt + 1);
     }
 
+    // 본문에서 공식 상점·서비스·이벤트 직링크 추출 (수집처만 남으면 DROP)
     const extractedMerchantUrl = await extractMerchantUrl(cleanUrl);
-    if (extractedMerchantUrl && extractedMerchantUrl !== cleanUrl) {
-      cleanUrl = extractedMerchantUrl;
+    if (!extractedMerchantUrl) {
+      continue;
     }
+    cleanUrl = extractedMerchantUrl;
 
     const category = classifyCategory(title, description, raw._sourceType);
+
+    // TIER_1, TIER_2 모두 '즉시 지급(포인트·쿠폰)'이 아닌 경우 루트 도메인(/) 차단
+    if (category !== "즉시 지급(포인트·쿠폰)" && isRootPathUrl(cleanUrl)) {
+      continue;
+    }
+
     const matchedAffiliateUrl = matchAffiliateLink(cleanUrl, raw.mallName);
+    const isFixedShortLink = Boolean(matchedAffiliateUrl && matchedAffiliateUrl.includes("bitl.bz/"));
+    const isNoDeepLink = Boolean(matchedAffiliateUrl && matchedAffiliateUrl.includes("&l=0000"));
     const isDeepLink = Boolean(matchedAffiliateUrl && matchedAffiliateUrl.includes("tu="));
-    const affiliateUrl = isDeepLink ? matchedAffiliateUrl : "";
-    const tier = affiliateUrl ? "TIER_1" : "TIER_2";
+
+    let affiliateUrl = "";
+    let tier = "TIER_2";
+
+    if (isDeepLink) {
+      affiliateUrl = matchedAffiliateUrl;
+      tier = "TIER_1";
+    } else if (isNoDeepLink) {
+      // 딥링크 미지원 상점(&l=0000)은 원문 상세 URL 유지한 채 TIER_2
+      affiliateUrl = "";
+      tier = "TIER_2";
+    } else if (isFixedShortLink && category === "특가 핫딜") {
+      // 개별 상품이 필요한 특가 핫딜에는 메인으로 보내는 고정 단축 링크(bitl.bz) 강제 적용 금지
+      affiliateUrl = "";
+      tier = "TIER_2";
+    } else if (matchedAffiliateUrl) {
+      affiliateUrl = matchedAffiliateUrl;
+      tier = "TIER_1";
+    }
 
     const candidate = {
       title,
@@ -833,6 +1106,7 @@ async function runCrawlPipeline(env) {
       origin_url: cleanUrl,
       affiliate_url: affiliateUrl || "",
       tier,
+      isDeepLink: isDeepLink,
       category,
       _sourceType: raw._sourceType || "rss",
     };
@@ -851,10 +1125,8 @@ async function runCrawlPipeline(env) {
       if (remainingQuota <= 0 || attempts >= maxAttempts) break;
       attempts++;
 
-      const refined = await refineWithGemini(candidate, candidate.tier, env, errors);
-      if (!refined) {
-        continue;
-      }
+      const refined = await refineWithGemini(candidate, candidate.tier, candidate.isDeepLink, env, errors);
+      if (!refined) continue;
 
       try {
         const resp = await fetch(`${supabaseUrl}/rest/v1/saving_posts`, {
@@ -895,7 +1167,7 @@ async function runCrawlPipeline(env) {
 }
 
 // =========================================================
-// 관리자 인증 (ADMIN_EMAIL / ADMIN_PASSWORD + 기존 ADMIN_TOKEN 호환)
+// 관리자 인증
 // =========================================================
 function getExpectedSessionToken(env) {
   if (env.ADMIN_TOKEN) return env.ADMIN_TOKEN;
@@ -914,7 +1186,7 @@ function verifyAdminAuth(request, env) {
 }
 
 // =========================================================
-// SSR 메인 HTML (구조화 JSON의 benefit_summary 안전 추출)
+// SSR 메인 HTML
 // =========================================================
 function escapeHtmlSsr(str) {
   return String(str || "")
@@ -936,7 +1208,7 @@ async function handleMainSsr(request, env) {
       if (Array.isArray(posts) && posts.length > 0) {
         const ssrCards = posts.slice(0, 10).map((ev) => {
           const summary = getSummaryTextForSsr(ev.description);
-          return `<article class="card"><h2>${escapeHtmlSsr(ev.title)}</h2><p>${escapeHtmlSsr(summary)}</p></article>`;
+          return `<article class="card"><h2 class="c-title">${escapeHtmlSsr(ev.title)}</h2><p>${escapeHtmlSsr(summary)}</p></article>`;
         }).join("");
         html = html.replace("<!--SSR_POSTS_PLACEHOLDER-->", ssrCards);
       }
@@ -949,7 +1221,7 @@ async function handleMainSsr(request, env) {
 }
 
 // =========================================================
-// Sitemap (7일 경과 & 비고정글 제외)
+// Sitemap
 // =========================================================
 async function handleSitemap(request, env) {
   const origin = new URL(request.url).origin;
@@ -990,16 +1262,20 @@ export default {
     if (path === "/api/config") {
       return Response.json({
         benefitTipUrl1: env.COUPANG_PARTNERS_SIMPLE_URL || "https://link.coupang.com/a/jUEpC7FpOC",
-        contactEmail: env.CONTACT_EMAIL || "",
+        contactEmail: env.CONTACT_EMAIL || "tapifykit@gmail.com",
       });
+    }
+
+    if (path === "/api/scan" && request.method === "POST") {
+      return handleLiveScan(request, env);
     }
 
     if (path === "/api/vote" && request.method === "POST") {
       try {
         const body = await request.json().catch(() => ({}));
         const id = String(body.id || "").trim();
-        const type = String(body.type || "").trim(); // "up" | "down"
-        const prevType = String(body.prevType || "").trim(); // "" | "up" | "down"
+        const type = String(body.type || "").trim();
+        const prevType = String(body.prevType || "").trim();
         if (!id || (type !== "up" && type !== "down")) {
           return Response.json({ ok: false, error: "Invalid vote request" }, { status: 400 });
         }
