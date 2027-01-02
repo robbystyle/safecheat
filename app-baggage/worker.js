@@ -39,6 +39,22 @@ export default {
         return val ? `data-i18n="${key}">${escapeHtml(val)}<` : match;
       });
 
+      // (a) data-i18n-html SSR 치환 (5단계 #trayNotice의 <strong> 태그 보존)
+      html = html.replace(/data-i18n-html="([^"]+)">([\s\S]*?)<\/div>/g, (match, key) => {
+        const val = dict[key];
+        return val ? `data-i18n-html="${key}">${val}</div>` : match;
+      });
+
+      // (b) data-i18n-placeholder SSR 치환
+      html = html.replace(/placeholder="[^"]*" data-i18n-placeholder="([^"]+)"/g, (match, key) => {
+        const val = dict[key];
+        return val ? `placeholder="${escapeHtml(val)}" data-i18n-placeholder="${key}"` : match;
+      });
+
+      // (c) </head> 직전에 현재 언어 UI 딕셔너리 주입 (</ 안전 이스케이프)
+      const safeDictJson = JSON.stringify(dict).replace(/<\//g, '<\\/');
+      html = html.replace('</head>', `<script>window.I18N_DICT=${safeDictJson};</script>\n</head>`);
+
       // 루트('/') 접근 시 브라우저 언어 감지 -> suggestBar 데이터 주입
       let isRootEnglish = (lang === 'en' && !firstSeg);
       if (isRootEnglish) {
