@@ -1,530 +1,2015 @@
+```html
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en" dir="ltr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>공항 수하물 규격 시뮬레이터 (최종 완성본)</title>
-  <style>
-    :root {
-      --bg-outer: #0d1216;
-      --cyan: #38d2f2;
-      --cyan-glow: rgba(56, 210, 242, 0.55);
-      --green: #10b981;
-      --red: #ef4444;
-      --text-main: #f1f5f9;
-      --text-sub: #94a3b8;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg-outer); color: var(--text-main); display: flex; justify-content: center; padding: 10px; min-height: 100vh; overflow-x: hidden; }
-    .app-shell {
-      width: 100%; max-width: 412px;
-      background: linear-gradient(180deg, #182027 0%, #11171d 100%);
-      border: 1px solid #2c3844; border-radius: 28px;
-      padding: 14px 12px 18px; display: flex; flex-direction: column; gap: 14px;
-      box-shadow: 0 25px 60px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.12);
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="google" content="notranslate">
+<title>Airline Carry-On Baggage Size &amp; Fee Checker (2027)</title>
+<meta name="description" content="3D X-Ray carry-on baggage scanner and smart packing simulator for 44 global airlines. Check size, weight limits, and gate fees instantly.">
+<meta property="og:title" content="Airline Carry-On Baggage Size &amp; Fee Checker (2027)">
+<meta property="og:description" content="3D X-Ray carry-on sizer, smart packing weight simulator, and multi-leg transfer checker for 44 global airlines.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://baggage.tapifykit.com/">
+<link rel="canonical" href="https://baggage.tapifykit.com/">
+<link rel="alternate" hreflang="en" href="https://baggage.tapifykit.com/">
+<link rel="alternate" hreflang="ko" href="https://baggage.tapifykit.com/ko/">
+<link rel="alternate" hreflang="es" href="https://baggage.tapifykit.com/es/">
+<link rel="alternate" hreflang="de" href="https://baggage.tapifykit.com/de/">
+<link rel="alternate" hreflang="ja" href="https://baggage.tapifykit.com/ja/">
+<link rel="alternate" hreflang="pt" href="https://baggage.tapifykit.com/pt/">
+<link rel="alternate" hreflang="fr" href="https://baggage.tapifykit.com/fr/">
+<link rel="alternate" hreflang="id" href="https://baggage.tapifykit.com/id/">
+<link rel="alternate" hreflang="hi" href="https://baggage.tapifykit.com/hi/">
+<link rel="alternate" hreflang="ar" href="https://baggage.tapifykit.com/ar/">
+<link rel="alternate" hreflang="it" href="https://baggage.tapifykit.com/it/">
+<link rel="alternate" hreflang="tr" href="https://baggage.tapifykit.com/tr/">
+<link rel="alternate" hreflang="x-default" href="https://baggage.tapifykit.com/">
+<style>
+  :root {
+    --bg-outer: #0b0f14;
+    --cyan: #38d2f2;
+    --green: #10b981;
+    --red: #ef4444;
+    --text-main: #f1f5f9;
+    --muted: #8fa3b8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --cond: "Arial Narrow", "Roboto Condensed", sans-serif;
+  }
 
-    /* 1. 상단 X-ray 캐리어 뷰포트 (높이 고정으로 UI 밀림 차단) */
-    .viewport-card {
-      position: relative; height: 355px;
-      background: radial-gradient(circle at 50% 44%, #122432 0%, #081118 68%, #131b22 100%);
-      border: 1px solid #2b3844; border-radius: 20px;
-      padding: 8px 8px 12px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      box-shadow: inset 0 2px 14px rgba(0,0,0,0.8), 0 1px 0 rgba(255,255,255,0.08);
-    }
-    .luggage-stage { position: relative; width: 235px; height: 265px; flex-shrink: 0; }
-    .luggage-wrapper { position: relative; width: 100%; height: 100%; }
-    .luggage-layer { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform 0.22s ease; mix-blend-mode: lighten; }
-    .layer-front { clip-path: polygon(0% 0%, 60% 0%, 60% 100%, 0% 100%); transform-origin: 60% 55%; }
-    .layer-side { clip-path: polygon(60% 0%, 100% 0%, 100% 86%, 84% 86%, 84% 100%, 60% 100%); transform-origin: 60% 55%; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    background: var(--bg-outer);
+    color: var(--text-main);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 8px 28px;
+  }
 
-    .mask-container { position: absolute; inset: 0; pointer-events: none; transform-origin: 60% 55%; transition: transform 0.22s ease; }
-    .item-mask { position: absolute; background: radial-gradient(ellipse at center, rgba(10, 21, 32, 0.94) 55%, rgba(10, 21, 32, 0.45) 85%, transparent 100%); backdrop-filter: blur(2px); border-radius: 10px; opacity: 0; transition: opacity 0.3s ease; display: flex; align-items: center; justify-content: center; }
-    .item-mask.removed { opacity: 1; }
-    .removed-badge { font-size: 9px; font-weight: 800; color: var(--cyan); background: rgba(9, 18, 26, 0.9); border: 1px dashed var(--cyan); padding: 2px 6px; border-radius: 4px; }
-    .mask-laptop { top: 33%; left: 34%; width: 33%; height: 22%; transform: skewY(14deg); }
-    .mask-jacket { top: 52%; left: 25%; width: 29%; height: 14%; transform: rotate(-8deg); }
+  /* 언어 추천 바 */
+  .suggest-bar {
+    display: none;
+    width: 100%;
+    max-width: 480px;
+    background: #0e1620;
+    color: #e2e8f0;
+    font-size: 12px;
+    padding: 8px 12px;
+    text-align: center;
+    border-bottom: 1px solid rgba(56, 210, 242, 0.35);
+    border-radius: 0 0 10px 10px;
+    margin-bottom: 8px;
+  }
+  .suggest-bar a { color: var(--cyan); font-weight: 700; text-decoration: underline; margin-left: 8px; }
+  .suggest-bar button { background: none; border: none; color: var(--muted); margin-left: 10px; cursor: pointer; font-size: 16px; vertical-align: middle; }
 
-    .live-pill {
-      z-index: 5; min-width: 215px; text-align: center;
-      background: linear-gradient(180deg, #1b3142 0%, #101e29 100%);
-      border: 1.5px solid var(--cyan);
-      box-shadow: 0 0 16px rgba(56, 210, 242, 0.35), inset 0 1px 0 rgba(255,255,255,0.2);
-      border-radius: 999px; padding: 5px 16px; font-size: 13px; font-weight: 800; color: #e0f7ff;
-    }
-    .legs-row { min-height: 28px; display: flex; gap: 6px; width: 100%; justify-content: center; align-items: center; }
-    .leg-badge { font-size: 10px; font-weight: 700; padding: 4px 9px; border-radius: 999px; border: 1px solid; box-shadow: 0 2px 6px rgba(0,0,0,0.4); white-space: nowrap; }
-    .leg-pass { background: linear-gradient(180deg, rgba(16,185,129,0.22), rgba(16,185,129,0.08)); border-color: #10b981; color: #6ee7b7; }
-    .leg-over { background: linear-gradient(180deg, rgba(239,68,68,0.25), rgba(239,68,68,0.1)); border-color: #ef4444; color: #fca5a5; }
-    .section-title { font-size: 12px; font-weight: 800; color: #e2e8f0; margin-bottom: 7px; text-shadow: 0 1px 2px rgba(0,0,0,0.7); }
+  /* 통합 앱 쉘 (1 → 2 → 3 → 4 → 5 단일 컨테이너) */
+  .app-shell {
+    width: 100%;
+    max-width: 480px;
+    margin: 8px auto 0;
+    background: linear-gradient(180deg, #1b242e 0%, #11171d 100%);
+    border: 1px solid #2e3b48;
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+  }
 
-    /* 2. 공항 스플릿 플랩 전광판 */
-    .board-card {
-      background: linear-gradient(180deg, #232d36 0%, #182027 100%);
-      border: 1px solid #364452; border-radius: 14px; padding: 10px;
-      box-shadow: 0 6px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12);
-    }
-    .board-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 9px; }
-    .board-tabs { display: flex; gap: 4px; }
-    .tab-chip { font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: linear-gradient(180deg, #2c3844, #1f2831); color: var(--text-sub); border: 1px solid #3a4958; }
-    .tab-chip.active { background: linear-gradient(180deg, #3c4c5c, #2a3642); color: #fff; border-color: #64748b; }
-    .board-search { flex: 1; max-width: 115px; background: #131a20; border: 1px solid #2d3a46; border-radius: 6px; padding: 4px 7px; font-size: 10px; color: #94a3b8; box-shadow: inset 0 1px 3px rgba(0,0,0,0.7); }
-    .airline-row { padding: 7px 0; border-top: 1px solid #2a3642; }
-    .airline-row:first-of-type { border-top: none; padding-top: 0; }
-    .airline-name { font-size: 9px; font-weight: 800; color: #94a3b8; margin-bottom: 4px; }
-    .flap-line { display: flex; align-items: center; justify-content: space-between; gap: 3px; }
-    .flap-group { display: flex; align-items: center; gap: 1.5px; }
-    .flap-digit { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 22px; background: linear-gradient(180deg, #2a343e 0%, #1c242b 49%, #0e1318 51%, #202830 100%); border: 1px solid #3a4754; border-radius: 3px; font-family: monospace; font-size: 12px; font-weight: 800; color: #f8fafc; box-shadow: 0 2px 3px rgba(0,0,0,0.55); }
-    .flap-digit::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #000; }
-    .flap-unit { font-size: 9.5px; color: #94a3b8; margin: 0 1.5px; font-weight: 700; }
-    .status-pill { font-size: 9px; font-weight: 800; padding: 4px 6px; border-radius: 5px; white-space: nowrap; }
-    .st-pass { background: linear-gradient(180deg, #1b4d3e, #12362b); color: #6ee7b7; border: 1px solid #2dd4bf; }
-    .st-over { background: linear-gradient(180deg, #5c2124, #3d1518); color: #fca5a5; border: 1px solid #f87171; }
-    .st-sel { background: linear-gradient(180deg, #1f5c49, #143f32); color: #a7f3d0; border: 1px solid #34d399; }
-    /* 3. GATE RESCUE - 입체 수하물 택 + 3D 스트랩 SVG */
-    .tags-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; }
-    .luggage-tag {
-      position: relative;
-      background:
-        repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 10px),
-        repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 10px),
-        linear-gradient(165deg, #28333e 0%, #192129 100%);
-      border: 1px solid #3f4e5e; border-bottom: 3px solid #0e1318; border-radius: 14px;
-      padding: 20px 10px 12px; cursor: pointer; text-align: left; color: var(--text-main);
-      box-shadow: 0 10px 18px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.18);
-      transition: all 0.2s ease;
-    }
-    .tag-strap-svg {
-      position: absolute; top: -16px; left: 50%; transform: translateX(-50%);
-      width: 28px; height: 28px; pointer-events: none; z-index: 3;
-      filter: drop-shadow(0 3px 3px rgba(0,0,0,0.85));
-    }
-    .tag-barcode {
-      height: 8px; width: 58%; margin: 2px auto 9px; opacity: 0.45;
-      background: repeating-linear-gradient(90deg, #cbd5e1 0px, #cbd5e1 2px, transparent 2px, transparent 4px, #cbd5e1 4px, #cbd5e1 5px, transparent 5px, transparent 8px);
-    }
-    .luggage-tag.active {
-      background:
-        repeating-linear-gradient(90deg, rgba(52,211,153,0.05) 0px, rgba(52,211,153,0.05) 1px, transparent 1px, transparent 10px),
-        linear-gradient(165deg, #183e36 0%, #0f2722 100%);
-      border-color: #34d399; border-bottom-color: #071714;
-      box-shadow: 0 10px 20px rgba(16,185,129,0.22), inset 0 1px 0 rgba(255,255,255,0.22);
-    }
-    .tag-body { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-    .tag-title { font-size: 11px; font-weight: 800; line-height: 1.25; color: #f8fafc; }
-    .tag-stamp {
-      font-size: 8.5px; font-weight: 900; padding: 4px 6px;
-      background: linear-gradient(180deg, #32404d, #202933);
-      border: 1.5px solid #5c6f82; color: #cbd5e1;
-      clip-path: polygon(12% 0%, 88% 0%, 100% 25%, 100% 75%, 88% 100%, 12% 100%, 0% 75%, 0% 25%);
-      transform: rotate(-10deg); white-space: nowrap;
-    }
-    .luggage-tag.active .tag-stamp {
-      background: linear-gradient(180deg, #1f5c49, #133d30);
-      border-color: #34d399; color: #a7f3d0;
-    }
+  /* 0. 상단 헤더 */
+  .top-header {
+    height: 48px;
+    background: #141c24;
+    border-bottom: 1px solid #2a3642;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 60;
+  }
+  .brand-logo {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 800;
+    font-size: 13.5px;
+    color: #e2e8f0;
+    text-decoration: none;
+  }
+  .brand-logo span { color: var(--cyan); font-weight: 900; }
+  .lang-select {
+    background: #1b2530;
+    border: 1px solid #354556;
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    outline: none;
+  }
+  .lang-select:focus { border-color: var(--cyan); }
 
-    /* 4. 디지털 캘리퍼스 슬라이더 (검은 날개 제거 + 왼쪽 네온 채움 + 드래그 화면 잠금) */
-    .caliper-card {
-      background: linear-gradient(180deg, #222b34 0%, #171e25 100%);
-      border: 1px solid #354350; border-radius: 14px; padding: 11px;
-      display: flex; flex-direction: column; gap: 10px;
-      box-shadow: 0 6px 16px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12);
-    }
-    .brand-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .brand-btn {
-      background: linear-gradient(180deg, #313e4a 0%, #202932 100%);
-      border: 1px solid #455565; border-bottom: 2px solid #11171c; border-radius: 8px;
-      padding: 6px 4px; color: #e2e8f0; font-size: 10px; font-weight: 700; cursor: pointer;
-      display: flex; align-items: center; justify-content: center; gap: 4px;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.14);
-    }
-    .brand-btn.active { background: linear-gradient(180deg, #274963 0%, #193145 100%); border-color: var(--cyan); color: #fff; }
-    .caliper-row { display: grid; grid-template-columns: 68px 1fr 52px; align-items: center; gap: 8px; }
-    .caliper-label { font-size: 10px; font-weight: 800; color: #cbd5e1; }
-    .ruler-wrap { position: relative; height: 26px; display: flex; align-items: center; }
-    .ruler-ticks {
-      position: absolute; left: 0; right: 0; top: 0; height: 9px; opacity: 0.7;
-      background-image:
-        repeating-linear-gradient(90deg, #cbd5e1 0px, #cbd5e1 1px, transparent 1px, transparent 20px),
-        repeating-linear-gradient(90deg, #64748b 0px, #64748b 1px, transparent 1px, transparent 4px);
-      background-size: 100% 9px, 100% 5px;
-      background-repeat: no-repeat;
-      background-position: bottom left;
-      pointer-events: none;
-    }
-    input[type="range"].caliper-range {
-      -webkit-appearance: none; width: 100%; height: 6px;
-      border-radius: 3px; margin-top: 9px; border: 1px solid #2d3a46;
-      background: linear-gradient(90deg, #38d2f2 0%, #38d2f2 var(--pct, 50%), #10161c var(--pct, 50%), #10161c 100%);
-      box-shadow: inset 0 1px 2px rgba(0,0,0,0.8);
-      touch-action: none;
-    }
-    input[type="range"].caliper-range::-webkit-slider-thumb {
-      -webkit-appearance: none; width: 12px; height: 22px; border-radius: 3px;
-      background: linear-gradient(180deg, #e0f7ff 0%, #38d2f2 50%, #0284c7 100%);
-      border: 1.5px solid #cbd5e1;
-      box-shadow: 0 0 12px rgba(56, 210, 242, 0.75), 0 2px 5px rgba(0,0,0,0.9);
-      cursor: pointer;
-    }
-    .digital-readout {
-      background: linear-gradient(180deg, #10171e, #172029);
-      border: 1px solid #354453; border-radius: 6px; padding: 4px 6px;
-      text-align: right; font-family: "SF Mono", monospace; font-size: 11px; font-weight: 800; color: var(--cyan);
-      box-shadow: inset 0 1px 4px rgba(0,0,0,0.8);
-    }
+  /* 1단계: X-Ray 캐리어 뷰포트 */
+  .scanner-section {
+    padding: 10px 10px 12px;
+    background: linear-gradient(180deg, #161f28 0%, #11171e 100%);
+    border-bottom: 1px solid #2b3744;
+  }
+  .viewport-box {
+    position: relative;
+    height: 274px;
+    width: 100%;
+    background: radial-gradient(circle at 50% 48%, #132838 0%, #08121a 68%, #0d151d 100%);
+    border: 1px solid #2f3f4f;
+    border-radius: 18px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 10px 12px;
+    box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.9);
+  }
+  .hud-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 8;
+  }
+  .scan-laser {
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    height: 1.5px;
+    background: linear-gradient(90deg, transparent, #38d2f2 25%, #e0f7ff 50%, #38d2f2 75%, transparent);
+    box-shadow: 0 0 10px rgba(56, 210, 242, 0.8);
+    z-index: 6;
+    pointer-events: none;
+    animation: laserScan 3.4s ease-in-out infinite;
+  }
+  @keyframes laserScan {
+    0%, 100% { top: 14%; opacity: 0.25; }
+    50% { top: 82%; opacity: 0.9; }
+  }
+  .verdict-stamp {
+    position: absolute;
+    top: 18px;
+    right: 16px;
+    z-index: 12;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    padding: 4px 9px;
+    border-radius: 5px;
+    color: #34d399;
+    border: 1.5px solid #10b981;
+    background: rgba(6, 78, 59, 0.72);
+    box-shadow: 0 0 14px rgba(16, 185, 129, 0.35), inset 0 0 6px rgba(52, 211, 153, 0.25);
+    transform: rotate(10deg);
+    pointer-events: none;
+    transition: all 0.22s ease;
+  }
+  .verdict-stamp.stamp-over {
+    color: #fca5a5;
+    border-color: #f87171;
+    background: rgba(127, 29, 29, 0.78);
+    box-shadow: 0 0 14px rgba(248, 113, 113, 0.42), inset 0 0 6px rgba(248, 113, 113, 0.25);
+  }
+  .verdict-stamp.stamp-gate {
+    color: #fde047;
+    border-color: #eab308;
+    background: rgba(113, 63, 18, 0.78);
+    box-shadow: 0 0 14px rgba(234, 179, 8, 0.38), inset 0 0 6px rgba(253, 224, 71, 0.25);
+  }
+  .luggage-stage {
+    position: relative;
+    width: 224px;
+    height: 218px;
+    margin-top: 2px;
+    filter: drop-shadow(0 0 10px rgba(56, 210, 242, 0.22));
+    -webkit-mask-image: radial-gradient(ellipse 72% 76% at 50% 50%, #000 62%, transparent 96%);
+    mask-image: radial-gradient(ellipse 72% 76% at 50% 50%, #000 62%, transparent 96%);
+  }
+  .luggage-wrapper { position: relative; width: 100%; height: 100%; }
+  .luggage-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    mix-blend-mode: lighten;
+    transition: transform 0.22s ease;
+  }
+  .layer-front { clip-path: polygon(0% 0%, 60% 0%, 60% 100%, 0% 100%); transform-origin: 60% 55%; }
+  .layer-side { clip-path: polygon(60% 0%, 100% 0%, 100% 80%, 76% 80%, 76% 100%, 60% 100%); transform-origin: 60% 55%; }
+  .hud-pill {
+    z-index: 12;
+    background: linear-gradient(180deg, #1b3244 0%, #0e1b26 100%);
+    border: 1.5px solid var(--cyan);
+    box-shadow: 0 0 16px rgba(56, 210, 242, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+    padding: 4px 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 900;
+    color: #e0f7ff;
+    letter-spacing: 0.03em;
+  }
+  .legs-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 9px;
+  }
+  .leg-badge {
+    flex: 1 1 calc(50% - 3px);
+    min-width: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8.8px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .leg-pass {
+    background: linear-gradient(180deg, rgba(16, 185, 129, 0.2), rgba(6, 78, 59, 0.35));
+    border-color: #10b981;
+    color: #6ee7b7;
+  }
+  .leg-fail {
+    background: linear-gradient(180deg, rgba(239, 68, 68, 0.22), rgba(127, 29, 29, 0.38));
+    border-color: #ef4444;
+    color: #fca5a5;
+  }
 
-    /* 5. 하단 3D 플라스틱 보안 검색 트레이 + 하단 스테인리스 원통 파이프 롤러 벨트 */
-    .tray-wrapper { display: flex; flex-direction: column; }
-    .tray-outer {
-      position: relative; z-index: 2;
-      background: linear-gradient(180deg, #3c4854 0%, #242d36 35%, #192027 100%);
-      border: 1px solid #566676; border-bottom: 4px solid #0d1115;
-      border-radius: 16px 16px 18px 18px; padding: 9px;
-      box-shadow: 0 8px 16px rgba(0,0,0,0.75), inset 0 2px 1px rgba(255,255,255,0.25);
-    }
-    .tray-rivet { position: absolute; top: 5px; width: 14px; height: 3px; border-radius: 2px; background: #141a20; box-shadow: 0 1px 0 rgba(255,255,255,0.2); }
-    .rivet-l { left: 16px; }
-    .rivet-r { right: 16px; }
-    .tray-inner {
-      background: radial-gradient(circle at 50% 0%, #19222b 0%, #0f151b 100%);
-      border: 2px solid #2b3743; border-top-color: #12181e; border-radius: 11px; padding: 7px;
-      box-shadow: inset 0 8px 16px rgba(0,0,0,0.9);
-    }
-    .tray-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .tray-item {
-      position: relative;
-      background: linear-gradient(180deg, #212b35 0%, #141b22 100%);
-      border: 1px solid #354454; border-radius: 8px; padding: 9px 3px 6px;
-      text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px;
-      box-shadow: 0 3px 6px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.1);
-    }
-    .tray-item.warn { border-color: #d97706; }
-    .tray-item.ban { border-color: #ef4444; background: linear-gradient(180deg, #361d21 0%, #1f1114 100%); }
-    .tray-badge {
-      position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; border-radius: 3px;
-      font-size: 8px; font-weight: 900; display: flex; align-items: center; justify-content: center;
-    }
-    .tb-ok { background: rgba(16,185,129,0.22); color: #34d399; border: 1px solid #10b981; }
-    .tb-warn { background: rgba(245,158,11,0.22); color: #fbbf24; border: 1px solid #f59e0b; }
-    .tb-ban { background: rgba(239,68,68,0.25); color: #fca5a5; border: 1px solid #ef4444; }
-    .tray-name { font-size: 9px; font-weight: 800; color: #f1f5f9; }
-    .tray-sub { font-size: 7.5px; font-weight: 700; color: #94a3b8; }
-    .tray-item.ban .tray-sub { color: #fca5a5; }
+  /* 2단계: 기계식 스플릿 플랩 전광판 */
+  .stage2-wrap { padding: 10px 10px 4px; }
+  .metal-panel {
+    position: relative;
+    background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.015) 0px, rgba(255, 255, 255, 0.015) 1px, transparent 1px, transparent 3px),
+      linear-gradient(180deg, #434f5e 0%, #36404d 50%, #2a333e 100%);
+    border: 1px solid #5c6b7d;
+    border-top: 1px solid #738499;
+    border-bottom: 3px solid #12161c;
+    border-radius: 13px;
+    padding: 13px 11px 12px;
+    box-shadow: 0 14px 28px rgba(0, 0, 0, 0.8);
+  }
+  .rivet {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #8c9bae, #272f38 75%);
+    border: 1px solid #151a20;
+    box-shadow: 0 0 0 1.5px rgba(15, 20, 26, 0.6);
+  }
+  .rivet::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 1.5px;
+    right: 1.5px;
+    height: 1px;
+    background: rgba(12, 16, 20, 0.75);
+    transform: translateY(-50%) rotate(-25deg);
+  }
+  .rv-tl { top: 6px; left: 6px; }
+  .rv-tr { top: 6px; right: 6px; }
+  .rv-bl { bottom: 6px; left: 6px; }
+  .rv-br { bottom: 6px; right: 6px; }
+  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 9px; padding: 0 3px; }
+  .panel-title { font-size: 11px; font-weight: 800; color: #f0f4f8; letter-spacing: -0.02em; white-space: nowrap; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.7); }
+  .hint-badge { font-size: 8.5px; font-weight: 800; color: #7dd3fc; background: rgba(14, 116, 144, 0.3); border: 1px solid rgba(56, 210, 242, 0.42); padding: 2px 6px; border-radius: 999px; white-space: nowrap; }
+  .control-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 9px; }
+  .filter-tabs { display: flex; gap: 4px; }
+  .tab-chip {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #2b343f 0%, #232a33 100%);
+    color: #b0bcc9;
+    border: 1px solid #4a5766;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab-chip.active {
+    background: linear-gradient(180deg, #5d6c7e 0%, #404b58 100%);
+    color: #ffffff;
+    border: 1px solid #8a9bb0;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  }
+  .search-box { position: relative; flex: 1; max-width: 112px; }
+  .search-input {
+    width: 100%;
+    height: 24px;
+    background: #212831;
+    border: 1px solid #4c5a6a;
+    border-radius: 7px;
+    padding: 0 7px 0 22px;
+    font-size: 10px;
+    color: #f1f5f9;
+    outline: none;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+  }
+  .search-ico { position: absolute; left: 7px; top: 50%; transform: translateY(-50%); font-size: 10px; color: #94a3b8; pointer-events: none; }
+  .board-well {
+    background: #171d24;
+    border: 1.5px solid #101419;
+    border-radius: 7px;
+    padding: 5px;
+    box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.92), 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  .flap-list { display: flex; flex-direction: column; gap: 4px; max-height: 152px; overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none; }
+  .flap-list::-webkit-scrollbar { display: none; }
+  .flap-row {
+    background: linear-gradient(180deg, #3b4654 0%, #2d3642 100%);
+    border: 1px solid #1e252d;
+    border-top: 1px solid #566475;
+    border-radius: 4px;
+    padding: 4.5px 5px;
+    display: grid;
+    grid-template-columns: 24px 1fr 63px 78px;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+  }
+  .logo-btn {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #a2adb9 0%, #7f8b99 100%);
+    border: 1px solid #1e252d;
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.4), 0 1px 2px rgba(0, 0, 0, 0.75);
+  }
+  .logo-btn img { width: 100%; height: 100%; object-fit: contain; display: block; border-radius: 2px; }
+  .logo-fallback {
+    width: 100%;
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #27303b 0%, #1b222a 100%);
+    color: #e2e8f0;
+    font-family: var(--cond);
+    font-size: 9.5px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .leg-pin {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--cyan);
+    color: #06131c;
+    border: 1px solid #0c1821;
+    font-family: monospace;
+    font-size: 8px;
+    font-weight: 900;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+  }
+  .flap-readout {
+    display: grid;
+    grid-template-columns: 18px 8px 18px 8px 18px 2px 19px 6px 18px 2px 17px;
+    align-items: center;
+    justify-content: center;
+  }
+  .flap-tile {
+    position: relative;
+    height: 21px;
+    border-radius: 2.5px;
+    background: linear-gradient(180deg, #2d3642 0%, #333d4b 49%, #29323d 51%, #303a47 100%);
+    border: 1px solid #222933;
+    border-bottom-color: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.38);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .flap-tile::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: rgba(18, 23, 30, 0.42);
+    pointer-events: none;
+  }
+  .num-txt { font-family: var(--cond); font-size: 13.5px; font-weight: 900; color: #c4ceda; letter-spacing: -0.02em; position: relative; z-index: 1; }
+  .unit-txt { font-family: var(--cond); font-size: 9px; font-weight: 800; color: #aeb9c6; letter-spacing: -0.01em; position: relative; z-index: 1; }
+  .x-txt { font-size: 9px; font-weight: 800; color: #96a3b3; text-align: center; text-shadow: 0 -1px 1px #0b0e12; }
+  .craft-btn {
+    background: rgba(20, 26, 33, 0.42);
+    border: 1px solid rgba(82, 97, 114, 0.45);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+    color: #b5c1cf;
+    height: 21px;
+    border-radius: 999px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-family: var(--cond);
+    font-size: 9.2px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .craft-btn.prop {
+    font-style: italic;
+    color: #ffffff;
+    background: linear-gradient(180deg, #596778 0%, #3a4451 100%);
+    border: 1px solid #728296;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  }
+  .badge-box {
+    font-family: var(--cond);
+    font-size: 8.3px;
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    height: 23px;
+    border-radius: 4px;
+    width: 100%;
+    padding: 0 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    border: 1px solid;
+    line-height: 1;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  }
+  .b-pass { background: linear-gradient(180deg, #215946 0%, #174032 100%); border-color: #34d399; color: #86efac; }
+  .b-gate { background: linear-gradient(180deg, #63272c 0%, #45191d 100%); border-color: #f87171; color: #fca5a5; }
+  .b-over { background: linear-gradient(180deg, #5e4922 0%, #403115 100%); border-color: #eab308; color: #fde047; }
 
-    /* 바구니 바닥 아래 실제 스테인리스 파이프 롤러 베드 */
-    .conveyor-bed {
-      margin: -4px 6px 0; padding: 8px 10px 6px;
-      background: linear-gradient(180deg, #090d11 0%, #161d24 100%);
-      border: 1px solid #2b3743; border-top: none;
-      border-radius: 0 0 16px 16px;
-      display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px;
-      box-shadow: inset 0 6px 10px rgba(0,0,0,0.95);
-    }
-    .steel-roller {
-      height: 14px; border-radius: 4px;
-      background: linear-gradient(90deg, #1e2730 0%, #64748b 30%, #cbd5e1 48%, #475569 75%, #161d24 100%);
-      border: 1px solid #334155;
-      box-shadow: 0 3px 5px rgba(0,0,0,0.85);
-    }
-  </style>
+  /* 3단계: GATE RESCUE */
+  .console-wrap {
+    margin: 10px 10px 0;
+    background: #141c24;
+    border: 1px solid #26323e;
+    border-radius: 12px;
+    padding: 14px 12px 16px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+  }
+  .sim-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #0d1218;
+    border: 1px solid #222d39;
+    border-radius: 8px;
+    padding: 8px 11px;
+    margin-bottom: 13px;
+    font-size: 11.5px;
+    color: #8fa3b8;
+  }
+  .sim-hud strong { color: #5ce1a6; font-variant-numeric: tabular-nums; }
+  .rescue-header { margin-bottom: 10px; padding-left: 2px; }
+  .rescue-title { font-size: 13.5px; font-weight: 700; color: #eef4fa; letter-spacing: -0.2px; }
+  .rescue-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tag-unit { position: relative; padding-left: 16px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .tag-unit.full-span { grid-column: 1 / -1; }
+  .tag-strap {
+    position: absolute;
+    left: -12px;
+    top: 50%;
+    width: 45px;
+    height: 15px;
+    transform: translateY(-50%) rotate(-4deg);
+    background:
+      linear-gradient(90deg, rgba(16, 22, 28, 0) 0%, rgba(16, 22, 28, 0.15) 68%, rgba(8, 12, 16, 0.92) 100%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0px, rgba(255, 255, 255, 0.06) 1px, transparent 1px, transparent 2.5px),
+      linear-gradient(180deg, #434f5c 0%, #2a333e 55%, #192028 100%);
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.9);
+    border-radius: 2px 6px 6px 2px;
+    box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.75);
+    z-index: 4;
+    transition: transform 0.18s ease;
+  }
+  .tag-unit.active .tag-strap { transform: translateY(-50%) rotate(-4deg) translateX(1.5px); }
+  .tag-body {
+    position: relative;
+    z-index: 2;
+    height: 76px;
+    background:
+      radial-gradient(circle at 25% 15%, rgba(255, 255, 255, 0.05), transparent 60%),
+      linear-gradient(180deg, #3a4450 0%, #2c3540 50%, #222933 100%);
+    clip-path: polygon(
+      14px 0%, calc(100% - 8px) 0%,
+      100% 8px, 100% calc(100% - 8px),
+      calc(100% - 8px) 100%, 14px 100%,
+      0% calc(100% - 14px), 0% 14px
+    );
+    padding: 8px 10px 8px 34px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    transition: transform 0.15s ease;
+  }
+  .tag-unit.full-span .tag-body { padding-right: 4px; }
+  .tag-unit:active .tag-body { transform: scale(0.985); }
+  .tag-stitch { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  .tag-hole {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 50%, #090d12 45%, #141b24 100%);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.98), 0 0 0 3px #505f70;
+    z-index: 3;
+    transition: box-shadow 0.2s ease;
+  }
+  .tag-unit.active .tag-hole {
+    box-shadow:
+      inset 0 2px 5px rgba(0, 0, 0, 0.98),
+      0 0 0 3.2px #4bc68b,
+      0 0 9px rgba(75, 198, 139, 0.55);
+  }
+  .tag-info { display: flex; flex-direction: column; justify-content: center; z-index: 3; min-width: 0; }
+  .tag-name { font-size: 12px; font-weight: 700; color: #eef4fa; line-height: 1.18; letter-spacing: -0.3px; white-space: nowrap; }
+  .tag-val { font-size: 12px; font-weight: 600; color: #8297ad; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tag-unit.active .tag-val { color: #5fd69b; }
+  .tag-barcode {
+    margin-top: 6px;
+    width: 60px;
+    height: 10px;
+    opacity: 0.48;
+    background-image: repeating-linear-gradient(
+      90deg,
+      #cbd6e2 0px, #cbd6e2 1px,
+      transparent 1px, transparent 2px,
+      #cbd6e2 2px, #cbd6e2 3.5px,
+      transparent 3.5px, transparent 4.8px,
+      #cbd6e2 4.8px, #cbd6e2 5.8px,
+      transparent 5.8px, transparent 7.2px,
+      #cbd6e2 7.2px, #cbd6e2 9px,
+      transparent 9px, transparent 10.5px
+    );
+  }
+  .tag-unit.full-span .tag-barcode { width: 86px; }
+  .octa-badge { width: 42px; height: 42px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; z-index: 3; opacity: 0.35; filter: grayscale(0.8); transition: opacity 0.2s ease, filter 0.2s ease; }
+  .tag-unit.active .octa-badge { opacity: 1; filter: none; }
+  .zipper-svg-wrap { flex: 1; max-width: 55%; height: 70px; margin-left: 6px; border-left: 1px solid rgba(155, 190, 225, 0.22); display: flex; align-items: center; z-index: 3; }
+  .zipper-svg { width: 100%; height: 70px; overflow: visible; }
+  .zip-slider { transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+  .tag-unit.active .zip-slider { transform: translateX(34px); }
+  .zip-v-open { transition: opacity 0.25s ease; }
+  .tag-unit.active .zip-v-open { opacity: 0.16; }
+
+  /* 4단계: Airport Digital Caliper & Scale Setup */
+  .caliper-panel {
+    position: relative;
+    margin: 12px 10px 0;
+    background: linear-gradient(180deg, #3a4654 0%, #242d38 100%);
+    border: 1px solid #161c24;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 12px;
+    padding: 15px 16px 13px;
+    box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
+  }
+  .caliper-panel i[class^="screw-"] {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #5b6b7e, #181f27);
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+  .caliper-panel i[class^="screw-"]::after {
+    content: "+";
+    position: absolute;
+    inset: -3px 0 0 0;
+    font-style: normal;
+    font-size: 8px;
+    line-height: 12px;
+    text-align: center;
+    color: rgba(15, 23, 42, 0.75);
+  }
+  .screw-tl { top: 6px; left: 6px; }
+  .screw-tr { top: 6px; right: 6px; }
+  .screw-bl { bottom: 6px; left: 6px; }
+  .screw-br { bottom: 6px; right: 6px; }
+  .caliper-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .caliper-title { margin: 0; font-size: 14.5px; font-weight: 700; color: #f1f5f9; letter-spacing: -0.01em; }
+  .unit-toggle { display: inline-flex; background: #171d25; padding: 2px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7); }
+  .unit-btn { border: none; background: transparent; color: #8b9bb0; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 4px; cursor: pointer; }
+  .unit-btn.active { background: linear-gradient(180deg, #566679 0%, #3b4756 100%); color: #ffffff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+  .preset-row { display: flex; gap: 7px; margin-bottom: 14px; overflow-x: auto; scrollbar-width: none; }
+  .preset-row::-webkit-scrollbar { display: none; }
+  .preset-chip {
+    background: linear-gradient(180deg, #34404e 0%, #232b35 100%);
+    border: 1px solid #161c24;
+    border-top-color: rgba(255, 255, 255, 0.18);
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  }
+  .preset-chip.active {
+    border-color: #56dce3;
+    color: #ffffff;
+    background: linear-gradient(180deg, #3f5062 0%, #293544 100%);
+    box-shadow: 0 0 8px rgba(86, 220, 227, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+  .caliper-axes { display: flex; flex-direction: column; gap: 12px; }
+  .axis-row { display: grid; grid-template-columns: 56px 1fr 76px; align-items: center; gap: 10px; }
+  .axis-row[data-axis="kg"] { grid-template-columns: 56px 1fr 22px 76px; gap: 8px; }
+  .axis-label { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: #a3b3c6; }
+  .track-wrap { position: relative; height: 28px; display: flex; align-items: flex-end; padding-bottom: 4px; }
+  .ruler-ticks {
+    position: absolute;
+    top: 1px;
+    left: 2px;
+    right: 2px;
+    height: 11px;
+    pointer-events: none;
+    background-image:
+      repeating-linear-gradient(90deg, rgba(226, 232, 240, 0.55) 0 1.5px, transparent 1.5px 20%),
+      repeating-linear-gradient(90deg, rgba(148, 163, 184, 0.35) 0 1px, transparent 1px 4%);
+    background-size: 100% 10px, 100% 5px;
+    background-position: bottom left;
+    background-repeat: no-repeat;
+  }
+  .track-groove { position: relative; width: 100%; height: 8px; background: #131820; border-radius: 4px; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.14); }
+  .track-fill { height: 100%; width: 50%; border-radius: 4px; background: linear-gradient(90deg, #27859a 0%, #62e8f0 100%); box-shadow: 0 0 8px rgba(98, 232, 240, 0.48); }
+  .track-fill.over { background: linear-gradient(90deg, #b45309 0%, #f87171 100%); box-shadow: 0 0 8px rgba(248, 113, 113, 0.5); }
+  .caliper-range { -webkit-appearance: none; appearance: none; position: absolute; left: -4px; bottom: -3px; width: calc(100% + 8px); height: 24px; background: transparent; margin: 0; cursor: pointer; z-index: 3; }
+  .caliper-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 30px;
+    height: 20px;
+    border-radius: 4px;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(71, 85, 105, 0.45) 0%, transparent 55%),
+      linear-gradient(90deg, transparent 22%, rgba(30, 41, 59, 0.5) 23%, transparent 25%, transparent 75%, rgba(30, 41, 59, 0.5) 77%, transparent 79%),
+      linear-gradient(180deg, #d8e1eb 0%, #8e9eae 52%, #68788a 100%);
+    border: 1px solid #1b2430;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  }
+  .caliper-range::-moz-range-thumb {
+    width: 30px;
+    height: 20px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #d8e1eb 0%, #8e9eae 52%, #68788a 100%);
+    border: 1px solid #1b2430;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  }
+  .weight-icon { width: 22px; height: 22px; color: #a3b3c6; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65)); }
+  .readout-box {
+    background: #161c24;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);
+    border-radius: 6px;
+    padding: 5px 8px;
+    text-align: right;
+    font-family: "SF Mono", "Roboto Mono", Consolas, monospace;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #6cecf5;
+    text-shadow: 0 0 6px rgba(108, 236, 245, 0.35);
+    white-space: nowrap;
+  }
+  .readout-box small { font-size: 11px; font-weight: 600; color: #8b9bb0; }
+  .readout-box.over { color: #fda4af; text-shadow: 0 0 6px rgba(251, 113, 133, 0.45); }
+  .caliper-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); flex-wrap: wrap; }
+  .zone-tabs { display: flex; gap: 6px; }
+  .zone-btn { background: transparent; border: none; color: #7c8da1; font-family: "SF Mono", "Roboto Mono", monospace; font-size: 11px; font-weight: 600; padding: 3px 2px; cursor: pointer; }
+  .zone-btn.active { color: #f1f5f9; }
+  .leg-tabs { display: flex; gap: 5px; flex-wrap: wrap; }
+  .cleg-btn { background: #1a212a; border: 1px solid rgba(255, 255, 255, 0.1); color: #8b9bb0; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 5px; cursor: pointer; }
+  .cleg-btn.active { background: linear-gradient(180deg, #4d5c6f 0%, #34404e 100%); color: #ffffff; border-color: rgba(255, 255, 255, 0.25); }
+
+  /* 5단계: X-Ray Conveyor Security Tray (좌표 1px 불변) */
+  .tray-stage {
+    margin: 12px 10px 14px;
+    padding: 14px;
+    border-radius: 14px;
+    background: #141a21;
+    border: 1px solid #222b36;
+    color: #e2e8f0;
+  }
+  .tray-heading { margin: 0 0 11px 2px; font-size: 15px; font-weight: 700; color: #f1f5f9; letter-spacing: -0.01em; }
+  .conveyor-viewport {
+    position: relative;
+    height: 216px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #232d39;
+    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.85);
+  }
+  .scene-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .tray-well-mask {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(14.76% 17.59%, 85.24% 17.59%, 91.9% 53.24%, 8.1% 53.24%);
+    z-index: 2;
+    pointer-events: auto;
+  }
+  .tray-grid {
+    position: absolute;
+    left: 20.5%;
+    right: 20.5%;
+    top: 35.2%;
+    bottom: 44%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    transform: perspective(360px) rotateX(11deg);
+    transform-origin: center bottom;
+  }
+  .tray-slot {
+    appearance: none;
+    background: transparent;
+    border: none;
+    border-radius: 4px;
+    padding: 0 0 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5px;
+    cursor: pointer;
+    color: #e2e8f0;
+    transition: background 0.15s ease;
+  }
+  .tray-slot.slot-l { transform: skewX(-4deg); }
+  .tray-slot.slot-r { transform: skewX(4deg); }
+  .tray-slot.active, .tray-slot:hover { background: radial-gradient(ellipse at center, rgba(94, 234, 212, 0.22) 0%, transparent 78%); }
+  .obj-svg { width: 27px; height: 17px; }
+  .slot-name { font-size: 7.3px; font-weight: 700; color: #f8fafc; white-space: nowrap; letter-spacing: -0.02em; line-height: 1.06; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95); }
+  .slot-tag { font-size: 6.6px; font-weight: 700; white-space: nowrap; line-height: 1.06; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95); }
+  .tag-ok { color: #5eead4; }
+  .tag-warn { color: #fbbf24; }
+  .tag-no { color: #f87171; }
+  .tray-notice {
+    margin-top: 10px;
+    padding: 8px 11px;
+    background: #1a222c;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    font-size: 11.5px;
+    color: #cbd5e1;
+    line-height: 1.4;
+  }
+  .tray-notice strong { color: #67e8f9; }
+  .copy-summary-btn {
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px 16px;
+    border-radius: 9px;
+    border: 1px solid #182028;
+    border-top-color: rgba(255, 255, 255, 0.24);
+    background: linear-gradient(180deg, #3c4b59 0%, #27323d 100%);
+    color: #f8fafc;
+    font-size: 14px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  .copy-summary-btn:active { transform: translateY(1px); }
+  .faq-list { margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .faq-item { background: linear-gradient(180deg, #252f3b 0%, #1c242e 100%); border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 8px; overflow: hidden; }
+  .faq-item summary { list-style: none; padding: 11px 13px; font-size: 12.5px; font-weight: 600; color: #e2e8f0; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  .faq-item summary::-webkit-details-marker { display: none; }
+  .faq-item[open] summary .faq-plus { transform: rotate(45deg); }
+  .faq-item summary .faq-plus { font-size: 16px; color: #94a3b8; transition: transform 0.18s ease; }
+  .faq-item p { margin: 0; padding: 0 13px 12px; font-size: 12px; line-height: 1.5; color: #9fb0c4; }
+
+  /* 제휴 박스 */
+  .affiliate-container { display: none; margin: 0 10px 14px; }
+  .cta-box {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 13px;
+    padding: 12px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .cta-box p { font-size: 12px; font-weight: 700; color: #fde68a; flex: 1; }
+  .cta-btn { background: #f59e0b; color: #070e16; text-decoration: none; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 900; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+  .next-step {
+    background: rgba(34, 211, 238, 0.08);
+    border: 1px solid rgba(56, 210, 242, 0.38);
+    border-radius: 13px;
+    padding: 12px;
+    margin-top: 8px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .next-step p { font-size: 12px; font-weight: 700; color: #cffafe; }
+  .next-btn { background: var(--cyan); color: #070e16; text-decoration: none; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 900; white-space: nowrap; }
+
+  /* 푸터 & 모달 */
+  footer {
+    width: 100%;
+    max-width: 480px;
+    text-align: center;
+    padding: 16px 14px 10px;
+    color: var(--muted);
+    font-size: 11.5px;
+    border-top: 1px solid #26323e;
+    margin-top: 14px;
+  }
+  footer .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-bottom: 8px; }
+  footer button { color: var(--muted); background: none; border: none; font: inherit; cursor: pointer; }
+  footer button:hover { color: var(--cyan); text-decoration: underline; }
+
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 12, 0.8);
+    backdrop-filter: blur(4px);
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 9999;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: #0d1724;
+    border: 1px solid rgba(56, 210, 242, 0.4);
+    border-radius: 16px;
+    max-width: 420px;
+    width: 100%;
+    padding: 18px;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.75);
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .modal-head h3 { font-size: 15px; font-weight: 800; color: #fff; }
+  .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--muted); line-height: 1; }
+  .modal-body { font-size: 13px; color: #cbd5e1; line-height: 1.6; }
+</style>
 </head>
-<body>
-  <div class="app-shell">
-    <div class="viewport-card">
+<body data-active-lang="en" data-suggest-lang="" data-suggest-label="">
+
+<div class="suggest-bar" id="suggestBar">
+  <span id="suggestText"></span>
+  <a id="suggestLink" href="#">Switch</a>
+  <button id="suggestClose" type="button" aria-label="Close">×</button>
+</div>
+
+<div class="app-shell">
+  <!-- 상단 헤더 -->
+  <header class="top-header">
+    <a class="brand-logo" href="https://baggage.tapifykit.com/">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38d2f2" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" stroke-opacity="0.45"/>
+        <path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>
+        <polygon points="15,9 13,13 9,15 11,11" fill="rgba(56,210,242,0.4)"/>
+      </svg>
+      TapifyKit <span>Baggage</span>
+    </a>
+    <select class="lang-select notranslate" translate="no" id="langSelect" aria-label="Language">
+      <option value="en">English</option>
+      <option value="ko">한국어</option>
+      <option value="es">Español</option>
+      <option value="de">Deutsch</option>
+      <option value="ja">日本語</option>
+      <option value="pt">Português</option>
+      <option value="fr">Français</option>
+      <option value="id">Bahasa Indonesia</option>
+      <option value="hi">हिन्दी</option>
+      <option value="ar">العربية</option>
+      <option value="it">Italiano</option>
+      <option value="tr">Türkçe</option>
+    </select>
+  </header>
+
+  <!-- 1단계: X-Ray 캐리어 뷰포트 -->
+  <section class="scanner-section">
+    <div class="viewport-box">
+      <div class="scan-laser"></div>
+      <div class="verdict-stamp" id="verdictStamp">GATE CLEARED ✓</div>
+
+      <!-- 코너 브래킷 + 캐리어 3D 원근 각도에 맞춘 치수 지시선 -->
+      <svg class="hud-svg" viewBox="0 0 380 274" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M12 34 V18 Q12 12 18 12 H34" fill="none" stroke="#38d2f2" stroke-width="2" stroke-opacity="0.7"/>
+        <path d="M346 12 H362 Q368 12 368 18 V34" fill="none" stroke="#38d2f2" stroke-width="2" stroke-opacity="0.7"/>
+        <path d="M12 240 V256 Q12 262 18 262 H34" fill="none" stroke="#38d2f2" stroke-width="2" stroke-opacity="0.7"/>
+        <path d="M346 262 H362 Q368 262 368 256 V240" fill="none" stroke="#38d2f2" stroke-width="2" stroke-opacity="0.7"/>
+
+        <!-- 높이(H) -->
+        <line id="dimLineH" x1="126" y1="62" x2="128" y2="188" stroke="#38d2f2" stroke-width="1.1" stroke-dasharray="3 2" stroke-opacity="0.8"/>
+        <path id="dimArrowH" d="M123 66 L126 61 L129 66 M125 184 L128 189 L131 184" fill="none" stroke="#38d2f2" stroke-width="1.1"/>
+        <text id="dimTextH" x="92" y="130" fill="#7dd3fc" font-family="monospace" font-size="10" font-weight="800">55cm</text>
+
+        <!-- 가로(W) -->
+        <line id="dimLineW" x1="138" y1="196" x2="195" y2="215" stroke="#38d2f2" stroke-width="1.1" stroke-dasharray="3 2" stroke-opacity="0.8"/>
+        <path id="dimArrowW" d="M143 194 L137 196 L141 200 M190 216 L196 215 L192 211" fill="none" stroke="#38d2f2" stroke-width="1.1"/>
+        <text id="dimTextW" x="144" y="218" fill="#7dd3fc" font-family="monospace" font-size="10" font-weight="800">37cm</text>
+
+        <!-- 깊이(D) -->
+        <line id="dimLineD" x1="205" y1="215" x2="245" y2="194" stroke="#38d2f2" stroke-width="1.1" stroke-dasharray="3 2" stroke-opacity="0.8"/>
+        <path id="dimArrowD" d="M208 210 L204 215 L210 216 M240 193 L246 194 L243 199" fill="none" stroke="#38d2f2" stroke-width="1.1"/>
+        <text id="dimTextD" x="234" y="214" fill="#7dd3fc" font-family="monospace" font-size="10" font-weight="800">22cm</text>
+      </svg>
+
+      <!-- 단일 이미지 공유 캐리어 스테이지 -->
       <div class="luggage-stage">
         <div class="luggage-wrapper">
-          <img src="bag.jpg" alt="앞면" class="luggage-layer layer-front" id="layerFront" />
-          <img src="bag.jpg" alt="옆면" class="luggage-layer layer-side" id="layerSide" />
-          <div class="mask-container" id="maskContainer">
-            <div class="item-mask mask-laptop" id="maskLaptop"><span class="removed-badge">LAPTOP OUT</span></div>
-            <div class="item-mask mask-jacket" id="maskJacket"><span class="removed-badge">JACKET OUT</span></div>
-          </div>
+          <img alt="Carry-on Front" class="luggage-layer layer-front" id="layerFront" src="https://baggage.tapifykit.com/bag.jpg" />
+          <img alt="Carry-on Side" class="luggage-layer layer-side" id="layerSide" src="https://baggage.tapifykit.com/bag.jpg" />
         </div>
       </div>
-      <div class="live-pill" id="livePill">55 × 37 × 22 CM · 8.2 KG</div>
-      <div class="legs-row">
-        <div class="leg-badge leg-pass" id="leg1Badge">✈ Leg 1 Korean Air (PASS ✓)</div>
-        <div class="leg-badge leg-over" id="leg2Badge">✈ Leg 2 AirAsia (+1.2kg OVER)</div>
-      </div>
+
+      <!-- 하단 실시간 치수 HUD -->
+      <div class="hud-pill" id="scanHudPill">55 × 37 × 22 CM · 8.2 KG</div>
     </div>
 
-    <div>
-      <div class="section-title">Mechanical Airport Split-Flap Departure Board</div>
-      <div class="board-card">
-        <div class="board-header">
-          <div class="board-tabs">
-            <span class="tab-chip active">All (45)</span>
-            <span class="tab-chip">LCC</span>
-            <span class="tab-chip">Asia</span>
-            <span class="tab-chip">Europe</span>
-          </div>
-          <div class="board-search">🔍 Search</div>
+    <!-- 다구간 여정 배지 (동적 N구간) -->
+    <div class="legs-row" id="legsRow"></div>
+  </section>
+
+  <!-- 2단계: 기계식 스플릿 플랩 전광판 -->
+  <section class="stage2-wrap">
+    <div class="metal-panel">
+      <span class="rivet rv-tl"></span><span class="rivet rv-tr"></span>
+      <span class="rivet rv-bl"></span><span class="rivet rv-br"></span>
+      <div class="title-row">
+        <div class="panel-title" data-i18n="compat_title">Mechanical Airport Split-Flap Departure Board</div>
+        <span class="hint-badge">Tap logo → Add Leg</span>
+      </div>
+      <div class="control-bar">
+        <div class="filter-tabs" id="filterTabs">
+          <button type="button" class="tab-chip active" data-r="all" id="tabAll">All (44)</button>
+          <button type="button" class="tab-chip" data-r="lcc">LCC</button>
+          <button type="button" class="tab-chip" data-r="asia">Asia</button>
+          <button type="button" class="tab-chip" data-r="eu">Europe</button>
         </div>
-        <div class="airline-row">
-          <div class="airline-name">KOREAN AIR (KR)</div>
-          <div class="flap-line">
-            <div class="flap-group">
-              <span class="flap-digit">5</span><span class="flap-digit">5</span><span class="flap-unit">×</span>
-              <span class="flap-digit">4</span><span class="flap-digit">0</span><span class="flap-unit">×</span>
-              <span class="flap-digit">2</span><span class="flap-digit">0</span><span class="flap-unit">cm</span>
-              <span class="flap-digit">1</span><span class="flap-digit">0</span><span class="flap-unit">kg</span>
-            </div>
-            <div style="display:flex; gap:3px;">
-              <span class="status-pill st-pass" id="kaStatus">PASS</span>
-              <span class="status-pill st-sel">SELECTED ✓</span>
-            </div>
-          </div>
-        </div>
-        <div class="airline-row">
-          <div class="airline-name">AIRASIA (AK)</div>
-          <div class="flap-line">
-            <div class="flap-group">
-              <span class="flap-digit">5</span><span class="flap-digit">6</span><span class="flap-unit">×</span>
-              <span class="flap-digit">3</span><span class="flap-digit">6</span><span class="flap-unit">×</span>
-              <span class="flap-digit">2</span><span class="flap-digit">3</span><span class="flap-unit">cm</span>
-              <span class="flap-digit">0</span><span class="flap-digit">7</span><span class="flap-unit">kg</span>
-            </div>
-            <div style="display:flex; gap:3px;">
-              <span class="status-pill st-over" id="akStatus">+1.2kg OVER</span>
-              <span class="status-pill st-sel">SELECTED ✓</span>
-            </div>
-          </div>
+        <div class="search-box">
+          <span class="search-ico">🔍</span>
+          <input type="text" class="search-input" id="searchInput" placeholder="" />
         </div>
       </div>
+      <div class="board-well"><div class="flap-list" id="flapList"></div></div>
+    </div>
+  </section>
+
+  <!-- 3단계: GATE RESCUE -->
+  <div class="console-wrap" id="rescuePanel">
+    <div class="sim-hud">
+      <span>Simulated Bag: <strong id="hud-dim">55 × 37 × 22 cm · 8.2 kg</strong></span>
+      <span id="hud-saved">Saved: -0.0 kg / -0 cm</span>
     </div>
 
-    <div>
-      <div class="section-title">GATE RESCUE - Airline Baggage Tag Switches</div>
-      <div class="tags-grid">
-        <button type="button" class="luggage-tag" id="tagJacket">
-          <svg class="tag-strap-svg" viewBox="0 0 28 28">
-            <path d="M9 22 C8 10, 10 3, 14 3 C18 3, 20 10, 19 22" fill="none" stroke="#090d11" stroke-width="4.5" stroke-linecap="round"/>
-            <path d="M9 22 C8 10, 10 3, 14 3 C18 3, 20 10, 19 22" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 2"/>
-            <circle cx="14" cy="22" r="3.5" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
-          </svg>
-          <div class="tag-barcode"></div>
+    <section class="rescue-section">
+      <div class="rescue-header">
+        <h2 class="rescue-title" data-i18n="rescue_title">GATE RESCUE - Airline Baggage Tag Switches</h2>
+      </div>
+
+      <div class="rescue-grid">
+        <!-- 1. Wear Jacket (-1.2kg) -->
+        <div class="tag-unit" data-rescue="jacket" data-type="weight" data-val="1.2" id="rescueJacket">
+          <span class="tag-strap"></span>
           <div class="tag-body">
-            <div style="display:flex; align-items:center; gap:6px;">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(52,211,153,0.28)" stroke="#34d399" stroke-width="1.6" stroke-linejoin="round">
-                <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>
-              </svg>
-              <div class="tag-title">Wear Jacket<br/><span style="color:#94a3b8;font-size:10px;">(-1.2kg)</span></div>
+            <span class="tag-hole"></span>
+            <svg class="tag-stitch" viewBox="0 0 200 76" preserveAspectRatio="none">
+              <polygon points="15,3 190,3 197,10 197,66 190,73 15,73 3,61 3,15"
+                fill="none" stroke="rgba(170,192,216,0.38)" stroke-width="1" stroke-dasharray="1.6,1.6"/>
+            </svg>
+            <div class="tag-info">
+              <span class="tag-name" data-i18n="rescue_jacket">Wear Jacket</span>
+              <span class="tag-val">(-1.2kg)</span>
+              <div class="tag-barcode"></div>
             </div>
-            <span class="tag-stamp" id="stampJacket">TRY</span>
+            <div class="octa-badge">
+              <svg width="42" height="42" viewBox="0 0 42 42">
+                <polygon points="12.5,2 29.5,2 40,12.5 40,29.5 29.5,40 12.5,40 2,29.5 2,12.5"
+                  fill="rgba(45,168,108,0.12)" stroke="#48c287" stroke-width="1.6"/>
+                <polygon points="14.5,6.2 27.5,6.2 35.8,14.5 35.8,27.5 27.5,35.8 14.5,35.8 6.2,27.5 6.2,14.5"
+                  fill="none" stroke="#48c287" stroke-width="1" stroke-opacity="0.72"/>
+                <path d="M14.5 21.5 L19.2 26.2 L28 16.5" fill="none" stroke="#53d697" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
           </div>
-        </button>
+        </div>
 
-        <button type="button" class="luggage-tag" id="tagLaptop">
-          <svg class="tag-strap-svg" viewBox="0 0 28 28">
-            <path d="M9 22 C8 10, 10 3, 14 3 C18 3, 20 10, 19 22" fill="none" stroke="#090d11" stroke-width="4.5" stroke-linecap="round"/>
-            <path d="M9 22 C8 10, 10 3, 14 3 C18 3, 20 10, 19 22" fill="none" stroke="#475569" stroke-width="1.2" stroke-dasharray="3 2"/>
-            <circle cx="14" cy="22" r="3.5" fill="#1e293b" stroke="#64748b" stroke-width="1.2"/>
-          </svg>
-          <div class="tag-barcode"></div>
+        <!-- 2. Move Laptop (-1.5kg) -->
+        <div class="tag-unit" data-rescue="laptop" data-type="weight" data-val="1.5" id="rescueLaptop">
+          <span class="tag-strap"></span>
           <div class="tag-body">
-            <div style="display:flex; align-items:center; gap:6px;">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(56,210,242,0.28)" stroke="#38d2f2" stroke-width="1.6" stroke-linejoin="round">
-                <rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20l-2-4H4l-2 4z"/>
+            <span class="tag-hole"></span>
+            <svg class="tag-stitch" viewBox="0 0 200 76" preserveAspectRatio="none">
+              <polygon points="15,3 190,3 197,10 197,66 190,73 15,73 3,61 3,15"
+                fill="none" stroke="rgba(170,192,216,0.38)" stroke-width="1" stroke-dasharray="1.6,1.6"/>
+            </svg>
+            <div class="tag-info">
+              <span class="tag-name" data-i18n="rescue_laptop">Move Laptop</span>
+              <span class="tag-val">(-1.5kg)</span>
+              <div class="tag-barcode"></div>
+            </div>
+            <div class="octa-badge">
+              <svg width="42" height="42" viewBox="0 0 42 42">
+                <polygon points="12.5,2 29.5,2 40,12.5 40,29.5 29.5,40 12.5,40 2,29.5 2,12.5"
+                  fill="rgba(45,168,108,0.12)" stroke="#48c287" stroke-width="1.6"/>
+                <polygon points="14.5,6.2 27.5,6.2 35.8,14.5 35.8,27.5 27.5,35.8 14.5,35.8 6.2,27.5 6.2,14.5"
+                  fill="none" stroke="#48c287" stroke-width="1" stroke-opacity="0.72"/>
+                <path d="M14.5 21.5 L19.2 26.2 L28 16.5" fill="none" stroke="#53d697" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-              <div class="tag-title">Move Laptop<br/><span style="color:#94a3b8;font-size:10px;">(-1.5kg)</span></div>
-            </div>
-            <span class="tag-stamp" id="stampLaptop">TRY</span>
-          </div>
-        </button>
-      </div>
-    </div>
-
-    <div>
-      <div class="section-title">Airport Digital Caliper &amp; Scale Setup</div>
-      <div class="caliper-card">
-        <div class="brand-row">
-          <button type="button" class="brand-btn active" data-h="55" data-w="37" data-d="22">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="rgba(148,163,184,0.35)" stroke="#cbd5e1" stroke-width="1.8"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3M9 10v7M15 10v7"/></svg> Rimowa
-          </button>
-          <button type="button" class="brand-btn" data-h="55" data-w="40" data-d="20">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="rgba(148,163,184,0.35)" stroke="#cbd5e1" stroke-width="1.8"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3M9 10v7M15 10v7"/></svg> Samsonite
-          </button>
-          <button type="button" class="brand-btn" data-h="55" data-w="38" data-d="22">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="rgba(249,115,22,0.35)" stroke="#fb923c" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 16V9h5v7M16 9v7"/></svg> Xiaomi
-          </button>
-          <button type="button" class="brand-btn" data-h="54" data-w="37" data-d="23">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="rgba(148,163,184,0.35)" stroke="#cbd5e1" stroke-width="1.8"><rect x="6" y="6" width="12" height="15" rx="2"/><path d="M9 6V3h6v3"/></svg> Muji
-          </button>
-        </div>
-        <div class="caliper-row">
-          <span class="caliper-label">HEIGHT (H)</span>
-          <div class="ruler-wrap"><div class="ruler-ticks"></div><input type="range" class="caliper-range" id="rangeH" min="45" max="65" value="55" /></div>
-          <div class="digital-readout" id="valH">55 cm</div>
-        </div>
-        <div class="caliper-row">
-          <span class="caliper-label">WIDTH (W)</span>
-          <div class="ruler-wrap"><div class="ruler-ticks"></div><input type="range" class="caliper-range" id="rangeW" min="28" max="50" value="37" /></div>
-          <div class="digital-readout" id="valW">37 cm</div>
-        </div>
-        <div class="caliper-row">
-          <span class="caliper-label">DEPTH (D)</span>
-          <div class="ruler-wrap"><div class="ruler-ticks"></div><input type="range" class="caliper-range" id="rangeD" min="15" max="32" value="22" /></div>
-          <div class="digital-readout" id="valD">22 cm</div>
-        </div>
-      </div>
-    </div>
-
-    <div>
-      <div class="section-title">X-Ray Conveyor Security Tray</div>
-      <div class="tray-wrapper">
-        <div class="tray-outer">
-          <span class="tray-rivet rivet-l"></span>
-          <span class="tray-rivet rivet-r"></span>
-          <div class="tray-inner">
-            <div class="tray-grid">
-              <div class="tray-item">
-                <span class="tray-badge tb-ok">✓</span>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(52,211,153,0.3)" stroke="#34d399" stroke-width="1.6"><rect x="7" y="4" width="10" height="17" rx="2"/><line x1="10" y1="2" x2="14" y2="2"/><path d="M12 9v6M9 12h6"/></svg>
-                <span class="tray-name">Power Bank</span>
-                <span class="tray-sub">Cabin Only</span>
-              </div>
-              <div class="tray-item">
-                <span class="tray-badge tb-ok">✓</span>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(56,210,242,0.3)" stroke="#38d2f2" stroke-width="1.6"><path d="M9 3h6v3H9zM7 8h10l1 13H6L7 8z"/></svg>
-                <span class="tray-name">Liquids</span>
-                <span class="tray-sub">100ml Max</span>
-              </div>
-              <div class="tray-item warn">
-                <span class="tray-badge tb-warn">!</span>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(251,191,36,0.3)" stroke="#fbbf24" stroke-width="1.6"><rect x="7" y="10" width="10" height="11" rx="1.5"/><path d="M12 3c1.5 2 2 3.5 0 5-2-1.5-1.5-3 0-5z"/></svg>
-                <span class="tray-name">Lighter</span>
-                <span class="tray-sub">1 Max</span>
-              </div>
-              <div class="tray-item ban">
-                <span class="tray-badge tb-ban">✕</span>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="rgba(248,113,113,0.3)" stroke="#f87171" stroke-width="1.6"><path d="M4 17h12l4-6H8l-4 6z"/><line x1="4" y1="4" x2="20" y2="20"/></svg>
-                <span class="tray-name">Cordless Iron</span>
-                <span class="tray-sub">NO CABIN</span>
-              </div>
             </div>
           </div>
         </div>
-        <div class="conveyor-bed">
-          <span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span>
-          <span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span><span class="steel-roller"></span>
+
+        <!-- 3. Compress Zipper (-5cm Depth) -->
+        <div class="tag-unit full-span" data-rescue="zipper" data-type="depth" data-val="5" id="rescueZipper">
+          <span class="tag-strap"></span>
+          <div class="tag-body">
+            <span class="tag-hole"></span>
+            <svg class="tag-stitch" viewBox="0 0 420 76" preserveAspectRatio="none">
+              <polygon points="15,3 410,3 417,10 417,66 410,73 15,73 3,61 3,15"
+                fill="none" stroke="rgba(170,192,216,0.38)" stroke-width="1" stroke-dasharray="1.6,1.6"/>
+            </svg>
+            <div class="tag-info">
+              <span class="tag-name" data-i18n="rescue_zipper">Compress Zipper</span>
+              <span class="tag-val">(-5cm Depth)</span>
+              <div class="tag-barcode"></div>
+            </div>
+            <div class="zipper-svg-wrap">
+              <svg class="zipper-svg" viewBox="0 0 210 70">
+                <defs>
+                  <linearGradient id="slvMetal" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#c9d5e2"/>
+                    <stop offset="50%" stop-color="#8b9bae"/>
+                    <stop offset="100%" stop-color="#526070"/>
+                  </linearGradient>
+                </defs>
+                <rect x="4" y="27" width="10" height="16" rx="1.5" fill="#77889a" stroke="#242e38" stroke-width="1"/>
+                <line x1="4" y1="22" x2="145" y2="22" stroke="rgba(165,190,215,0.24)" stroke-width="1.2" stroke-dasharray="2.5,2.5"/>
+                <line x1="4" y1="48" x2="145" y2="48" stroke="rgba(165,190,215,0.24)" stroke-width="1.2" stroke-dasharray="2.5,2.5"/>
+                <line x1="16" y1="31.5" x2="138" y2="31.5" stroke="#a6b8ca" stroke-width="4.8" stroke-dasharray="3.2,2.6"/>
+                <line x1="18.5" y1="38.5" x2="138" y2="38.5" stroke="#7c8ea0" stroke-width="4.8" stroke-dasharray="3.2,2.6"/>
+                <g class="zip-v-open">
+                  <path d="M162 28 L208 12 L208 58 L162 42 Z" fill="rgba(15,21,28,0.52)"/>
+                  <line x1="162" y1="28" x2="208" y2="12" stroke="#a6b8ca" stroke-width="4.8" stroke-dasharray="3.2,2.8"/>
+                  <line x1="162" y1="42" x2="208" y2="58" stroke="#8597a8" stroke-width="4.8" stroke-dasharray="3.2,2.8"/>
+                </g>
+                <g class="zip-slider">
+                  <rect x="128" y="23" width="24" height="24" rx="4.5" fill="url(#slvMetal)" stroke="#1f2730" stroke-width="1.3"/>
+                  <circle cx="137" cy="35" r="3.4" fill="#1f2730"/>
+                  <rect x="148" y="27.5" width="34" height="15" rx="3.2" fill="url(#slvMetal)" stroke="#1f2730" stroke-width="1.3"/>
+                  <rect x="163" y="31" width="13" height="8" rx="1.5" fill="#1f2730"/>
+                </g>
+              </svg>
+            </div>
+          </div>
         </div>
       </div>
+    </section>
+  </div>
+
+  <!-- 4단계: Airport Digital Caliper & Scale Setup -->
+  <section class="caliper-panel" id="caliperPanel">
+    <i class="screw-tl"></i><i class="screw-tr"></i>
+    <i class="screw-bl"></i><i class="screw-br"></i>
+
+    <div class="caliper-header">
+      <h2 class="caliper-title" data-i18n="caliper_title">Airport Digital Caliper &amp; Scale Setup</h2>
+      <div class="unit-toggle" id="unitToggle" role="group" aria-label="Unit Switch">
+        <button type="button" class="unit-btn active" data-unit="metric">cm/kg</button>
+        <button type="button" class="unit-btn" data-unit="imperial">in/lb</button>
+      </div>
+    </div>
+
+    <div class="preset-row" id="presetRow">
+      <button type="button" class="preset-chip active" data-brand="rimowa">Rimowa</button>
+      <button type="button" class="preset-chip" data-brand="samsonite">Samsonite</button>
+      <button type="button" class="preset-chip" data-brand="xiaomi">Xiaomi</button>
+      <button type="button" class="preset-chip" data-brand="muji">Muji</button>
+    </div>
+
+    <div class="caliper-axes">
+      <div class="axis-row" data-axis="h">
+        <span class="axis-label">HEIGHT</span>
+        <div class="track-wrap">
+          <div class="ruler-ticks"></div>
+          <div class="track-groove"><div class="track-fill" id="fill-h"></div></div>
+          <input type="range" class="caliper-range" id="range-h" min="20" max="75" step="1" value="55">
+        </div>
+        <div class="readout-box" id="val-h">55 <small>cm</small></div>
+      </div>
+
+      <div class="axis-row" data-axis="w">
+        <span class="axis-label">WIDTH</span>
+        <div class="track-wrap">
+          <div class="ruler-ticks"></div>
+          <div class="track-groove"><div class="track-fill" id="fill-w"></div></div>
+          <input type="range" class="caliper-range" id="range-w" min="15" max="55" step="1" value="37">
+        </div>
+        <div class="readout-box" id="val-w">37 <small>cm</small></div>
+      </div>
+
+      <div class="axis-row" data-axis="d">
+        <span class="axis-label">DEPTH</span>
+        <div class="track-wrap">
+          <div class="ruler-ticks"></div>
+          <div class="track-groove"><div class="track-fill" id="fill-d"></div></div>
+          <input type="range" class="caliper-range" id="range-d" min="10" max="40" step="1" value="22">
+        </div>
+        <div class="readout-box" id="val-d">22 <small>cm</small></div>
+      </div>
+
+      <div class="axis-row" data-axis="kg">
+        <span class="axis-label">WEIGHT</span>
+        <div class="track-wrap">
+          <div class="ruler-ticks"></div>
+          <div class="track-groove"><div class="track-fill" id="fill-kg"></div></div>
+          <input type="range" class="caliper-range" id="range-kg" min="1.0" max="20.0" step="0.1" value="8.2">
+        </div>
+        <svg class="weight-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M12 2.8a3.2 3.2 0 0 0-3.2 3.2c0 .76.27 1.46.72 2L6.2 9.6 3.9 19.4A1.6 1.6 0 0 0 5.46 21h13.08a1.6 1.6 0 0 0 1.56-1.6L17.8 9.6l-3.32-1.6c.45-.54.72-1.24.72-2A3.2 3.2 0 0 0 12 2.8zm0 1.9a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zM9 13.8h1.5v1.2l1.1-1.2h1.6l-1.4 1.5 1.5 1.7h-1.6l-1.2-1.4V17H9v-3.2zm4.8 0H16c1 0 1.6.6 1.6 1.6S17 17 16 17h-2.2v-3.2zm1.3 1.1v1h.8c.35 0 .55-.2.55-.5s-.2-.5-.55-.5h-.8z"/>
+        </svg>
+        <div class="readout-box" id="val-kg">8.2 <small>kg</small></div>
+      </div>
+    </div>
+
+    <div class="caliper-footer">
+      <div class="zone-tabs" id="zoneTabs">
+        <button type="button" class="zone-btn active" data-zone="overhead">[ Overhead Cabin ]</button>
+        <button type="button" class="zone-btn" data-zone="underseat">[ Free Underseat ]</button>
+      </div>
+      <div class="leg-tabs" id="caliperLegTabs"></div>
+    </div>
+  </section>
+
+  <!-- 5단계: X-Ray Conveyor Security Tray (절대 좌표 잠금) -->
+  <section class="tray-stage" id="trayStage">
+    <h2 class="tray-heading" data-i18n="tray_title">X-Ray Conveyor Security Tray</h2>
+
+    <div class="conveyor-viewport">
+      <svg class="scene-svg" viewBox="0 0 420 216" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <clipPath id="trayWellClip">
+            <polygon points="62,38 358,38 386,115 34,115"/>
+          </clipPath>
+          <linearGradient id="bgWall" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0b0f14"/>
+            <stop offset="100%" stop-color="#141a22"/>
+          </linearGradient>
+          <linearGradient id="rollerPipe" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#0d1218"/>
+            <stop offset="22%" stop-color="#526071"/>
+            <stop offset="46%" stop-color="#f1f5f9"/>
+            <stop offset="56%" stop-color="#cbd5e1"/>
+            <stop offset="80%" stop-color="#475569"/>
+            <stop offset="100%" stop-color="#0b0f14"/>
+          </linearGradient>
+          <linearGradient id="rollerDepth" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(8,11,16,0.85)"/>
+            <stop offset="55%" stop-color="rgba(255,255,255,0.03)"/>
+            <stop offset="100%" stop-color="rgba(6,9,13,0.55)"/>
+          </linearGradient>
+          <linearGradient id="railFront" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#9aa7b6"/>
+            <stop offset="48%" stop-color="#566373"/>
+            <stop offset="100%" stop-color="#232c37"/>
+          </linearGradient>
+          <linearGradient id="apronGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#434f5e"/>
+            <stop offset="65%" stop-color="#2b3440"/>
+            <stop offset="100%" stop-color="#191f27"/>
+          </linearGradient>
+          <linearGradient id="trayRim" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#a8b4c2"/>
+            <stop offset="50%" stop-color="#7c8999"/>
+            <stop offset="100%" stop-color="#5c6877"/>
+          </linearGradient>
+          <linearGradient id="trayBackWall" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3c4755"/>
+            <stop offset="100%" stop-color="#566476"/>
+          </linearGradient>
+          <linearGradient id="traySideLeft" x1="0" y1="0" x2="1" y2="0.25">
+            <stop offset="0%" stop-color="#657486"/>
+            <stop offset="100%" stop-color="#3d4a5a"/>
+          </linearGradient>
+          <linearGradient id="traySideRight" x1="1" y1="0" x2="0" y2="0.25">
+            <stop offset="0%" stop-color="#657486"/>
+            <stop offset="100%" stop-color="#3d4a5a"/>
+          </linearGradient>
+          <linearGradient id="trayDeepFloor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#4b5868"/>
+            <stop offset="55%" stop-color="#3e4a59"/>
+            <stop offset="100%" stop-color="#313c49"/>
+          </linearGradient>
+          <linearGradient id="traySkirt" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#252e39"/>
+            <stop offset="25%" stop-color="#566373"/>
+            <stop offset="80%" stop-color="#384351"/>
+            <stop offset="100%" stop-color="#181f27"/>
+          </linearGradient>
+          <radialGradient id="contactGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="rgba(0,0,0,0.96)"/>
+            <stop offset="72%" stop-color="rgba(0,0,0,0.75)"/>
+            <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+          </radialGradient>
+        </defs>
+
+        <rect width="420" height="216" fill="url(#bgWall)"/>
+        <rect x="0" y="64" width="420" height="8" fill="#2d3642" stroke="#0b0f14" stroke-width="1"/>
+        <line x1="0" y1="64.5" x2="420" y2="64.5" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>
+
+        <g id="perspectiveRollers">
+          <polygon points="-14,72 5,72 -25,178 -50,178" fill="url(#rollerPipe)"/>
+          <polygon points="19,72 38,72 14,178 -11,178" fill="url(#rollerPipe)"/>
+          <polygon points="52,72 71,72 53,178 28,178" fill="url(#rollerPipe)"/>
+          <polygon points="85,72 104,72 92,178 67,178" fill="url(#rollerPipe)"/>
+          <polygon points="118,72 137,72 131,178 106,178" fill="url(#rollerPipe)"/>
+          <polygon points="151,72 170,72 170,178 145,178" fill="url(#rollerPipe)"/>
+          <polygon points="184,72 203,72 209,178 184,178" fill="url(#rollerPipe)"/>
+          <polygon points="217,72 236,72 248,178 223,178" fill="url(#rollerPipe)"/>
+          <polygon points="250,72 269,72 287,178 262,178" fill="url(#rollerPipe)"/>
+          <polygon points="283,72 302,72 326,178 301,178" fill="url(#rollerPipe)"/>
+          <polygon points="316,72 335,72 365,178 340,178" fill="url(#rollerPipe)"/>
+          <polygon points="349,72 368,72 404,178 379,178" fill="url(#rollerPipe)"/>
+          <polygon points="382,72 401,72 443,178 418,178" fill="url(#rollerPipe)"/>
+        </g>
+        <rect x="0" y="72" width="420" height="104" fill="url(#rollerDepth)"/>
+
+        <rect x="0" y="176" width="420" height="15" fill="url(#railFront)" stroke="#0b0f14" stroke-width="1.2"/>
+        <g fill="#0c1015">
+          <path d="M-12,176 A13.5,8.5 0 0,1 15,176 Z"/><path d="M27,176 A13.5,8.5 0 0,1 54,176 Z"/>
+          <path d="M66,176 A13.5,8.5 0 0,1 93,176 Z"/><path d="M105,176 A13.5,8.5 0 0,1 132,176 Z"/>
+          <path d="M144,176 A13.5,8.5 0 0,1 171,176 Z"/><path d="M183,176 A13.5,8.5 0 0,1 210,176 Z"/>
+          <path d="M222,176 A13.5,8.5 0 0,1 249,176 Z"/><path d="M261,176 A13.5,8.5 0 0,1 288,176 Z"/>
+          <path d="M300,176 A13.5,8.5 0 0,1 327,176 Z"/><path d="M339,176 A13.5,8.5 0 0,1 366,176 Z"/>
+          <path d="M378,176 A13.5,8.5 0 0,1 405,176 Z"/>
+        </g>
+        <g fill="url(#rollerPipe)">
+          <path d="M-10,176 A11.5,6.8 0 0,1 13,176 Z"/><path d="M29,176 A11.5,6.8 0 0,1 52,176 Z"/>
+          <path d="M68,176 A11.5,6.8 0 0,1 91,176 Z"/><path d="M107,176 A11.5,6.8 0 0,1 130,176 Z"/>
+          <path d="M146,176 A11.5,6.8 0 0,1 169,176 Z"/><path d="M185,176 A11.5,6.8 0 0,1 208,176 Z"/>
+          <path d="M224,176 A11.5,6.8 0 0,1 247,176 Z"/><path d="M263,176 A11.5,6.8 0 0,1 286,176 Z"/>
+          <path d="M302,176 A11.5,6.8 0 0,1 325,176 Z"/><path d="M341,176 A11.5,6.8 0 0,1 364,176 Z"/>
+          <path d="M380,176 A11.5,6.8 0 0,1 403,176 Z"/>
+        </g>
+        <rect x="0" y="191" width="420" height="25" fill="url(#apronGrad)"/>
+        <circle cx="46" cy="184" r="2.4" fill="#cbd5e1"/><circle cx="210" cy="184" r="2.4" fill="#cbd5e1"/><circle cx="374" cy="184" r="2.4" fill="#cbd5e1"/>
+        <circle cx="46" cy="203.5" r="2.6" fill="#94a3b8"/><circle cx="210" cy="203.5" r="2.6" fill="#94a3b8"/><circle cx="374" cy="203.5" r="2.6" fill="#94a3b8"/>
+
+        <ellipse cx="210" cy="159" rx="178" ry="11" fill="url(#contactGlow)"/>
+
+        <polygon points="24,122 38,126 46,157 33,150" fill="#27303c"/>
+        <polygon points="396,122 382,126 374,157 387,150" fill="#27303c"/>
+        <path d="M36,126 L384,126 L377,155 Q375,161 365,161 L55,161 Q45,161 43,155 Z" fill="url(#traySkirt)" stroke="#121820" stroke-width="1.5"/>
+        <rect x="122" y="129" width="6" height="30" rx="2" fill="#64748b" opacity="0.75"/>
+        <rect x="207" y="129" width="6" height="30" rx="2" fill="#64748b" opacity="0.75"/>
+        <rect x="292" y="129" width="6" height="30" rx="2" fill="#64748b" opacity="0.75"/>
+
+        <path d="M50,36 Q53,27 69,27 L166,27 L172,32 L248,32 L254,27 L351,27 Q367,27 370,36 L399,116 Q403,126 385,126 L35,126 Q17,126 21,116 Z" fill="url(#trayRim)" stroke="#1a222c" stroke-width="1.5"/>
+        <path d="M68,29.5 L165,29.5 L171,34.5 L249,34.5 L255,29.5 L352,29.5" fill="none" stroke="rgba(255,255,255,0.48)" stroke-width="1.4"/>
+        <line x1="34" y1="124" x2="386" y2="124" stroke="rgba(15,20,28,0.65)" stroke-width="1.2"/>
+        <g clip-path="url(#trayWellClip)">
+          <polygon points="62,38 358,38 334,72 86,72" fill="url(#trayBackWall)"/>
+          <polygon points="62,38 86,72 68,123 34,115" fill="url(#traySideLeft)"/>
+          <polygon points="358,38 386,115 352,123 334,72" fill="url(#traySideRight)"/>
+
+          <polygon points="86,72 334,72 352,123 68,123" fill="url(#trayDeepFloor)"/>
+
+          <path d="M95,76 L146,76 L142,121 L82,121 Z" fill="#323d4b" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-linejoin="round"/>
+          <path d="M153,76 L206,76 L205,121 L148,121 Z" fill="#323d4b" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-linejoin="round"/>
+          <path d="M214,76 L267,76 L272,121 L215,121 Z" fill="#323d4b" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-linejoin="round"/>
+          <path d="M274,76 L325,76 L338,121 L278,121 Z" fill="#323d4b" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-linejoin="round"/>
+
+          <polyline points="62,38 86,72 68,123" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.1"/>
+          <polyline points="358,38 334,72 352,123" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1.1"/>
+          <line x1="86" y1="72" x2="334" y2="72" stroke="rgba(26,34,44,0.65)" stroke-width="1.2"/>
+        </g>
+
+        <line x1="34" y1="115" x2="386" y2="115" stroke="#070b11" stroke-width="1.8"/>
+        <line x1="35" y1="116.4" x2="385" y2="116.4" stroke="rgba(255,255,255,0.42)" stroke-width="1"/>
+      </svg>
+
+      <div class="tray-well-mask">
+        <div class="tray-grid" id="trayGrid">
+          <button type="button" class="tray-slot slot-l active" data-item="powerbank">
+            <svg viewBox="0 0 44 27" class="obj-svg" aria-hidden="true">
+              <ellipse cx="22" cy="24.5" rx="13" ry="2" fill="rgba(0,0,0,0.85)"/>
+              <rect x="8" y="2" width="28" height="22" rx="3.6" fill="#475569" stroke="#cbd5e1" stroke-width="1.2"/>
+              <rect x="11" y="4" width="22" height="15.8" rx="2.1" fill="#1e293b"/>
+              <path d="M23.5 5.8L17.5 12h4.5l-1.2 5.8 6-6.5h-4.5l1.2-5.5z" fill="#38bdf8"/>
+              <circle cx="17.5" cy="21.8" r="1" fill="#5eead4"/><circle cx="22" cy="21.8" r="1" fill="#5eead4"/><circle cx="26.5" cy="21.8" r="1" fill="#64748b"/>
+            </svg>
+            <span class="slot-name" data-i18n="item_powerbank">Power Bank</span>
+            <span class="slot-tag tag-ok" data-i18n="tag_cabin_only">✓ Cabin Only</span>
+          </button>
+
+          <button type="button" class="tray-slot" data-item="liquids">
+            <svg viewBox="0 0 44 27" class="obj-svg" aria-hidden="true">
+              <ellipse cx="22" cy="24.5" rx="13" ry="2" fill="rgba(0,0,0,0.85)"/>
+              <rect x="11" y="1" width="8" height="2.5" rx="1" fill="#e2e8f0"/>
+              <rect x="13.5" y="3.5" width="3" height="2.3" fill="#94a3b8"/>
+              <rect x="9" y="5.8" width="12" height="18.2" rx="2.9" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.1"/>
+              <rect x="11.5" y="9.6" width="7" height="6.8" rx="1" fill="#e0f2fe" opacity="0.9"/>
+              <rect x="24" y="10.4" width="9" height="13.6" rx="2.2" fill="#64748b" stroke="#cbd5e1" stroke-width="1.1"/>
+              <rect x="26.5" y="8.1" width="4" height="2.3" fill="#e2e8f0"/>
+            </svg>
+            <span class="slot-name" data-i18n="item_liquids">Liquids</span>
+            <span class="slot-tag tag-ok" data-i18n="tag_100ml">✓ 100ml Max</span>
+          </button>
+
+          <button type="button" class="tray-slot" data-item="lighter">
+            <svg viewBox="0 0 44 27" class="obj-svg" aria-hidden="true">
+              <ellipse cx="22" cy="24.5" rx="9" ry="1.8" fill="rgba(0,0,0,0.85)"/>
+              <path d="M22 1c3 2.3 4 4.3 2.2 6.4-1.1 1-3 1-3.8 0-1.1-1.2-.2-3.4 1.6-6.4z" fill="#fb923c"/>
+              <path d="M22 3.3c1.4 1 1.8 2.4.8 3.2-.5.4-1.3.4-1.7 0-.5-.6-.1-1.7.9-3.2z" fill="#fef08a"/>
+              <rect x="16.5" y="8.4" width="11" height="3.4" rx="1" fill="#e2e8f0"/>
+              <rect x="16" y="11.8" width="12" height="12.4" rx="2.2" fill="#d97706" stroke="#fcd34d" stroke-width="1.1"/>
+            </svg>
+            <span class="slot-name" data-i18n="item_lighter">Lighter</span>
+            <span class="slot-tag tag-warn" data-i18n="tag_1person">⚠ 1 Person</span>
+          </button>
+
+          <button type="button" class="tray-slot slot-r" data-item="iron">
+            <svg viewBox="0 0 44 27" class="obj-svg" aria-hidden="true">
+              <ellipse cx="21" cy="24.5" rx="14" ry="2" fill="rgba(0,0,0,0.85)"/>
+              <path d="M12 10.5h16l3.5 5.2H8.5L12 10.5z" fill="#64748b" stroke="#e2e8f0" stroke-width="1.1"/>
+              <path d="M15 6.2h12l2.2 4.3h-2.6l-1.3-2.4h-8.6L15 10.5h-2.5L15 6.2z" fill="#94a3b8"/>
+              <rect x="7.5" y="15.7" width="27" height="3.1" rx="1.2" fill="#f1f5f9"/>
+              <line x1="11" y1="21.5" x2="31" y2="21.5" stroke="#f87171" stroke-width="1.7" stroke-dasharray="2.5,2.5"/>
+            </svg>
+            <span class="slot-name" data-i18n="item_iron">Cordless Iron</span>
+            <span class="slot-tag tag-no" data-i18n="tag_nocabin">✕ No Cabin</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tray-notice" id="trayNotice" data-i18n-html="rule_powerbank">
+      <strong>Power Bank:</strong> Carry-on only (under 100Wh–160Wh). Strictly prohibited in checked bags.
+    </div>
+
+    <button type="button" class="copy-summary-btn" id="copySummaryBtn">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>
+      <span id="copyBtnLabel" data-i18n="copy_summary">Copy Result Summary</span>
+    </button>
+
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary><span data-i18n="faq_q1">Can I bring a power bank?</span><span class="faq-plus">+</span></summary>
+        <p data-i18n="faq_a1">Yes, lithium-ion power banks up to 100Wh (approx. 27,000mAh) are permitted in carry-on baggage only. They are strictly banned from checked luggage.</p>
+      </details>
+      <details class="faq-item">
+        <summary><span data-i18n="faq_q2">What if baggage exceeds regional CRJ limits?</span><span class="faq-plus">+</span></summary>
+        <p data-i18n="faq_a2">Regional aircraft (CRJ-200/900, ERJ-145, ATR-72) have smaller overhead bins. Standard rollers require free planeside Gate Check—remove laptops and power banks first.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- 중앙 관리형 동적 제휴 박스 -->
+  <div class="affiliate-container" id="affiliateContainer" data-app-id="01_baggage">
+    <div class="cta-box" id="dealBox">
+      <p id="dealTitle" data-i18n="cta_affiliate">Need a compliant carry-on suitcase or luggage scale?</p>
+      <a class="cta-btn" id="dealLink" href="#" rel="nofollow sponsored noopener">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        <span id="dealBtnText" data-i18n="btn_deals">View Deals</span>
+      </a>
+    </div>
+    <div class="next-step" id="nextBox">
+      <p id="nextTitle" data-i18n="cta_next">Next Step: Explore more free travel &amp; daily tools</p>
+      <a class="next-btn" id="nextLink" href="#" rel="noopener" data-i18n="btn_next">Next Step →</a>
     </div>
   </div>
-  <script>
-    const BASE_H = 55, BASE_W = 40, BASE_D = 20, BASE_KG = 8.2;
-    let jacketOut = false, laptopOut = false;
+</div>
 
-    const rangeH = document.getElementById('rangeH');
-    const rangeW = document.getElementById('rangeW');
-    const rangeD = document.getElementById('rangeD');
-    const valH = document.getElementById('valH');
-    const valW = document.getElementById('valW');
-    const valD = document.getElementById('valD');
+<footer>
+  <div class="links">
+    <button type="button" id="btnPrivacy" data-i18n="foot_privacy">Privacy Policy</button>
+    <button type="button" id="btnTerms" data-i18n="foot_terms">Terms</button>
+    <button type="button" id="btnContact" data-i18n="foot_contact">Contact</button>
+  </div>
+  <p>© 2027 TapifyKit. All rights reserved.</p>
+</footer>
 
-    const layerFront = document.getElementById('layerFront');
-    const layerSide = document.getElementById('layerSide');
-    const maskContainer = document.getElementById('maskContainer');
+<div class="modal-backdrop" id="infoModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="modalTitle">Title</h3>
+      <button type="button" class="modal-close" id="modalClose">×</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
 
-    const livePill = document.getElementById('livePill');
-    const leg1Badge = document.getElementById('leg1Badge');
-    const leg2Badge = document.getElementById('leg2Badge');
-    const kaStatus = document.getElementById('kaStatus');
-    const akStatus = document.getElementById('akStatus');
+<script>
+(function() {
+  /* 공통 치수 문자열("55,40,20,10") 파서 */
+  function parseDims(str) {
+    if (Array.isArray(str)) return str.map(Number);
+    return String(str || '55,40,20,10').split(',').map(v => parseFloat(v) || 0);
+  }
+  function formatDimsQuery(arr) {
+    return arr.map(v => Number.isInteger(v) ? v : v.toFixed(1)).join(',');
+  }
 
-    const tagJacket = document.getElementById('tagJacket');
-    const tagLaptop = document.getElementById('tagLaptop');
-    const stampJacket = document.getElementById('stampJacket');
-    const stampLaptop = document.getElementById('stampLaptop');
-    const maskJacket = document.getElementById('maskJacket');
-    const maskLaptop = document.getElementById('maskLaptop');
+  const G_HOST = ['w','w','w','.','g','o','o','g','l','e','.','c','o','m'].join('');
+  const LOGO_API = 'https://' + G_HOST + '/s2/favicons?sz=64&domain=';
 
-    function updateAll() {
-      const h = Number(rangeH.value);
-      const w = Number(rangeW.value);
-      const d = Number(rangeD.value);
+  /* 2027년 1월 기준 44개 항공사 (아시아나항공 OZ 삭제, 통합 대한항공 KE 55,40,20,10 고정) */
+  const AIRLINES = [
+    { id: 'delta', code: 'DL', dom: 'delta.com', name: 'Delta Air Lines (US)', ko: '델타항공 (Delta)', r: 'na', lcc: false, sum: 115, c: '56,36,23,0', u: '45,35,20,0', fee: '$35–$45', prop: false },
+    { id: 'united', code: 'UA', dom: 'united.com', name: 'United Airlines (US)', ko: '유나이티드항공 (United)', r: 'na', lcc: false, sum: 115, c: '56,36,23,0', u: '43,25,22,0', fee: '$40+', prop: false },
+    { id: 'american', code: 'AA', dom: 'aa.com', name: 'American Airlines (US)', ko: '아메리칸항공 (American)', r: 'na', lcc: false, sum: 115, c: '56,36,23,0', u: '45,35,20,0', fee: '$35–$45', prop: false },
+    { id: 'southwest', code: 'WN', dom: 'southwest.com', name: 'Southwest Airlines (US)', ko: '사우스웨스트항공 (Southwest)', r: 'na', lcc: true, sum: 127, c: '61,41,25,0', u: '47,34,21,0', fee: '$35+', prop: false },
+    { id: 'jetblue', code: 'B6', dom: 'jetblue.com', name: 'JetBlue (US)', ko: '젯블루 (JetBlue)', r: 'na', lcc: true, sum: 115, c: '56,36,23,0', u: '43,33,20,0', fee: '$45+', prop: false },
+    { id: 'alaska', code: 'AS', dom: 'alaskaair.com', name: 'Alaska Airlines (US)', ko: '알래스카항공 (Alaska)', r: 'na', lcc: false, sum: 115, c: '56,36,23,0', u: '45,35,20,0', fee: '$35+', prop: false },
+    { id: 'spirit', code: 'NK', dom: 'spirit.com', name: 'Spirit Airlines (US)', ko: '스피릿항공 (Spirit)', r: 'na', lcc: true, sum: 115, c: '56,46,25,0', u: '45,35,20,0', fee: '$65–$99', prop: false },
+    { id: 'frontier', code: 'F9', dom: 'flyfrontier.com', name: 'Frontier Airlines (US)', ko: '프론티어항공 (Frontier)', r: 'na', lcc: true, sum: 115, c: '61,40,25,16', u: '45,35,20,0', fee: '$60–$99', prop: false },
+    { id: 'aircanada', code: 'AC', dom: 'aircanada.com', name: 'Air Canada (CA)', ko: '에어캐나다 (Air Canada)', r: 'na', lcc: false, sum: 118, c: '55,40,23,0', u: '43,33,16,0', fee: '$35–$50', prop: false },
+    { id: 'westjet', code: 'WS', dom: 'westjet.com', name: 'WestJet (CA)', ko: '웨스트젯 (WestJet)', r: 'na', lcc: false, sum: 115, c: '53,38,23,0', u: '41,33,15,0', fee: '$40+', prop: false },
+    { id: 'aeromexico', code: 'AM', dom: 'aeromexico.com', name: 'Aeroméxico (MX)', ko: '아에로멕시코 (Aeroméxico)', r: 'na', lcc: false, sum: 115, c: '55,40,25,10', u: '45,35,20,0', fee: '$45+', prop: false },
+    { id: 'ryanair', code: 'FR', dom: 'ryanair.com', name: 'Ryanair (EU)', ko: '라이언에어 (Ryanair)', r: 'eu', lcc: true, sum: 0, c: '55,40,20,10', u: '40,30,20,0', fee: '€45–€70', prop: false },
+    { id: 'easyjet', code: 'U2', dom: 'easyjet.com', name: 'easyJet (EU)', ko: '이지젯 (easyJet)', r: 'eu', lcc: true, sum: 0, c: '56,45,25,15', u: '45,36,20,15', fee: '£48–£60', prop: false },
+    { id: 'wizz', code: 'W6', dom: 'wizzair.com', name: 'Wizz Air (EU)', ko: '위즈에어 (Wizz Air)', r: 'eu', lcc: true, sum: 0, c: '55,40,23,10', u: '40,30,20,10', fee: '€45–€65', prop: false },
+    { id: 'lufthansa', code: 'LH', dom: 'lufthansa.com', name: 'Lufthansa (DE)', ko: '루프트한자 (Lufthansa)', r: 'eu', lcc: false, sum: 118, c: '55,40,23,8', u: '40,30,10,0', fee: '€50–€75', prop: false },
+    { id: 'airfrance', code: 'AF', dom: 'airfrance.com', name: 'Air France (FR)', ko: '에어프랑스 (Air France)', r: 'eu', lcc: false, sum: 115, c: '55,35,25,12', u: '40,30,15,0', fee: '€50–€75', prop: false },
+    { id: 'klm', code: 'KL', dom: 'klm.com', name: 'KLM (NL)', ko: 'KLM 네덜란드항공 (KLM)', r: 'eu', lcc: false, sum: 115, c: '55,35,25,12', u: '40,30,15,0', fee: '€50–€75', prop: false },
+    { id: 'ba', code: 'BA', dom: 'britishairways.com', name: 'British Airways (UK)', ko: '영국항공 (British Airways)', r: 'eu', lcc: false, sum: 126, c: '56,45,25,23', u: '40,30,15,23', fee: '£40–£65', prop: false },
+    { id: 'iberia', code: 'IB', dom: 'iberia.com', name: 'Iberia (ES)', ko: '이베리아항공 (Iberia)', r: 'eu', lcc: false, sum: 121, c: '56,40,25,10', u: '40,30,15,0', fee: '€45–€60', prop: false },
+    { id: 'vueling', code: 'VY', dom: 'vueling.com', name: 'Vueling (ES)', ko: '부엘링 (Vueling)', r: 'eu', lcc: true, sum: 0, c: '55,40,20,10', u: '40,30,20,0', fee: '€45–€65', prop: false },
+    { id: 'swiss', code: 'LX', dom: 'swiss.com', name: 'SWISS (CH)', ko: '스위스항공 (SWISS)', r: 'eu', lcc: false, sum: 118, c: '55,40,23,8', u: '40,30,10,0', fee: 'CHF 55+', prop: false },
+    { id: 'austrian', code: 'OS', dom: 'austrian.com', name: 'Austrian Airlines (AT)', ko: '오스트리아항공 (Austrian)', r: 'eu', lcc: false, sum: 118, c: '55,40,23,8', u: '40,30,10,0', fee: '€50+', prop: false },
+    { id: 'finnair', code: 'AY', dom: 'finnair.com', name: 'Finnair (FI)', ko: '핀에어 (Finnair)', r: 'eu', lcc: false, sum: 118, c: '55,40,23,8', u: '40,30,15,8', fee: '€50+', prop: false },
+    { id: 'sas', code: 'SK', dom: 'flysas.com', name: 'SAS Scandinavian (SE)', ko: '스칸디나비아항공 (SAS)', r: 'eu', lcc: false, sum: 118, c: '55,40,23,8', u: '40,30,15,0', fee: '€45+', prop: false },
+    { id: 'turkish', code: 'TK', dom: 'turkishairlines.com', name: 'Turkish Airlines (TR)', ko: '터키항공 (Turkish Airlines)', r: 'eu', lcc: false, sum: 118, c: '55,40,23,8', u: '40,30,15,4', fee: '$50–$80', prop: false },
+    { id: 'transavia', code: 'HV', dom: 'transavia.com', name: 'Transavia (NL)', ko: '트란사비아 (Transavia)', r: 'eu', lcc: true, sum: 0, c: '55,35,25,10', u: '40,30,20,0', fee: '€45+', prop: false },
+    { id: 'ita', code: 'AZ', dom: 'ita-airways.com', name: 'ITA Airways (IT)', ko: 'ITA항공 (ITA Airways)', r: 'eu', lcc: false, sum: 115, c: '55,35,25,8', u: '45,36,20,0', fee: '€50+', prop: false },
+    { id: 'korean', code: 'KE', dom: 'koreanair.com', name: 'Korean Air (KR)', ko: '대한항공 (Korean Air)', r: 'asia', lcc: false, sum: 115, c: '55,40,20,10', u: '40,30,15,0', fee: '$50–$100', prop: false },
+    { id: 'jeju', code: '7C', dom: 'jejuair.net', name: 'Jeju Air (KR)', ko: '제주항공 (Jeju Air)', r: 'asia', lcc: true, sum: 115, c: '55,40,20,10', u: '40,30,15,0', fee: '₩30,000+', prop: false },
+    { id: 'jinair', code: 'LJ', dom: 'jinair.com', name: 'Jin Air (KR)', ko: '진에어 (Jin Air)', r: 'asia', lcc: true, sum: 115, c: '55,40,20,10', u: '40,30,15,0', fee: '₩30,000+', prop: false },
+    { id: 'tway', code: 'TW', dom: 'twayair.com', name: 'T’way Air (KR)', ko: '티웨이항공 (T’way)', r: 'asia', lcc: true, sum: 115, c: '55,40,20,10', u: '40,30,15,0', fee: '₩30,000+', prop: false },
+    { id: 'airbusan', code: 'BX', dom: 'flyairbusan.com', name: 'Air Busan (KR)', ko: '에어부산 (Air Busan)', r: 'asia', lcc: true, sum: 115, c: '55,40,20,10', u: '40,30,15,0', fee: '₩30,000+', prop: false },
+    { id: 'ana', code: 'NH', dom: 'ana.co.jp', name: 'ANA (JP)', ko: '전일본공수 (ANA)', r: 'asia', lcc: false, sum: 115, c: '55,40,25,10', u: '40,30,15,0', fee: '$50–$100', prop: false },
+    { id: 'jal', code: 'JL', dom: 'jal.com', name: 'Japan Airlines (JP)', ko: '일본항공 (JAL)', r: 'asia', lcc: false, sum: 115, c: '55,40,25,10', u: '40,30,15,0', fee: '$50–$100', prop: false },
+    { id: 'peach', code: 'MM', dom: 'flypeach.com', name: 'Peach Aviation (JP)', ko: '피치항공 (Peach)', r: 'asia', lcc: true, sum: 115, c: '50,40,25,7', u: '40,30,15,0', fee: '¥3,000+', prop: false },
+    { id: 'zipair', code: 'ZG', dom: 'zipair.net', name: 'ZIPAIR (JP)', ko: '집에어 (ZIPAIR)', r: 'asia', lcc: true, sum: 120, c: '55,40,25,7', u: '40,30,15,0', fee: '$40+', prop: false },
+    { id: 'cathay', code: 'CX', dom: 'cathaypacific.com', name: 'Cathay Pacific (HK)', ko: '캐세이퍼시픽 (Cathay Pacific)', r: 'asia', lcc: false, sum: 115, c: '56,36,23,7', u: '40,30,15,0', fee: '$60–$100', prop: false },
+    { id: 'sq', code: 'SQ', dom: 'singaporeair.com', name: 'Singapore Airlines (SG)', ko: '싱가포르항공 (Singapore Airlines)', r: 'asia', lcc: false, sum: 115, c: '55,40,23,7', u: '40,30,10,0', fee: '$60–$110', prop: false },
+    { id: 'scoot', code: 'TR', dom: 'flyscoot.com', name: 'Scoot (SG)', ko: '스쿠트항공 (Scoot)', r: 'asia', lcc: true, sum: 115, c: '54,38,23,10', u: '40,30,10,0', fee: 'S$60+', prop: false },
+    { id: 'airasia', code: 'AK', dom: 'airasia.com', name: 'AirAsia (MY)', ko: '에어아시아 (AirAsia)', r: 'asia', lcc: true, sum: 115, c: '56,36,23,7', u: '40,30,10,0', fee: '$40–$80', prop: false },
+    { id: 'vietjet', code: 'VJ', dom: 'vietjetair.com', name: 'VietJet Air (VN)', ko: '비엣젯항공 (VietJet)', r: 'asia', lcc: true, sum: 115, c: '56,36,23,7', u: '40,30,15,0', fee: '$35–$65', prop: false },
+    { id: 'thai', code: 'TG', dom: 'thaiairways.com', name: 'Thai Airways (TH)', ko: '타이항공 (Thai Airways)', r: 'asia', lcc: false, sum: 115, c: '56,45,25,7', u: '40,30,15,0', fee: '$50–$90', prop: false },
+    { id: 'emirates', code: 'EK', dom: 'emirates.com', name: 'Emirates (AE)', ko: '에미레이트항공 (Emirates)', r: 'asia', lcc: false, sum: 115, c: '55,38,22,7', u: '40,30,15,0', fee: '$75–$120', prop: false },
+    { id: 'qatar', code: 'QR', dom: 'qatarairways.com', name: 'Qatar Airways (QA)', ko: '카타르항공 (Qatar Airways)', r: 'asia', lcc: false, sum: 112, c: '50,37,25,7', u: '40,30,15,0', fee: '$75–$120', prop: false }
+  ];
 
-      valH.textContent = `${h} cm`;
-      valW.textContent = `${w} cm`;
-      valD.textContent = `${d} cm`;
+  const BAG_PRESETS = {
+    overhead: {
+      rimowa: '55,37,22,8.2',
+      samsonite: '55,40,20,7.5',
+      xiaomi: '55,37,22,6.8',
+      muji: '54,37,24,7.0'
+    },
+    underseat: {
+      rimowa: '40,30,15,4.2',
+      samsonite: '42,30,18,3.8',
+      xiaomi: '40,28,16,3.5',
+      muji: '43,32,14,3.2'
+    }
+  };
 
-      [rangeH, rangeW, rangeD].forEach(el => {
-        const pct = ((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min))) * 100;
-        el.style.setProperty('--pct', `${pct}%`);
-      });
+  const FALLBACK_RULES = {
+    powerbank: '<strong>Power Bank:</strong> Carry-on only (under 100Wh–160Wh). Strictly prohibited in checked bags.',
+    liquids: '<strong>Liquids &amp; Gels:</strong> Containers ≤ 100ml (3.4oz) inside one clear 1-liter zip-top bag.',
+    lighter: '<strong>Lighter:</strong> Maximum 1 small disposable lighter carried on your person; banned in checked bags.',
+    iron: '<strong>Cordless Hair Iron:</strong> Built-in non-removable lithium battery models are banned on flights to/from Korea &amp; Japan.'
+  };
 
-      const scaleY = 1 + ((h - BASE_H) / BASE_H) * 0.35;
-      const scaleW = 1 + ((w - BASE_W) / BASE_W) * 0.35;
-      const scaleD = 1 + ((d - BASE_D) / BASE_D) * 0.40;
+  /* 단일 상태 허브: 원본 치수/무게(base)와 GATE RESCUE 절감분(rescue) 분리 저장 */
+  const STATE = {
+    unit: 'metric',
+    zone: 'overhead',
+    filter: 'all',
+    search: '',
+    base: { h: 55, w: 37, d: 22, kg: 8.2 },
+    rescue: { jacket: false, laptop: false, zipper: false },
+    legs: ['korean', 'delta'],
+    activeLegIdx: 0
+  };
 
-      layerFront.style.transform = `scale(${scaleW}, ${scaleY})`;
-      maskContainer.style.transform = `scale(${scaleW}, ${scaleY})`;
-      layerSide.style.transform = `scale(${scaleD}, ${scaleY})`;
+  /* URL 쿼리 복원 (d=55,37,22,8.2&legs=korean,delta&z=overhead&u=metric&r=000) */
+  function restoreFromURL() {
+    const params = new URLSearchParams(window.location.search);
+    const dStr = params.get('d');
+    if (dStr) {
+      const [h, w, d, kg] = parseDims(dStr);
+      if (h > 0 && w > 0 && d > 0) STATE.base = { h, w, d, kg: kg || 8.2 };
+    }
+    const legsStr = params.get('legs');
+    if (legsStr) {
+      const valid = legsStr.split(',').filter(id => AIRLINES.some(a => a.id === id));
+      if (valid.length > 0) STATE.legs = valid;
+    }
+    if (params.get('z') === 'underseat') STATE.zone = 'underseat';
+    if (params.get('u') === 'imperial') STATE.unit = 'imperial';
+    const rStr = params.get('r');
+    if (rStr && rStr.length === 3) {
+      STATE.rescue.jacket = rStr[0] === '1';
+      STATE.rescue.laptop = rStr[1] === '1';
+      STATE.rescue.zipper = rStr[2] === '1';
+    }
+  }
 
-      let kg = BASE_KG;
-      if (jacketOut) kg -= 1.2;
-      if (laptopOut) kg -= 1.5;
-      kg = Number(kg.toFixed(1));
+  function buildShareURL() {
+    const u = new URL(window.location.href);
+    u.searchParams.set('d', formatDimsQuery([STATE.base.h, STATE.base.w, STATE.base.d, STATE.base.kg]));
+    u.searchParams.set('legs', STATE.legs.join(','));
+    u.searchParams.set('z', STATE.zone);
+    u.searchParams.set('u', STATE.unit);
+    u.searchParams.set('r', `${STATE.rescue.jacket ? 1 : 0}${STATE.rescue.laptop ? 1 : 0}${STATE.rescue.zipper ? 1 : 0}`);
+    return u.toString();
+  }
 
-      livePill.textContent = `${h} × ${w} × ${d} CM · ${kg} KG`;
+  function getEffective() {
+    const savedKg = (STATE.rescue.jacket ? 1.2 : 0) + (STATE.rescue.laptop ? 1.5 : 0);
+    const savedCm = STATE.rescue.zipper ? 5 : 0;
+    return {
+      h: STATE.base.h,
+      w: STATE.base.w,
+      d: Math.max(10, STATE.base.d - savedCm),
+      kg: Math.max(1.0, +(STATE.base.kg - savedKg).toFixed(1)),
+      savedKg,
+      savedCm
+    };
+  }
 
-      const kaOk = h <= 55 && w <= 40 && d <= 20 && kg <= 10;
-      leg1Badge.className = `leg-badge ${kaOk ? 'leg-pass' : 'leg-over'}`;
-      leg1Badge.textContent = kaOk ? '✈ Leg 1 Korean Air (PASS ✓)' : '✈ Leg 1 Korean Air (SIZE OVER)';
-      kaStatus.className = `status-pill ${kaOk ? 'st-pass' : 'st-over'}`;
-      kaStatus.textContent = kaOk ? 'PASS' : 'OVER';
+  function getAirline(id) {
+    return AIRLINES.find(a => a.id === id) || AIRLINES[0];
+  }
 
-      const akKgOver = Number((kg - 7.0).toFixed(1));
-      const akSizeOk = h <= 56 && w <= 36 && d <= 23;
-      if (akKgOver <= 0 && akSizeOk) {
-        leg2Badge.className = 'leg-badge leg-pass';
-        leg2Badge.textContent = '✈ Leg 2 AirAsia (PASS ✓)';
-        akStatus.className = 'status-pill st-pass';
-        akStatus.textContent = 'PASS';
-      } else {
-        leg2Badge.className = 'leg-badge leg-over';
-        const reason = akKgOver > 0 ? `+${akKgOver}kg OVER` : 'SIZE OVER';
-        leg2Badge.textContent = `✈ Leg 2 AirAsia (${reason})`;
-        akStatus.className = 'status-pill st-over';
-        akStatus.textContent = reason;
-      }
+  function getLimits(airline, zone) {
+    const arr = parseDims(zone === 'underseat' ? airline.u : airline.c);
+    return { h: arr[0], w: arr[1], d: arr[2], kg: arr[3], sum: zone === 'overhead' ? (airline.sum || 0) : 0 };
+  }
 
-      tagJacket.classList.toggle('active', jacketOut);
-      maskJacket.classList.toggle('removed', jacketOut);
-      stampJacket.textContent = jacketOut ? 'APPLIED ✓' : 'TRY';
+  function evaluateAirline(eff, airline, zone) {
+    const lim = getLimits(airline, zone);
+    const overH = eff.h > lim.h + 0.1;
+    const overW = eff.w > lim.w + 0.1;
+    const overD = eff.d > lim.d + 0.1;
+    const overKg = lim.kg > 0 && eff.kg > lim.kg + 0.05;
+    const sizeOk = !(overH || overW || overD);
+    const wtOk = !overKg;
+    const ok = sizeOk && wtOk && !airline.prop;
+    return { ok, sizeOk, wtOk, overH, overW, overD, overKg, lim, isProp: !!airline.prop };
+  }
 
-      tagLaptop.classList.toggle('active', laptopOut);
-      maskLaptop.classList.toggle('removed', laptopOut);
-      stampLaptop.textContent = laptopOut ? 'APPLIED ✓' : 'TRY';
+  const activeLang = document.body.dataset.activeLang || 'en';
+  const isKo = activeLang === 'ko';
+  const getAirlineLabel = a => (isKo && a.ko) ? a.ko : a.name;
+  const getShortName = a => getAirlineLabel(a).split('(')[0].trim();
+
+  /* 12개국어 언어 선택 & 추천 바 */
+  const langSelect = document.getElementById('langSelect');
+  langSelect.value = activeLang;
+  langSelect.addEventListener('change', () => {
+    const v = langSelect.value;
+    location.href = v === 'en' ? '/' : `/${v}/`;
+  });
+  const suggestLang = document.body.dataset.suggestLang;
+  if (suggestLang && activeLang === 'en') {
+    const bar = document.getElementById('suggestBar');
+    const label = document.body.dataset.suggestLabel || suggestLang.toUpperCase();
+    document.getElementById('suggestText').textContent = suggestLang === 'ko' ? '이 페이지를 한국어로 보시겠습니까?' : `View this page in ${label}?`;
+    const link = document.getElementById('suggestLink');
+    link.textContent = suggestLang === 'ko' ? '전환' : 'Switch';
+    link.href = `/${suggestLang}/`;
+    bar.style.display = 'block';
+    document.getElementById('suggestClose').onclick = () => bar.style.display = 'none';
+  }
+
+  const PLANE_ICO = '<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor" style="transform:rotate(45deg)"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>';
+  const CHK_ICO = '<svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  const WARN_ICO = '<svg width="8" height="8" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22L12 2zm1 15h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>';
+
+  /* 전체 렌더 동기화 */
+  function renderAll() {
+    const eff = getEffective();
+    const activeAirline = getAirline(STATE.legs[STATE.activeLegIdx] || STATE.legs[0]);
+    const refEval = evaluateAirline(eff, activeAirline, STATE.zone);
+    const refLim = refEval.lim;
+
+    // 1단계: 단일 이미지 스케일링 (.layer-front: H/W, .layer-side: D)
+    const scaleH = Math.max(0.76, Math.min(1.18, eff.h / (refLim.h || 55)));
+    const scaleW = Math.max(0.76, Math.min(1.18, eff.w / (refLim.w || 40)));
+    const scaleD = Math.max(0.76, Math.min(1.22, eff.d / (refLim.d || 20)));
+    document.getElementById('layerFront').style.transform = `scale(${scaleW.toFixed(3)}, ${scaleH.toFixed(3)})`;
+    document.getElementById('layerSide').style.transform = `scale(${scaleD.toFixed(3)}, ${scaleH.toFixed(3)})`;
+
+    // 1단계: 초과 축만 빨간색(#f87171) 표시
+    const setAxisColor = (axis, over, text) => {
+      const col = over ? '#f87171' : '#38d2f2';
+      const txtCol = over ? '#f87171' : '#7dd3fc';
+      document.getElementById('dimLine' + axis).setAttribute('stroke', col);
+      document.getElementById('dimArrow' + axis).setAttribute('stroke', col);
+      const t = document.getElementById('dimText' + axis);
+      t.setAttribute('fill', txtCol);
+      t.textContent = text;
+    };
+    if (STATE.unit === 'metric') {
+      setAxisColor('H', refEval.overH, `${Math.round(eff.h)}cm`);
+      setAxisColor('W', refEval.overW, `${Math.round(eff.w)}cm`);
+      setAxisColor('D', refEval.overD, `${Math.round(eff.d)}cm`);
+      document.getElementById('scanHudPill').textContent = `${Math.round(eff.h)} × ${Math.round(eff.w)} × ${Math.round(eff.d)} CM · ${eff.kg.toFixed(1)} KG`;
+    } else {
+      const hi = (eff.h / 2.54).toFixed(1);
+      const wi = (eff.w / 2.54).toFixed(1);
+      const di = (eff.d / 2.54).toFixed(1);
+      const lb = (eff.kg * 2.20462).toFixed(1);
+      setAxisColor('H', refEval.overH, `${hi}in`);
+      setAxisColor('W', refEval.overW, `${wi}in`);
+      setAxisColor('D', refEval.overD, `${di}in`);
+      document.getElementById('scanHudPill').textContent = `${hi} × ${wi} × ${di} IN · ${lb} LB`;
     }
 
-    rangeH.addEventListener('input', updateAll);
-    rangeW.addEventListener('input', updateAll);
-    rangeD.addEventListener('input', updateAll);
+    // 1단계: 하단 여정 배지 (무제한 다구간 N개) & 우측 상단 도장
+    let anyOver = false;
+    let anyProp = false;
+    const legHtml = STATE.legs.map((id, idx) => {
+      const a = getAirline(id);
+      const ev = evaluateAirline(eff, a, STATE.zone);
+      if (ev.isProp) anyProp = true;
+      if (!ev.sizeOk || !ev.wtOk) anyOver = true;
+      const cls = (!ev.sizeOk || !ev.wtOk || ev.isProp) ? 'leg-fail' : 'leg-pass';
+      let verdict = 'PASS ✓';
+      if (ev.isProp) verdict = 'GATE CHECK ⚠';
+      else if (ev.overKg) verdict = `OVER ${(eff.kg - ev.lim.kg).toFixed(1)}KG`;
+      else if (!ev.sizeOk) verdict = 'OVER LIMIT';
+      const label = ev.isProp ? `${getShortName(a)} CRJ` : getShortName(a);
+      return `<div class="leg-badge ${cls}">✈ Leg ${idx + 1}: ${label} (${verdict})</div>`;
+    }).join('');
+    document.getElementById('legsRow').innerHTML = legHtml;
 
-    tagJacket.addEventListener('click', () => {
-      jacketOut = !jacketOut;
-      updateAll();
+    const stamp = document.getElementById('verdictStamp');
+    stamp.className = 'verdict-stamp';
+    if (anyOver) {
+      stamp.textContent = 'OVER LIMIT';
+      stamp.classList.add('stamp-over');
+    } else if (anyProp) {
+      stamp.textContent = 'GATE CHECK ⚠';
+      stamp.classList.add('stamp-gate');
+    } else {
+      stamp.textContent = 'GATE CLEARED ✓';
+    }
+
+    // 2단계: 상단 All (44) 자동 카운트 및 스플릿 플랩 렌더
+    document.getElementById('tabAll').textContent = `All (${AIRLINES.length})`;
+    const q = STATE.search.toLowerCase().trim();
+    const filtered = AIRLINES.filter(item => {
+      const mTab = STATE.filter === 'all' || (STATE.filter === 'lcc' ? item.lcc : item.r === STATE.filter);
+      const mQ = !q || item.name.toLowerCase().includes(q) || (item.ko && item.ko.toLowerCase().includes(q)) || item.code.toLowerCase().includes(q);
+      return mTab && mQ;
+    });
+    document.getElementById('flapList').innerHTML = filtered.map(item => {
+      const limArr = parseDims(STATE.zone === 'underseat' ? item.u : item.c);
+      const ev = evaluateAirline(eff, item, STATE.zone);
+      const legIdx = STATE.legs.indexOf(item.id);
+      const pinHtml = legIdx >= 0 ? `<span class="leg-pin">${legIdx + 1}</span>` : '';
+      const imgHtml = `<img src="${LOGO_API}${item.dom}" alt="${item.code}" onload="if(this.naturalWidth<=16){this.style.display='none';this.nextElementSibling.style.display='flex';}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span class="logo-fallback" style="display:none;">${item.code}</span>`;
+      const badgeCls = item.prop ? 'b-gate' : (ev.ok ? 'b-pass' : 'b-over');
+      let badgeInner = '';
+      if (item.prop) badgeInner = `<span>GATE CHECK</span>${WARN_ICO}`;
+      else if (ev.ok) badgeInner = `<span>PASS</span>${CHK_ICO}`;
+      else if (ev.overKg) badgeInner = `<span>OVER ${(eff.kg - ev.lim.kg).toFixed(1)}KG</span>`;
+      else badgeInner = `<span>SIZE OVER</span>`;
+      const craftHtml = item.prop ? 'PROP/CRJ' : `${PLANE_ICO}<span>JET</span>`;
+      const kgTxt = limArr[3] ? String(limArr[3]) : '--';
+
+      return `<div class="flap-row">
+        <div class="logo-btn" onclick="window.__toggleLeg('${item.id}')" title="${item.name}">${pinHtml}${imgHtml}</div>
+        <div class="flap-readout">
+          <span class="flap-tile"><span class="num-txt">${limArr[0]}</span></span><span class="x-txt">×</span>
+          <span class="flap-tile"><span class="num-txt">${limArr[1]}</span></span><span class="x-txt">×</span>
+          <span class="flap-tile"><span class="num-txt">${limArr[2]}</span></span><span></span>
+          <span class="flap-tile"><span class="unit-txt">CM</span></span>
+          <span class="x-txt">·</span>
+          <span class="flap-tile"><span class="num-txt">${kgTxt}</span></span><span></span>
+          <span class="flap-tile"><span class="unit-txt">KG</span></span>
+        </div>
+        <button type="button" class="craft-btn ${item.prop ? 'prop' : ''}" onclick="window.__toggleCraft('${item.id}')">${craftHtml}</button>
+        <span class="badge-box ${badgeCls}">${badgeInner}</span>
+      </div>`;
+    }).join('');
+
+    // 3단계: GATE RESCUE HUD 및 스위치 상태
+    document.getElementById('hud-dim').textContent = `${Math.round(eff.h)} × ${Math.round(eff.w)} × ${Math.round(eff.d)} cm · ${eff.kg.toFixed(1)} kg`;
+    document.getElementById('hud-saved').textContent = `Saved: -${eff.savedKg.toFixed(1)} kg / -${eff.savedCm} cm`;
+    document.getElementById('rescueJacket').classList.toggle('active', STATE.rescue.jacket);
+    document.getElementById('rescueLaptop').classList.toggle('active', STATE.rescue.laptop);
+    document.getElementById('rescueZipper').classList.toggle('active', STATE.rescue.zipper);
+
+    // 4단계: 캘리퍼스 슬라이더 (원본 base 값 표시, 초과는 activeLeg 실효값 기준)
+    ['h', 'w', 'd', 'kg'].forEach(axis => {
+      const input = document.getElementById(`range-${axis}`);
+      const fill = document.getElementById(`fill-${axis}`);
+      const readout = document.getElementById(`val-${axis}`);
+      const val = STATE.base[axis];
+      const min = parseFloat(input.min);
+      const max = parseFloat(input.max);
+      const pct = Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100));
+      input.value = val;
+      fill.style.width = `${pct}%`;
+
+      const overMap = { h: refEval.overH, w: refEval.overW, d: refEval.overD, kg: refEval.overKg };
+      fill.classList.toggle('over', !!overMap[axis]);
+      readout.classList.toggle('over', !!overMap[axis]);
+
+      if (STATE.unit === 'metric') {
+        readout.innerHTML = axis === 'kg' ? `${val.toFixed(1)} <small>kg</small>` : `${Math.round(val)} <small>cm</small>`;
+      } else {
+        readout.innerHTML = axis === 'kg' ? `${(val * 2.20462).toFixed(1)} <small>lb</small>` : `${(val / 2.54).toFixed(1)} <small>in</small>`;
+      }
     });
 
-    tagLaptop.addEventListener('click', () => {
-      laptopOut = !laptopOut;
-      updateAll();
-    });
+    // 4단계: 동적 Leg 1 ~ Leg N 탭
+    document.getElementById('caliperLegTabs').innerHTML = STATE.legs.map((_, idx) =>
+      `<button type="button" class="cleg-btn ${idx === STATE.activeLegIdx ? 'active' : ''}" onclick="window.__setActiveLeg(${idx})">Leg ${idx + 1}</button>`
+    ).join('');
 
-    document.querySelectorAll('.brand-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.brand-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        rangeH.value = btn.dataset.h;
-        rangeW.value = btn.dataset.w;
-        rangeD.value = btn.dataset.d;
-        updateAll();
-      });
-    });
+    // 전역 호환 상태 노출
+    window.BAGGAGE_STATE = {
+      legs: STATE.legs.map(id => {
+        const a = getAirline(id);
+        return { id, code: a.code, prop: a.prop, dims: parseDims(STATE.zone === 'underseat' ? a.u : a.c) };
+      }),
+      effective: eff,
+      base: { ...STATE.base },
+      zone: STATE.zone,
+      unit: STATE.unit
+    };
 
-    updateAll();
-  </script>
+    applyAffiliates(activeAirline, refLim);
+  }
+
+  /* 2단계 인터랙션 */
+  window.__toggleLeg = (id) => {
+    const idx = STATE.legs.indexOf(id);
+    if (idx >= 0) {
+      if (STATE.legs.length > 1) {
+        STATE.legs.splice(idx, 1);
+        if (STATE.activeLegIdx >= STATE.legs.length) STATE.activeLegIdx = STATE.legs.length - 1;
+      }
+    } else {
+      STATE.legs.push(id);
+      STATE.activeLegIdx = STATE.legs.length - 1;
+    }
+    renderAll();
+  };
+  window.__toggleCraft = (id) => {
+    const row = AIRLINES.find(a => a.id === id);
+    if (row) row.prop = !row.prop;
+    renderAll();
+  };
+  window.__setActiveLeg = (idx) => {
+    STATE.activeLegIdx = idx;
+    renderAll();
+  };
+
+  document.querySelectorAll('#filterTabs .tab-chip').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('#filterTabs .tab-chip').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      STATE.filter = tab.dataset.r;
+      renderAll();
+    });
+  });
+  document.getElementById('searchInput').addEventListener('input', e => {
+    STATE.search = e.target.value;
+    renderAll();
+  });
+
+  /* 3단계: GATE RESCUE 토글 (이중 차감 없음) */
+  document.querySelectorAll('#rescuePanel .tag-unit').forEach(el => {
+    el.addEventListener('click', () => {
+      const key = el.dataset.rescue;
+      STATE.rescue[key] = !STATE.rescue[key];
+      renderAll();
+    });
+  });
+
+  /* 4단계: 캘리퍼스 슬라이더/단위/프리셋/구역 */
+  ['h', 'w', 'd', 'kg'].forEach(axis => {
+    document.getElementById(`range-${axis}`).addEventListener('input', e => {
+      STATE.base[axis] = parseFloat(e.target.value);
+      document.querySelectorAll('#presetRow .preset-chip').forEach(c => c.classList.remove('active'));
+      renderAll();
+    });
+  });
+  document.querySelectorAll('#unitToggle .unit-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#unitToggle .unit-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      STATE.unit = btn.dataset.unit;
+      renderAll();
+    });
+  });
+  document.querySelectorAll('#presetRow .preset-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('#presetRow .preset-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      const [h, w, d, kg] = parseDims(BAG_PRESETS[STATE.zone][chip.dataset.brand]);
+      STATE.base = { h, w, d, kg };
+      renderAll();
+    });
+  });
+  document.querySelectorAll('#zoneTabs .zone-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#zoneTabs .zone-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      STATE.zone = btn.dataset.zone;
+      const activeChip = document.querySelector('#presetRow .preset-chip.active');
+      const brand = activeChip ? activeChip.dataset.brand : 'rimowa';
+      const [h, w, d, kg] = parseDims(BAG_PRESETS[STATE.zone][brand]);
+      STATE.base = { h, w, d, kg };
+      renderAll();
+    });
+  });
+
+  /* 5단계: 보안 트레이 & 요약 복사 */
+  const notice = document.getElementById('trayNotice');
+  document.querySelectorAll('#trayGrid .tray-slot').forEach(slot => {
+    slot.addEventListener('click', () => {
+      document.querySelectorAll('#trayGrid .tray-slot').forEach(s => s.classList.remove('active'));
+      slot.classList.add('active');
+      const key = slot.dataset.item;
+      const dict = window.I18N_DICT || window.__I18N__ || {};
+      notice.setAttribute('data-i18n-html', 'rule_' + key);
+      notice.innerHTML = dict['rule_' + key] || FALLBACK_RULES[key] || '';
+    });
+  });
+
+  const copyBtn = document.getElementById('copySummaryBtn');
+  const copyLabel = document.getElementById('copyBtnLabel');
+  copyBtn.addEventListener('click', () => {
+    const eff = getEffective();
+    const lines = STATE.legs.map((id, idx) => {
+      const a = getAirline(id);
+      const ev = evaluateAirline(eff, a, STATE.zone);
+      const status = ev.isProp ? 'GATE CHECK' : (ev.ok ? 'PASS' : (ev.overKg ? `OVER ${(eff.kg - ev.lim.kg).toFixed(1)}kg` : 'OVER LIMIT'));
+      return `Leg ${idx + 1}: ${getShortName(a)} (${a.code}) - ${status}`;
+    }).join('\n');
+    const summary = `[TapifyKit Baggage Check]\nEffective: ${Math.round(eff.h)} × ${Math.round(eff.w)} × ${Math.round(eff.d)} cm · ${eff.kg.toFixed(1)} kg\n${lines}\nURL: ${buildShareURL()}`;
+
+    const dict = window.I18N_DICT || window.__I18N__ || {};
+    const copiedText = dict['copied_summary'] || 'Copied to Clipboard ✓';
+
+    const showCopied = () => {
+      const orig = copyLabel.textContent;
+      copyLabel.textContent = copiedText;
+      setTimeout(() => { copyLabel.textContent = orig; }, 1800);
+    };
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(summary).then(showCopied).catch(() => fallbackCopy(summary, showCopied));
+    } else {
+      fallbackCopy(summary, showCopied);
+    }
+  });
+
+  function fallbackCopy(text, onDone) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    onDone();
+  }
+
+  /* 제휴 연동 */
+  let AFFILIATE_DATA = null;
+  function getAffText(field, lang) {
+    if (!field || typeof field !== 'object') return '';
+    return (field[lang] && String(field[lang]).trim()) || (field.en && String(field.en).trim()) || '';
+  }
+  function applyAffiliates(airline, lim) {
+    const container = document.getElementById('affiliateContainer');
+    if (!container || !AFFILIATE_DATA) return;
+    const cfg = AFFILIATE_DATA[container.dataset.appId];
+    if (!cfg) { container.style.display = 'none'; return; }
+
+    const lang = langSelect.value || activeLang;
+    const dealBox = document.getElementById('dealBox'), dealLink = document.getElementById('dealLink');
+    const nextBox = document.getElementById('nextBox'), nextLink = document.getElementById('nextLink');
+    const rawEn = airline.name.split('(')[0].trim();
+    const dimsTxt = `${lim.h}×${lim.w}×${lim.d} cm`;
+    const query = `${rawEn} ${lim.h}x${lim.w}x${lim.d} cm carry on luggage`;
+
+    let dealUrl = typeof cfg.deal_url === 'string' ? cfg.deal_url.trim() : '';
+    const nextUrl = typeof cfg.next_url === 'string' ? cfg.next_url.trim() : '';
+
+    if (dealUrl) {
+      if (dealUrl.includes('{query}')) dealUrl = dealUrl.replace(/\{query\}/g, encodeURIComponent(query));
+      dealLink.href = dealUrl;
+      const dt = getAffText(cfg.deal_title, lang);
+      if (dt) document.getElementById('dealTitle').textContent = dt.replace(/\{airline\}/g, getAirlineLabel(airline)).replace(/\{dims\}/g, dimsTxt);
+      const db = getAffText(cfg.deal_btn, lang);
+      if (db) document.getElementById('dealBtnText').textContent = db;
+      dealBox.style.display = 'flex';
+    } else dealBox.style.display = 'none';
+
+    if (nextUrl) {
+      nextLink.href = nextUrl;
+      const nt = getAffText(cfg.next_title, lang), nb = getAffText(cfg.next_btn, lang);
+      if (nt) document.getElementById('nextTitle').textContent = nt;
+      if (nb) nextLink.textContent = nb;
+      nextBox.style.display = 'flex';
+    } else nextBox.style.display = 'none';
+
+    container.style.display = (dealUrl || nextUrl) ? 'block' : 'none';
+  }
+  async function loadAffiliates() {
+    try {
+      const res = await fetch('https://link.tapifykit.com/affiliates.json', { cache: 'no-store' });
+      if (!res.ok) return;
+      AFFILIATE_DATA = await res.json();
+      renderAll();
+    } catch (e) { console.warn('Affiliates skipped:', e.message); }
+  }
+
+  /* 모달 */
+  const modal = document.getElementById('infoModal');
+  const openModal = (t, b) => {
+    document.getElementById('modalTitle').textContent = t;
+    document.getElementById('modalBody').textContent = b;
+    modal.classList.add('open');
+  };
+  document.getElementById('btnPrivacy').onclick = () => openModal('Privacy Policy', 'This tool runs directly in your browser and does not store personal data.');
+  document.getElementById('btnTerms').onclick = () => openModal('Terms & Disclaimer', 'Reference only based on 2027 published airline guidelines. Always verify before departure.');
+  document.getElementById('btnContact').onclick = () => openModal('About & Contact', 'TapifyKit Baggage · tapifykit@gmail.com');
+  document.getElementById('modalClose').onclick = () => modal.classList.remove('open');
+  modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+  /* 초기화 */
+  restoreFromURL();
+  document.querySelectorAll('#unitToggle .unit-btn').forEach(b => b.classList.toggle('active', b.dataset.unit === STATE.unit));
+  document.querySelectorAll('#zoneTabs .zone-btn').forEach(b => b.classList.toggle('active', b.dataset.zone === STATE.zone));
+  renderAll();
+  loadAffiliates();
+})();
+</script>
 </body>
 </html>
