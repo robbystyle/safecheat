@@ -77,7 +77,7 @@
     background: linear-gradient(180deg, #1b242e 0%, #11171d 100%);
     border: 1px solid #2e3b48;
     border-radius: 24px;
-    overflow: hidden;
+    overflow-x: clip;
     display: flex;
     flex-direction: column;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
@@ -95,6 +95,7 @@
     position: sticky;
     top: 0;
     z-index: 60;
+    border-radius: 24px 24px 0 0;
   }
   .brand-logo {
     display: flex;
@@ -119,16 +120,20 @@
   }
   .lang-select:focus { border-color: var(--cyan); }
 
-  /* 1단계: X-Ray 캐리어 뷰포트 */
+  /* 1단계: X-Ray 캐리어 뷰포트 (헤더 하단 고정 + 스크롤 축소) */
   .scanner-section {
     padding: 10px 10px 12px;
     background: linear-gradient(180deg, #161f28 0%, #11171e 100%);
     border-bottom: 1px solid #2b3744;
+    position: sticky;
+    top: 48px;
+    z-index: 50;
   }
   .viewport-box {
     position: relative;
     height: 274px;
     width: 100%;
+    direction: ltr;
     background: radial-gradient(circle at 50% 48%, #132838 0%, #08121a 68%, #0d151d 100%);
     border: 1px solid #2f3f4f;
     border-radius: 18px;
@@ -139,6 +144,11 @@
     justify-content: space-between;
     padding: 10px 10px 12px;
     box-shadow: inset 0 2px 18px rgba(0, 0, 0, 0.9);
+    transition: height 0.24s ease, padding 0.24s ease;
+  }
+  .scanner-section.is-compact .viewport-box {
+    height: 168px;
+    padding: 6px 10px 8px;
   }
   .hud-svg {
     position: absolute;
@@ -202,6 +212,12 @@
     filter: drop-shadow(0 0 10px rgba(56, 210, 242, 0.22));
     -webkit-mask-image: radial-gradient(ellipse 72% 76% at 50% 50%, #000 62%, transparent 96%);
     mask-image: radial-gradient(ellipse 72% 76% at 50% 50%, #000 62%, transparent 96%);
+    transition: transform 0.24s ease, height 0.24s ease;
+  }
+  .scanner-section.is-compact .luggage-stage {
+    height: 122px;
+    transform: scale(0.76);
+    transform-origin: center top;
   }
   .luggage-wrapper { position: relative; width: 100%; height: 100%; }
   .luggage-layer {
@@ -212,10 +228,11 @@
     object-fit: contain;
     pointer-events: none;
     mix-blend-mode: lighten;
+    filter: brightness(0.92) contrast(1.18);
     transition: transform 0.22s ease;
   }
   .layer-front { clip-path: polygon(0% 0%, 60% 0%, 60% 100%, 0% 100%); transform-origin: 60% 55%; }
-  .layer-side { clip-path: polygon(60% 0%, 100% 0%, 100% 80%, 76% 80%, 76% 100%, 60% 100%); transform-origin: 60% 55%; }
+  .layer-side { clip-path: polygon(60% 0%, 100% 0%, 100% 76%, 80% 88%, 68% 100%, 60% 100%); transform-origin: 60% 55%; }
   .hud-pill {
     z-index: 12;
     background: linear-gradient(180deg, #1b3244 0%, #0e1b26 100%);
@@ -250,6 +267,12 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    cursor: pointer;
+    transition: box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+  .leg-badge.is-focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 0 1px rgba(56, 210, 242, 0.65), 0 0 10px rgba(56, 210, 242, 0.35);
   }
   .leg-pass {
     background: linear-gradient(180deg, rgba(16, 185, 129, 0.2), rgba(6, 78, 59, 0.35));
@@ -261,6 +284,25 @@
     border-color: #ef4444;
     color: #fca5a5;
   }
+  .leg-empty {
+    background: rgba(30, 41, 59, 0.65);
+    border-color: rgba(148, 163, 184, 0.45);
+    color: #cbd5e1;
+    cursor: default;
+  }
+  .prop-alert-bar {
+    display: none;
+    margin-top: 7px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: rgba(120, 53, 15, 0.35);
+    border: 1px solid rgba(234, 179, 8, 0.55);
+    color: #fde68a;
+    font-size: 10.5px;
+    line-height: 1.4;
+    font-weight: 600;
+  }
+  .prop-alert-bar.show { display: block; }
 
   /* 2단계: 기계식 스플릿 플랩 전광판 */
   .stage2-wrap { padding: 10px 10px 4px; }
@@ -496,14 +538,16 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 6px;
     background: #0d1218;
     border: 1px solid #222d39;
     border-radius: 8px;
     padding: 8px 11px;
     margin-bottom: 13px;
-    font-size: 11.5px;
+    font-size: 10.5px;
     color: #8fa3b8;
   }
+  .sim-hud span, .sim-hud strong { white-space: nowrap; }
   .sim-hud strong { color: #5ce1a6; font-variant-numeric: tabular-nums; }
   .rescue-header { margin-bottom: 10px; padding-left: 2px; }
   .rescue-title { font-size: 13.5px; font-weight: 700; color: #eef4fa; letter-spacing: -0.2px; }
@@ -662,7 +706,7 @@
     background: linear-gradient(180deg, #3f5062 0%, #293544 100%);
     box-shadow: 0 0 8px rgba(86, 220, 227, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   }
-  .caliper-axes { display: flex; flex-direction: column; gap: 12px; }
+  .caliper-axes { display: flex; flex-direction: column; gap: 12px; direction: ltr; }
   .axis-row { display: grid; grid-template-columns: 56px 1fr 76px; align-items: center; gap: 10px; }
   .axis-row[data-axis="kg"] { grid-template-columns: 56px 1fr 22px 76px; gap: 8px; }
   .axis-label { font-size: 11px; font-weight: 700; letter-spacing: 0.05em; color: #a3b3c6; }
@@ -744,6 +788,7 @@
   .conveyor-viewport {
     position: relative;
     height: 216px;
+    direction: ltr;
     border-radius: 10px;
     overflow: hidden;
     border: 1px solid #232d39;
@@ -938,8 +983,8 @@
     </select>
   </header>
 
-  <!-- 1단계: X-Ray 캐리어 뷰포트 -->
-  <section class="scanner-section">
+  <!-- 1단계: X-Ray 캐리어 뷰포트 (상단 고정 + 스크롤 축소) -->
+  <section class="scanner-section" id="scannerSection">
     <div class="viewport-box">
       <div class="scan-laser"></div>
       <div class="verdict-stamp" id="verdictStamp">GATE CLEARED ✓</div>
@@ -981,6 +1026,9 @@
 
     <!-- 다구간 여정 배지 (동적 N구간) -->
     <div class="legs-row" id="legsRow"></div>
+
+    <!-- PROP/CRJ 조건부 상세 이유 안내 바 -->
+    <div class="prop-alert-bar" id="propAlertBar" data-i18n="prop_gate_check_reason">⚠ Small regional aircraft (CRJ, ERJ, ATR) have narrow overhead bins. Standard carry-on rollers require free planeside Gate Check—remove power banks, laptops, and valuables first.</div>
   </section>
 
   <!-- 2단계: 기계식 스플릿 플랩 전광판 -->
@@ -1001,7 +1049,7 @@
         </div>
         <div class="search-box">
           <span class="search-ico">🔍</span>
-          <input type="text" class="search-input" id="searchInput" placeholder="" />
+          <input type="text" class="search-input" id="searchInput" placeholder="Search..." data-i18n-placeholder="search_placeholder" />
         </div>
       </div>
       <div class="board-well"><div class="flap-list" id="flapList"></div></div>
@@ -1514,6 +1562,8 @@
     { id: 'qatar', code: 'QR', dom: 'qatarairways.com', name: 'Qatar Airways (QA)', ko: '카타르항공 (Qatar Airways)', r: 'asia', lcc: false, sum: 112, c: '50,37,25,7', u: '40,30,15,0', fee: '$75–$120', prop: false }
   ];
 
+  const DEFAULT_REF_AIRLINE = { id: 'default', code: 'STD', name: 'Standard (55×40×20)', ko: '표준 (55×40×20)', lcc: false, sum: 115, c: '55,40,20,10', u: '40,30,15,0', prop: false };
+
   const BAG_PRESETS = {
     overhead: {
       rimowa: '55,37,22,8.2',
@@ -1548,7 +1598,7 @@
     activeLegIdx: 0
   };
 
-  /* URL 쿼리 복원 (d=55,37,22,8.2&legs=korean,delta&z=overhead&u=metric&r=000) */
+  /* URL 쿼리 복원 (d=55,37,22,8.2&legs=korean,delta&z=overhead&u=metric&r=000&p=delta) */
   function restoreFromURL() {
     const params = new URLSearchParams(window.location.search);
     const dStr = params.get('d');
@@ -1557,9 +1607,9 @@
       if (h > 0 && w > 0 && d > 0) STATE.base = { h, w, d, kg: kg || 8.2 };
     }
     const legsStr = params.get('legs');
-    if (legsStr) {
+    if (legsStr !== null) {
       const valid = legsStr.split(',').filter(id => AIRLINES.some(a => a.id === id));
-      if (valid.length > 0) STATE.legs = valid;
+      STATE.legs = valid;
     }
     if (params.get('z') === 'underseat') STATE.zone = 'underseat';
     if (params.get('u') === 'imperial') STATE.unit = 'imperial';
@@ -1568,6 +1618,11 @@
       STATE.rescue.jacket = rStr[0] === '1';
       STATE.rescue.laptop = rStr[1] === '1';
       STATE.rescue.zipper = rStr[2] === '1';
+    }
+    const pStr = params.get('p');
+    if (pStr) {
+      const propSet = new Set(pStr.split(',').map(s => s.trim()).filter(Boolean));
+      AIRLINES.forEach(a => { a.prop = propSet.has(a.id); });
     }
   }
 
@@ -1578,6 +1633,9 @@
     u.searchParams.set('z', STATE.zone);
     u.searchParams.set('u', STATE.unit);
     u.searchParams.set('r', `${STATE.rescue.jacket ? 1 : 0}${STATE.rescue.laptop ? 1 : 0}${STATE.rescue.zipper ? 1 : 0}`);
+    const propIds = AIRLINES.filter(a => a.prop).map(a => a.id);
+    if (propIds.length > 0) u.searchParams.set('p', propIds.join(','));
+    else u.searchParams.delete('p');
     return u.toString();
   }
 
@@ -1595,7 +1653,7 @@
   }
 
   function getAirline(id) {
-    return AIRLINES.find(a => a.id === id) || AIRLINES[0];
+    return AIRLINES.find(a => a.id === id) || DEFAULT_REF_AIRLINE;
   }
 
   function getLimits(airline, zone) {
@@ -1603,16 +1661,19 @@
     return { h: arr[0], w: arr[1], d: arr[2], kg: arr[3], sum: zone === 'overhead' ? (airline.sum || 0) : 0 };
   }
 
+  /* 비-LCC 3변 합(sum) 예외 허용 판정 포함 */
   function evaluateAirline(eff, airline, zone) {
     const lim = getLimits(airline, zone);
     const overH = eff.h > lim.h + 0.1;
     const overW = eff.w > lim.w + 0.1;
     const overD = eff.d > lim.d + 0.1;
     const overKg = lim.kg > 0 && eff.kg > lim.kg + 0.05;
-    const sizeOk = !(overH || overW || overD);
+    const linearSum = eff.h + eff.w + eff.d;
+    const sumOk = !airline.lcc && lim.sum > 0 && linearSum <= lim.sum + 0.5;
+    const sizeOk = !(overH || overW || overD) || sumOk;
     const wtOk = !overKg;
     const ok = sizeOk && wtOk && !airline.prop;
-    return { ok, sizeOk, wtOk, overH, overW, overD, overKg, lim, isProp: !!airline.prop };
+    return { ok, sizeOk, wtOk, overH, overW, overD, overKg, sumOk, lim, isProp: !!airline.prop };
   }
 
   const activeLang = document.body.dataset.activeLang || 'en';
@@ -1646,7 +1707,8 @@
   /* 전체 렌더 동기화 */
   function renderAll() {
     const eff = getEffective();
-    const activeAirline = getAirline(STATE.legs[STATE.activeLegIdx] || STATE.legs[0]);
+    const hasLegs = STATE.legs.length > 0;
+    const activeAirline = hasLegs ? getAirline(STATE.legs[STATE.activeLegIdx] || STATE.legs[0]) : DEFAULT_REF_AIRLINE;
     const refEval = evaluateAirline(eff, activeAirline, STATE.zone);
     const refLim = refEval.lim;
 
@@ -1683,23 +1745,32 @@
       document.getElementById('scanHudPill').textContent = `${hi} × ${wi} × ${di} IN · ${lb} LB`;
     }
 
-    // 1단계: 하단 여정 배지 (무제한 다구간 N개) & 우측 상단 도장
+    // 1단계: 하단 여정 배지 (무제한 다구간 N개 / 빈 상태 안내) & 우측 상단 도장
     let anyOver = false;
     let anyProp = false;
-    const legHtml = STATE.legs.map((id, idx) => {
-      const a = getAirline(id);
-      const ev = evaluateAirline(eff, a, STATE.zone);
-      if (ev.isProp) anyProp = true;
-      if (!ev.sizeOk || !ev.wtOk) anyOver = true;
-      const cls = (!ev.sizeOk || !ev.wtOk || ev.isProp) ? 'leg-fail' : 'leg-pass';
-      let verdict = 'PASS ✓';
-      if (ev.isProp) verdict = 'GATE CHECK ⚠';
-      else if (ev.overKg) verdict = `OVER ${(eff.kg - ev.lim.kg).toFixed(1)}KG`;
-      else if (!ev.sizeOk) verdict = 'OVER LIMIT';
-      const label = ev.isProp ? `${getShortName(a)} CRJ` : getShortName(a);
-      return `<div class="leg-badge ${cls}">✈ Leg ${idx + 1}: ${label} (${verdict})</div>`;
-    }).join('');
-    document.getElementById('legsRow').innerHTML = legHtml;
+    if (!hasLegs) {
+      document.getElementById('legsRow').innerHTML = `<div class="leg-badge leg-empty">Tap an airline logo below to add a flight leg</div>`;
+      anyOver = !refEval.sizeOk || !refEval.wtOk;
+    } else {
+      const legHtml = STATE.legs.map((id, idx) => {
+        const a = getAirline(id);
+        const ev = evaluateAirline(eff, a, STATE.zone);
+        if (ev.isProp) anyProp = true;
+        if (!ev.sizeOk || !ev.wtOk) anyOver = true;
+        const cls = (!ev.sizeOk || !ev.wtOk || ev.isProp) ? 'leg-fail' : 'leg-pass';
+        const focusCls = idx === STATE.activeLegIdx ? ' is-focus' : '';
+        let verdict = 'PASS ✓';
+        if (ev.isProp) verdict = 'GATE CHECK ⚠';
+        else if (ev.overKg) verdict = `OVER ${(eff.kg - ev.lim.kg).toFixed(1)}KG`;
+        else if (!ev.sizeOk) verdict = 'OVER LIMIT';
+        const label = ev.isProp ? `${getShortName(a)} CRJ` : getShortName(a);
+        return `<div class="leg-badge ${cls}${focusCls}" onclick="window.__setActiveLeg(${idx})">✈ Leg ${idx + 1}: ${label} (${verdict})</div>`;
+      }).join('');
+      document.getElementById('legsRow').innerHTML = legHtml;
+    }
+
+    // 1단계: PROP/CRJ 조건부 안내 바 토글
+    document.getElementById('propAlertBar').classList.toggle('show', anyProp);
 
     const stamp = document.getElementById('verdictStamp');
     stamp.className = 'verdict-stamp';
@@ -1713,14 +1784,22 @@
       stamp.textContent = 'GATE CLEARED ✓';
     }
 
-    // 2단계: 상단 All (44) 자동 카운트 및 스플릿 플랩 렌더
+    // 2단계: 상단 All (44) 자동 카운트 + 선택 항공사 최상단 자동 정렬
     document.getElementById('tabAll').textContent = `All (${AIRLINES.length})`;
     const q = STATE.search.toLowerCase().trim();
     const filtered = AIRLINES.filter(item => {
       const mTab = STATE.filter === 'all' || (STATE.filter === 'lcc' ? item.lcc : item.r === STATE.filter);
       const mQ = !q || item.name.toLowerCase().includes(q) || (item.ko && item.ko.toLowerCase().includes(q)) || item.code.toLowerCase().includes(q);
       return mTab && mQ;
+    }).sort((a, b) => {
+      const ia = STATE.legs.indexOf(a.id);
+      const ib = STATE.legs.indexOf(b.id);
+      if (ia >= 0 && ib >= 0) return ia - ib;
+      if (ia >= 0) return -1;
+      if (ib >= 0) return 1;
+      return 0;
     });
+
     document.getElementById('flapList').innerHTML = filtered.map(item => {
       const limArr = parseDims(STATE.zone === 'underseat' ? item.u : item.c);
       const ev = evaluateAirline(eff, item, STATE.zone);
@@ -1782,10 +1861,11 @@
       }
     });
 
-    // 4단계: 동적 Leg 1 ~ Leg N 탭
-    document.getElementById('caliperLegTabs').innerHTML = STATE.legs.map((_, idx) =>
-      `<button type="button" class="cleg-btn ${idx === STATE.activeLegIdx ? 'active' : ''}" onclick="window.__setActiveLeg(${idx})">Leg ${idx + 1}</button>`
-    ).join('');
+    // 4단계: 동적 Leg 1 · KE ~ Leg N 탭
+    document.getElementById('caliperLegTabs').innerHTML = STATE.legs.map((id, idx) => {
+      const a = getAirline(id);
+      return `<button type="button" class="cleg-btn ${idx === STATE.activeLegIdx ? 'active' : ''}" onclick="window.__setActiveLeg(${idx})">Leg ${idx + 1} · ${a.code}</button>`;
+    }).join('');
 
     // 전역 호환 상태 노출
     window.BAGGAGE_STATE = {
@@ -1802,14 +1882,13 @@
     applyAffiliates(activeAirline, refLim);
   }
 
-  /* 2단계 인터랙션 */
+  /* 2단계 인터랙션: 마지막 1개 항공사도 해제 허용 */
   window.__toggleLeg = (id) => {
     const idx = STATE.legs.indexOf(id);
     if (idx >= 0) {
-      if (STATE.legs.length > 1) {
-        STATE.legs.splice(idx, 1);
-        if (STATE.activeLegIdx >= STATE.legs.length) STATE.activeLegIdx = STATE.legs.length - 1;
-      }
+      STATE.legs.splice(idx, 1);
+      if (STATE.legs.length === 0) STATE.activeLegIdx = 0;
+      else if (STATE.activeLegIdx >= STATE.legs.length) STATE.activeLegIdx = STATE.legs.length - 1;
     } else {
       STATE.legs.push(id);
       STATE.activeLegIdx = STATE.legs.length - 1;
@@ -1903,12 +1982,14 @@
   const copyLabel = document.getElementById('copyBtnLabel');
   copyBtn.addEventListener('click', () => {
     const eff = getEffective();
-    const lines = STATE.legs.map((id, idx) => {
-      const a = getAirline(id);
-      const ev = evaluateAirline(eff, a, STATE.zone);
-      const status = ev.isProp ? 'GATE CHECK' : (ev.ok ? 'PASS' : (ev.overKg ? `OVER ${(eff.kg - ev.lim.kg).toFixed(1)}kg` : 'OVER LIMIT'));
-      return `Leg ${idx + 1}: ${getShortName(a)} (${a.code}) - ${status}`;
-    }).join('\n');
+    const lines = STATE.legs.length
+      ? STATE.legs.map((id, idx) => {
+          const a = getAirline(id);
+          const ev = evaluateAirline(eff, a, STATE.zone);
+          const status = ev.isProp ? 'GATE CHECK' : (ev.ok ? 'PASS' : (ev.overKg ? `OVER ${(eff.kg - ev.lim.kg).toFixed(1)}kg` : 'OVER LIMIT'));
+          return `Leg ${idx + 1}: ${getShortName(a)} (${a.code}) - ${status}`;
+        }).join('\n')
+      : 'No airline legs selected';
     const summary = `[TapifyKit Baggage Check]\nEffective: ${Math.round(eff.h)} × ${Math.round(eff.w)} × ${Math.round(eff.d)} cm · ${eff.kg.toFixed(1)} kg\n${lines}\nURL: ${buildShareURL()}`;
 
     const dict = window.I18N_DICT || window.__I18N__ || {};
@@ -1938,6 +2019,14 @@
     document.body.removeChild(ta);
     onDone();
   }
+
+  /* 스크롤 시 1단계 X-Ray 캐리어 화면 컴팩트 축소 */
+  const scannerSection = document.getElementById('scannerSection');
+  const syncScrollCompact = () => {
+    scannerSection.classList.toggle('is-compact', window.scrollY > 40);
+  };
+  window.addEventListener('scroll', syncScrollCompact, { passive: true });
+  syncScrollCompact();
 
   /* 제휴 연동 */
   let AFFILIATE_DATA = null;
